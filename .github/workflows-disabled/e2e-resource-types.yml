@@ -27,7 +27,7 @@ on:
   schedule:
     # GitHub starts daily scheduled runs about 7-10 h after their cron time (#3911), so this
     # cron is set 8 h early and the run really starts around 06:30 UTC.
-    - cron: "30 22 * * *"
+    - cron: "30 22 * * 0"
     branches: [main]
 
 permissions:

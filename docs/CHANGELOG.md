@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The AI conflict-button helper skips rewriting an existing PR comment when its content is unchanged, while still updating buttons when conflicts appear, resolve or their prompt changes (#11).
 - The parked manual PR-branch update workflow now requires an explicit space-separated list of PR numbers, validates the whole list before any API call, and updates duplicate selections only once instead of discovering and updating every open PR (#9). It remains disabled.
 - The parked nightly adopter workflow generates disposable fixture passwords locally instead of passing a reusable repository secret into third-party stacks (#20).
 - `flisk doctor` (Stack API routes) now warns when two services resolve to one API path, such as `orders` and `orders-api` (both `/api/orders`, since the `-api` suffix is dropped) or two services with the same `apiPath`. Their Traefik routers had the same rule and priority, so one service could not be reached, while `flisk up` printed the same URL for both.

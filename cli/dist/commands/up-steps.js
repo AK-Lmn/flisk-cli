@@ -1517,7 +1517,7 @@ async function containerStartupPlan(run) {
             console.log(chalk.blue("\n🔧 Backend API URLs:"));
             for (const svc of backends) {
                 const sablier = svc.config?.sablier;
-                const deferredTag = sablier?.enable && sablier?.deferStart
+                const deferredTag = sablier?.enable && sablier?.deferStart && process.env.FLISK_LICENSE_KEY?.trim()
                     ? chalk.dim(" (deferred — starts on first request)")
                     : "";
                 if (isRoutedBringYourOwn(svc)) {

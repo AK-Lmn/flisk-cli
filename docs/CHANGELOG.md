@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The parked manual PR-branch update workflow now requires an explicit space-separated list of PR numbers, validates the whole list before any API call, and updates duplicate selections only once instead of discovering and updating every open PR (#9). It remains disabled.
 - The parked nightly adopter workflow generates disposable fixture passwords locally instead of passing a reusable repository secret into third-party stacks (#20).
 - `flisk doctor` (Stack API routes) now warns when two services resolve to one API path, such as `orders` and `orders-api` (both `/api/orders`, since the `-api` suffix is dropped) or two services with the same `apiPath`. Their Traefik routers had the same rule and priority, so one service could not be reached, while `flisk up` printed the same URL for both.
 - A service with `featuresEnabled: ["maintenance"]` answered 404 on every URL in a standalone project: its Traefik routers name the `maintenance@file` middleware, which only the platform proxy defined, so Traefik refused them ("middleware \"maintenance@file\" does not exist"). The standalone Traefik now gets a pass-through `maintenance` middleware in `.flisk/.flisk-out/traefik-dynamic/maintenance.yml`.

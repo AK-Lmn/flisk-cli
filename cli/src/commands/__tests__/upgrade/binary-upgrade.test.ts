@@ -488,7 +488,10 @@ describe("upgradeViaBinary", () => {
       mkdirSync(engineDir, { recursive: true });
       writeFileSync(join(engineDir, "old-engine-file"), "old engine");
 
-      const injectedRenameSync = ((oldPath: Parameters<typeof renameSync>[0], newPath: Parameters<typeof renameSync>[1]) => {
+      const injectedRenameSync = ((
+        oldPath: Parameters<typeof renameSync>[0],
+        newPath: Parameters<typeof renameSync>[1],
+      ) => {
         if (String(oldPath) === engineDir && String(newPath).endsWith("flisk-cli.previous")) {
           throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
         }

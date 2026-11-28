@@ -454,9 +454,9 @@ export async function upgradeViaBinary(fliskPath, release, deps = {}) {
                 rename(binaryBackup, fliskPath);
             throw err;
         }
-        if (existsSync(engineDir))
-            rename(engineDir, engineBackup);
         try {
+            if (existsSync(engineDir))
+                rename(engineDir, engineBackup);
             rename(engineStageDir, engineDir);
         }
         catch (err) {

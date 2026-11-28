@@ -327,7 +327,13 @@ def get_backend_traefik_labels(
         # Another backend in this stack would match the same stack rule, so it is not emitted. The service labels stay (the
         # -project router points at the service). A manifest that set its own host or pathPrefix keeps a router, but one whose
         # rule is only what it set, never the shared stack host or path.
-        backend_route_rule = backend_rule(explicit_host, explicit_path)
+        if explicit_host and not explicit_path:
+            # A bare Host(...) matches every path on that host, so two backends that share it still collide. Scope the
+            # host to this resource's printed API path with &&; making the path another || branch would keep the collision.
+            explicit_path = cli_api_path(traefik_resource_name, manifest)
+            backend_route_rule = "Host(`{}`) && {}".format(explicit_host, path_segment_rule(explicit_path))
+        else:
+            backend_route_rule = backend_rule(explicit_host, explicit_path)
         backend_route_priority = backend_rule_priority(explicit_host, explicit_path)
 
     if stack_shared and not backend_route_rule:
@@ -385,8 +391,11 @@ def get_backend_traefik_labels(
     # http://api.{project}.localhost/api/{resource-name}
     if manifest:
         stack = manifest.get("stack", "")
-        api_path = cli_api_path(resource_entry_name, manifest)
-        project_rule = project_backend_rule(manifest, resource_entry_name)
+        # A replica has its own router name, but advertises the logical service's
+        # API path. Otherwise losing the primary also loses the URL printed by
+        # `flisk up`, even while the shared load balancer has healthy replicas.
+        api_path = cli_api_path(traefik_resource_name, manifest)
+        project_rule = project_backend_rule(manifest, traefik_resource_name)
         project_entrypoints = build_entrypoints(
             TRAEFIK_BACKEND_ENABLE_HTTP,
             TRAEFIK_BACKEND_ENABLE_HTTPS,
@@ -394,8 +403,6 @@ def get_backend_traefik_labels(
         # Calculate priority based on path length (more specific = higher priority)
         router_priority = TRAEFIK_FRONTEND_PRIORITY_BASE + len(api_path)
 
-        # Generate old path pattern for redirect (e.g., /{stack}-management/api/v1/)
-        old_path_pattern = "/{stack}-management/api/v1".format(stack=stack) if stack else ""
         management_path = get_api_path(stack, manifest) if stack else ""
 
         labels += """
@@ -442,18 +449,6 @@ def get_backend_traefik_labels(
                 # with that name wins. Segment-boundary matching (#3197) means two different paths only overlap when one
                 # is an ancestor of the other, so they differ by at least 2 characters and no other ordering changes.
                 mgmt_priority=TRAEFIK_FRONTEND_PRIORITY_BASE + len(management_path) - 1,
-            )
-
-        if old_path_pattern:
-            labels += """
-      # Redirect middleware for URL restructuring: old path -> new path
-      - "traefik.http.middlewares.{router_name}-redirect.redirectregex.regex=^`{old_path_pattern}/(.*)`"
-      - "traefik.http.middlewares.{router_name}-redirect.redirectregex.replacement=`{api_path}/$$1`"
-      - "traefik.http.middlewares.{router_name}-redirect.redirectregex.permanent=true"
-""".format(
-                router_name=router_name,
-                old_path_pattern=old_path_pattern,
-                api_path=api_path,
             )
 
     return labels

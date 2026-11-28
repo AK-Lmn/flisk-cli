@@ -123,9 +123,6 @@ r = {'labels': l}
         "traefik.http.routers.testproj-orders-api-management.middlewares": "testproj-orders-api-strip-prefix-management",
         "traefik.http.middlewares.testproj-orders-api-strip-prefix-management.stripprefix.prefixes": "/api/orders-management",
         "traefik.http.routers.testproj-orders-api-management.priority": "121",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.regex": "^`/orders-management/api/v1/(.*)`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.replacement": "`/api/orders/$$1`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.permanent": "true",
     }
     assert labels == expected
 
@@ -181,9 +178,6 @@ r = {'labels': l}
         "traefik.http.routers.testproj-orders-api-management.middlewares": "testproj-orders-api-strip-prefix-management",
         "traefik.http.middlewares.testproj-orders-api-strip-prefix-management.stripprefix.prefixes": "/api/orders-management",
         "traefik.http.routers.testproj-orders-api-management.priority": "121",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.regex": "^`/orders-management/api/v1/(.*)`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.replacement": "`/api/orders/$$1`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.permanent": "true",
     }
     assert labels == expected
 
@@ -227,9 +221,6 @@ r = {'labels': l}
         "traefik.http.routers.testproj-orders-api-project.middlewares": "testproj-orders-api-strip-prefix-project",
         "traefik.http.middlewares.testproj-orders-api-strip-prefix-project.stripprefix.prefixes": "/api/orders",
         "traefik.http.routers.testproj-orders-api-project.priority": "111",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.regex": "^`/orders-management/api/v1/(.*)`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.replacement": "`/api/orders/$$1`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.permanent": "true",
     }
     assert labels == expected
     # Stack-level router and management router must NOT be present
@@ -283,13 +274,47 @@ r = {'labels': l}
         "traefik.http.routers.testproj-orders-api-project.middlewares": "testproj-orders-api-strip-prefix-project",
         "traefik.http.middlewares.testproj-orders-api-strip-prefix-project.stripprefix.prefixes": "/api/orders",
         "traefik.http.routers.testproj-orders-api-project.priority": "111",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.regex": "^`/orders-management/api/v1/(.*)`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.replacement": "`/api/orders/$$1`",
-        "traefik.http.middlewares.testproj-orders-api-redirect.redirectregex.permanent": "true",
     }
     assert labels == expected
     # The router rule matches the explicit route
     assert labels["traefik.http.routers.testproj-orders-api.rule"] == "Host(`custom.orders.local`) || (Path(`/custom/orders`) || PathPrefix(`/custom/orders/`))"
+
+
+def test_shared_stack_explicit_host_only_routes_by_resource_path(tmp_path):
+    """Two backends that share one explicit host and set no path get distinct path-scoped rules."""
+    body = """
+load('@NETWORKING/traefik.star', 'get_backend_traefik_labels')
+
+l = ''
+for name, path in [('orders-api', '/api/orders'), ('payments-api', '/api/payments')]:
+    manifest = {
+        'appType': 'backend',
+        'appName': name,
+        'stack': 'shop',
+        'port': 4000,
+        '_stackBackendCount': 2,
+        'traefik': {'host': 'api.example.com'},
+    }
+    l += get_backend_traefik_labels(
+        name,
+        'shop.backend.testproj.local',
+        path,
+        name,
+        4000,
+        '/health',
+        manifest=manifest,
+    )
+r = {'labels': l}
+"""
+    labels = run_traefik_labels(tmp_path, "testproj", body)
+
+    orders_rule = labels["traefik.http.routers.testproj-orders-api.rule"]
+    payments_rule = labels["traefik.http.routers.testproj-payments-api.rule"]
+    assert orders_rule != payments_rule
+    assert orders_rule == "Host(`api.example.com`) && (Path(`/api/orders`) || PathPrefix(`/api/orders/`))"
+    assert payments_rule == "Host(`api.example.com`) && (Path(`/api/payments`) || PathPrefix(`/api/payments/`))"
+    assert labels["traefik.http.middlewares.testproj-orders-api-strip-prefix.stripprefix.prefixes"] == "/api/orders"
+    assert labels["traefik.http.middlewares.testproj-payments-api-strip-prefix.stripprefix.prefixes"] == "/api/payments"
 
 
 def test_shared_stack_backend_with_empty_explicit_route_uses_fallback(tmp_path):
@@ -474,3 +499,77 @@ r = {{'labels': l}}
     assert labels["traefik.http.routers.testproj-orders-api-management.rule"] == (
         "Host(`api.testproj.localhost`) && (Path(`/api/orders-management`) || PathPrefix(`/api/orders-management/`))"
     )
+
+
+def test_every_middleware_a_backend_defines_is_used_by_one_of_its_routers(tmp_path):
+    """A middleware no router names does nothing. The old `-redirect` middleware was one: no router used it, and its regex was
+    wrapped in rule backticks, so it could not have matched a path anyway (old `/orders-management/api/v1/...` URLs got 404)."""
+    body = """
+load('@NETWORKING/traefik.star', 'get_backend_traefik_labels')
+
+manifest = {'appType': 'backend', 'stack': 'orders', 'port': 4000}
+l = get_backend_traefik_labels(
+    'orders-api',
+    'orders.backend.testproj.local',
+    '/api/orders',
+    'orders-api',
+    4000,
+    '/health',
+    manifest=manifest,
+)
+r = {'labels': l}
+"""
+    labels = run_traefik_labels(tmp_path, "testproj", body)
+
+    defined = {key.split(".")[3] for key in labels if key.startswith("traefik.http.middlewares.")}
+    used = {
+        name
+        for key, value in labels.items()
+        if key.startswith("traefik.http.routers.") and key.endswith(".middlewares")
+        for name in value.split(",")
+    }
+    assert defined, labels
+    assert defined <= used, sorted(defined - used)
+
+@pytest.mark.parametrize("app_type", ["backend", "bring-your-own"])
+@pytest.mark.parametrize("resource_name", ["orders-api", "orders"])
+@pytest.mark.parametrize("stack_count", [1, 2])
+@pytest.mark.parametrize("api_path", [None, "/v2/orders"])
+def test_replicas_keep_logical_service_api_path(
+    tmp_path, app_type, resource_name, stack_count, api_path
+):
+    """Each replica must still advertise the printed URL without the primary."""
+    manifest = {
+        "appType": app_type,
+        "appName": resource_name,
+        "stack": "orders",
+        "port": 4000,
+        "replicas": 3,
+        "_stackBackendCount": stack_count,
+    }
+    if api_path:
+        manifest["apiPath"] = api_path
+    body = """
+load('@NETWORKING/traefik.star', 'get_backend_traefik_labels')
+manifest = decode_json(%r)
+l = get_backend_traefik_labels(
+    %r, 'orders.backend.testproj.local', '/api/orders',
+    %r, 4000, '/health', manifest=manifest,
+)
+r = {'labels': l}
+""" % (json.dumps(manifest), resource_name + "-1", resource_name)
+    labels = run_traefik_labels(tmp_path, "testproj", body)
+    router = "testproj-" + resource_name + "-1"
+    service = "testproj-" + resource_name
+    path = api_path or "/api/orders"
+    assert labels[f"traefik.http.routers.{router}-project.rule"] == (
+        f"Host(`api.testproj.localhost`) && (Path(`{path}`) || PathPrefix(`{path}/`))"
+    )
+    assert labels[f"traefik.http.routers.{router}-project.service"] == service
+    assert labels[f"traefik.http.routers.{router}-project.priority"] == str(100 + len(path))
+    assert labels[
+        f"traefik.http.middlewares.{router}-strip-prefix-project.stripprefix.prefixes"
+    ] == path
+    if app_type == "bring-your-own":
+        assert f"Path(`{path}`)" in labels[f"traefik.http.routers.{router}-slash.rule"]
+        assert labels[f"traefik.http.routers.{router}-slash.service"] == service

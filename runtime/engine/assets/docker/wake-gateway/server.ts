@@ -47,6 +47,7 @@ import {
   wakeTimeoutMs,
   type ContainerState,
 } from "./decide";
+import { checkWakeHeaders } from "./validate";
 
 const TILT_HOST = process.env.TILT_HOST || "host.docker.internal";
 const TILT_PORT = process.env.TILT_PORT || "10350";
@@ -221,6 +222,13 @@ async function handleWake(req: Request): Promise<Response> {
   const params = parseRequest(req);
   if (!params.resource) {
     return new Response("wake gateway: missing X-Wake-Resource header (set by the generated Traefik static route)", { status: 400 });
+  }
+  // These values become docker/compose/tilt arguments and the proxy target, so refuse any the
+  // generated route could not have written.
+  const problem = checkWakeHeaders(params);
+  if (problem) {
+    console.log(`wake gateway: refused request: ${problem}`);
+    return new Response(`wake gateway: ${problem}`, { status: 400 });
   }
 
   const holdMs = earlyResponseMs(params.respondWithinOverrideMs);

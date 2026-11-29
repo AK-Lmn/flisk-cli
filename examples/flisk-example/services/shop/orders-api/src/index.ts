@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { connect, type NatsConnection } from "nats";
+import { connect, type NatsConnection } from "@nats-io/transport-node";
 import { Hono } from "hono";
 import { Pool } from "pg";
 

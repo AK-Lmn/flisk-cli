@@ -21,7 +21,7 @@ RUN apk add --no-cache docker-cli docker-cli-compose curl gcompat \
        | tar -xz -C /usr/local/bin tilt
 
 WORKDIR /app
-COPY decide.ts server.ts ./
+COPY decide.ts validate.ts server.ts ./
 
 # Run as the image's unprivileged `bun` user. Docker socket access comes from
 # the supplementary group in traefik_standalone.star (group_add), not from root.

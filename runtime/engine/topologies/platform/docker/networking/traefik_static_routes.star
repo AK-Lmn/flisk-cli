@@ -121,7 +121,15 @@ def generate_static_wake_route(
         dep_res_name + "=" + _container_name(dep_project_name, dep_res_name)
         for dep_res_name, dep_project_name in dependencies
     ])
-    compose_headers = ""
+    # Every X-Wake-* header the gateway reads is always set here. Traefik passes any header it does not set
+    # straight from the client, and an empty value in customRequestHeaders removes it, so a caller cannot
+    # point the gateway at its own compose file, image or timing (the gateway runs `docker compose` with them).
+    compose_headers = (
+        '\n          X-Wake-Compose-Project: ""'
+        + '\n          X-Wake-Compose-Files: ""'
+        + '\n          X-Wake-Env-File: ""'
+        + '\n          X-Wake-Image: ""'
+    )
     if compose_files and image:
         compose_headers = (
             '\n          X-Wake-Compose-Project: "' + compose_project_name + '"'
@@ -153,7 +161,10 @@ http:
           X-Wake-Resource: "{resource_entry_name}"
           X-Wake-Container: "{container_name}"
           X-Wake-Deps: "{deps_header}"
-          X-Wake-Proxy-Port: "{internal_port}"{compose_headers}
+          X-Wake-Proxy-Port: "{internal_port}"
+          X-Wake-Timeout-Ms: ""
+          X-Wake-Respond-Within-Ms: ""
+          X-Wake-Session-Duration: ""{compose_headers}
   services:
     {service_name}:
       loadBalancer:

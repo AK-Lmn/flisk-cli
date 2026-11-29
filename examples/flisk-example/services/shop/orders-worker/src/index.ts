@@ -1,4 +1,4 @@
-import { connect, type NatsConnection } from "nats";
+import { connect, type NatsConnection } from "@nats-io/transport-node";
 import { Pool } from "pg";
 
 const databaseUrl = process.env.DATABASE_URL;

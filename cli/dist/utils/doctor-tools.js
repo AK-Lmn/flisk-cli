@@ -1,5 +1,6 @@
 import { projectNeedsBun } from "./bun-requirement.js";
 import { execAsync } from "./exec-async.js";
+import { bunInstallCommand, tiltInstallCommand } from "./install-commands.js";
 import { findProjectRoot } from "./paths.js";
 import { discoverResourcesFromRoot } from "./services.js";
 import { isAtLeast, MIN_BUN_VERSION, MIN_TILT_VERSION, parseVersion, versionMeetsMinimum, } from "./tool-versions.js";
@@ -104,7 +105,9 @@ export async function checkTilt(exec = execAsync) {
             name: "Tilt CLI",
             didPass: false,
             message: "Tilt CLI not found",
-            fix: "Install Tilt: curl -fsSL https://raw.githubusercontent.com/tilt-dev/tilt/master/scripts/install.sh | bash\n  Verify: tilt version\n  Docs: https://docs.tilt.dev/install.html",
+            fix: "Install Tilt: " +
+                tiltInstallCommand +
+                "\n  Verify: tilt version\n  Docs: https://docs.tilt.dev/install.html",
         };
     }
     if (!versionMeetsMinimum(raw, MIN_TILT_VERSION)) {
@@ -156,7 +159,9 @@ export async function checkBun(exec = execAsync) {
             name: "Bun",
             didPass: false,
             message: "Bun is not installed",
-            fix: "Install Bun: curl -fsSL https://bun.sh/install | bash\n  Verify: bun --version\n  Docs: https://bun.sh/docs/installation",
+            fix: "Install Bun: " +
+                bunInstallCommand +
+                "\n  Verify: bun --version\n  Docs: https://bun.sh/docs/installation",
         };
     }
 }
@@ -186,7 +191,9 @@ export function checkPackageRunner(options = {}) {
         name: "Package Runner",
         didPass: false,
         message: "Neither npx nor bunx is on PATH - flisk import and flisk export cannot run",
-        fix: "Install Node.js 22.12 or later, which provides npx: https://nodejs.org/\n  Or install Bun, which provides bunx: curl -fsSL https://bun.sh/install | bash\n  Verify: npx --version or bunx --version",
+        fix: "Install Node.js 22.12 or later, which provides npx: https://nodejs.org/\n  Or install Bun, which provides bunx: " +
+            bunInstallCommand +
+            "\n  Verify: npx --version or bunx --version",
     };
     if (!options.strict)
         result.isWarning = true;

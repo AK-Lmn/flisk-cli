@@ -3,6 +3,7 @@
 import type { CheckResult } from "../types/index.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";
 import { DISK_SAFE_CLEANUP, DISK_SPACE_CHECK } from "./doctor-host.js";
+import { bunInstallCommand, tiltInstallCommand } from "./install-commands.js";
 import { trimChars } from "./trim-chars.js";
 
 /** One entry of the "Fix first" list: a failing check and one command that can be pasted as is. */
@@ -55,14 +56,11 @@ const RULES: Record<string, FixRule> = {
   "Ingress Ports": { tier: 2, command: () => null },
   "Tilt CLI": {
     tier: 3,
-    command: (platform) =>
-      POSIX(platform)
-        ? "curl -fsSL https://raw.githubusercontent.com/tilt-dev/tilt/master/scripts/install.sh | bash"
-        : null,
+    command: (platform) => (POSIX(platform) ? tiltInstallCommand : null),
   },
   Bun: {
     tier: 3,
-    command: (platform) => (POSIX(platform) ? "curl -fsSL https://bun.sh/install | bash" : null),
+    command: (platform) => (POSIX(platform) ? bunInstallCommand : null),
   },
   "Docker Network Pool": { tier: 4, command: () => "flisk down --prune-networks" },
   "Docker networks": { tier: 4, command: () => "flisk down --prune-networks" },

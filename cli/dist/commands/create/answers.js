@@ -8,6 +8,7 @@ import { arrowMultiSelect, arrowSelect, arrowText, } from "../../utils/arrow-pro
 import { backendCatalog, extraCatalog, frontendCatalog, starterCatalog, } from "../../utils/create-catalog.js";
 import { CREATE_RUNTIMES, isEmptyApp, isValidProjectName, projectNameError, toProjectName, } from "../../utils/create-plan.js";
 import { FliskError } from "../../utils/errors.js";
+import { bunInstallCommand } from "../../utils/install-commands.js";
 import { suggestClosest } from "../../utils/suggestions.js";
 const SHAPE_CHOICES = [
     {
@@ -36,7 +37,7 @@ const SHAPE_CHOICES = [
 const INSTALL_HELP = {
     node: "Node.js (also gives you npm): https://nodejs.org",
     npm: "npm comes with Node.js: https://nodejs.org",
-    bun: "Bun: curl -fsSL https://bun.sh/install | bash",
+    bun: `Bun: ${bunInstallCommand}`,
     go: "Go: https://go.dev/dl",
     cargo: "Rust: https://rustup.rs",
     python3: "Python: https://www.python.org/downloads",

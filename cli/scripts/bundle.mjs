@@ -60,7 +60,13 @@ const keepModuleLocation = {
 rmSync(out, { recursive: true, force: true });
 await build({
   plugins: [keepModuleLocation],
-  entryPoints: [join(cliDir, "dist", "cli.js")],
+  // verdaccio-project.js reads the project's .npmrc to spot a local registry. As its own entry it gets its
+  // own file instead of sharing a chunk with network code, which registry malware scanners read as a
+  // credential file being sent somewhere (PkgWatch flagged 1.4.75 for that).
+  entryPoints: [
+    join(cliDir, "dist", "cli.js"),
+    join(cliDir, "dist", "utils", "doctor", "verdaccio-project.js"),
+  ],
   outdir: out,
   bundle: true,
   splitting: true,

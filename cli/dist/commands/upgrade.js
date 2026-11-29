@@ -12,6 +12,7 @@ import { addYesOption, handleDryRun } from "../utils/command-helpers.js";
 import { PACKAGE_JSON } from "../utils/constants.js";
 import { FliskError, getErrorMessage, logVerbose, showErrorAndExit } from "../utils/errors.js";
 import { showCancelled } from "../utils/formatting.js";
+import { fliskInstallCommand } from "../utils/install-commands.js";
 import { fetchRegistryVersion } from "../utils/latest-version.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { getPackageVersion } from "../utils/paths.js";
@@ -600,9 +601,7 @@ export async function upgradeViaNpm() {
         if (/EACCES|EPERM|permission denied/i.test(`${errorCode} ${getErrorMessage(err)} ${errorStderr}`)) {
             console.log(chalk.gray("\nFor EACCES or EPERM, fix npm's global prefix or use the binary installer:"));
             console.log(chalk.cyan("   https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally/"));
-            console.log(chalk.cyan(isWindows()
-                ? "   irm https://flisk.sh/install.ps1 | iex"
-                : "   curl -fsSL https://flisk.sh/install.sh | sh"));
+            console.log(chalk.cyan(isWindows() ? "   irm https://flisk.sh/install.ps1 | iex" : `   ${fliskInstallCommand}`));
         }
         return false;
     }

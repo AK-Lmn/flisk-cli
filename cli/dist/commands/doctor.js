@@ -4,6 +4,7 @@ import { Command } from "commander";
 import { DEFAULT_DOCKER_PROBE_TIMEOUT_MS } from "../utils/docker-file-sharing.js";
 import { createDoctorUsageReport } from "../utils/doctor-report.js";
 import { DEFAULT_PING_TIMEOUT_MS } from "../utils/doctor-services.js";
+import { bunInstallCommand, tiltInstallCommand } from "../utils/install-commands.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { runDoctor } from "./doctor/run.js";
 export { checkDockerBuildCache } from "../utils/docker-build-cache.js";
@@ -28,8 +29,8 @@ export { NATIVE_WINDOWS_DOCTOR_MESSAGE } from "./doctor/platform.js";
 export const DOCTOR_FIXES = {
     dockerMissing: "See https://docs.docker.com/get-docker/",
     dockerDaemonDown: "Start Docker Desktop, OrbStack, Colima, or Kiri, then retry: flisk doctor",
-    tiltMissing: "curl -fsSL https://raw.githubusercontent.com/tilt-dev/tilt/master/scripts/install.sh | bash",
-    bunMissing: "curl -fsSL https://bun.sh/install | bash",
+    tiltMissing: tiltInstallCommand,
+    bunMissing: bunInstallCommand,
     port80: "Stop the process bound to port 80, or stop local nginx/caddy. Then: flisk doctor",
     port5432: "Stop local Postgres or change the host port. Then: flisk doctor",
     notProject: "flisk project --yes",

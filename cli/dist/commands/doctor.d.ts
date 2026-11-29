@@ -17,8 +17,8 @@ export { NATIVE_WINDOWS_DOCTOR_MESSAGE } from "./doctor/platform.js";
 export declare const DOCTOR_FIXES: {
     readonly dockerMissing: "See https://docs.docker.com/get-docker/";
     readonly dockerDaemonDown: "Start Docker Desktop, OrbStack, Colima, or Kiri, then retry: flisk doctor";
-    readonly tiltMissing: "curl -fsSL https://raw.githubusercontent.com/tilt-dev/tilt/master/scripts/install.sh | bash";
-    readonly bunMissing: "curl -fsSL https://bun.sh/install | bash";
+    readonly tiltMissing: string;
+    readonly bunMissing: string;
     readonly port80: "Stop the process bound to port 80, or stop local nginx/caddy. Then: flisk doctor";
     readonly port5432: "Stop local Postgres or change the host port. Then: flisk doctor";
     readonly notProject: "flisk project --yes";

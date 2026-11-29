@@ -11,6 +11,7 @@ import { checkNatsBroker } from "./doctor-wiring.js";
 import { execAsync, execFileAsync } from "./exec-async.js";
 import { cacheExecAsync, createAsyncCommandCache, createHostCommandCache, fetchSharedDockerPs, } from "./host-command-cache.js";
 import { describeHostPortPlan, getHostPortPlan, hostPortPlanFix } from "./host-port-config.js";
+import { bunInstallCommand } from "./install-commands.js";
 import { isNativeProject } from "./native-service.js";
 import { findProjectRoot } from "./paths.js";
 import { readProjectNameOrUndefined } from "./project-reader.js";
@@ -260,7 +261,7 @@ export async function runColdPreflight(opts = {}) {
             message: bun
                 ? `Bun ${BUN_FLOOR_LABEL} is available on PATH`
                 : `Bun ${BUN_FLOOR_LABEL} not found on PATH`,
-            fix: bun ? undefined : "curl -fsSL https://bun.sh/install | bash",
+            fix: bun ? undefined : bunInstallCommand,
         }
         : { id: "bun", ok: true, message: "Bun not needed: no generated JS services" });
     if (ports)

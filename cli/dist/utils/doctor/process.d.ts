@@ -4,6 +4,7 @@ import { type HostCommandCache } from "../host-command-cache.js";
 import { type PortOwnerDetails } from "../port-owner.js";
 import { type HealthProbe } from "../service-urls.js";
 import type { SmokeResult } from "../smoke.js";
+export { projectConfigEnablesVerdaccio, projectExpectsVerdaccio } from "./verdaccio-project.js";
 export declare const EXEC_TIMEOUT_MS = 10000;
 export declare const HOST_PORT_FIXES: {
     readonly port80: "Stop the process bound to port 80, or stop local nginx/caddy. Then: flisk doctor";
@@ -35,8 +36,6 @@ export interface PublishedPortHolder {
 export declare function parsePublishedPortHolders(dockerPsOutput: string, ports: readonly number[]): PublishedPortHolder[];
 export declare function isOwnIngressContainer(containerName: string, projectPrefix: string): boolean;
 export declare function findForeignIngressHolders(holders: PublishedPortHolder[], projectPrefix: string): PublishedPortHolder[];
-export declare function projectConfigEnablesVerdaccio(projectRoot?: string): boolean;
-export declare function projectExpectsVerdaccio(projectRoot?: string): boolean;
 /**
  * When the project uses a local Verdaccio registry, fail early with a clear
  * fix instead of only showing truncated ImageBuild exit codes later.
@@ -126,4 +125,3 @@ export declare function findMissingHealthRoutes(resources: DiscoveredResource[])
  * image build, with nothing in `flisk up` saying why. Catch it before starting.
  */
 export declare function checkHealthRoutes(projectRoot?: string): CheckResult;
-export {};

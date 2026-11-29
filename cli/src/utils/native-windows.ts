@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { fliskInstallCommand } from "./install-commands.js";
 
 /**
  * The message native Windows gets when a command needs a stack.
@@ -22,7 +23,7 @@ export const NATIVE_WINDOWS_NEXT_STEP = [
   "You are on Windows. Open Ubuntu (WSL2) and run Flisk there:",
   "  1. In PowerShell (as administrator): wsl --install -d Ubuntu",
   "  2. Open the Ubuntu app, then run:",
-  "       curl -fsSL https://flisk.sh/install.sh | sh",
+  `       ${fliskInstallCommand}`,
   "       flisk up",
   `Windows guide: ${WINDOWS_GUIDE_URL}`,
 ].join("\n");

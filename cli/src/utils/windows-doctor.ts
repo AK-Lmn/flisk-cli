@@ -5,6 +5,7 @@ import { lookup } from "node:dns/promises";
 import type { CheckResult } from "../types/index.js";
 import { toComposeProjectName } from "./compose-project-name.js";
 import { parsePublishedPortHolders, probeHostPort } from "./doctor-runtime.js";
+import { bunInstallCommand, tiltInstallCommand } from "./install-commands.js";
 import { findProjectRoot } from "./paths.js";
 import { getProjectName } from "./service-urls.js";
 import { findOnPath } from "./which.js";
@@ -59,7 +60,10 @@ export function checkWindowsRuntimeTools(): CheckResult {
       name: "Windows Runtime Tools",
       didPass: false,
       message: "tilt.exe not found on PATH.",
-      fix: "Install Tilt:\n  curl -fsSL https://raw.githubusercontent.com/tilt-dev/tilt/master/scripts/install.sh | bash\nOr download from: https://docs.tilt.dev/install.html\nVerify: tilt version",
+      fix:
+        "Install Tilt:\n  " +
+        tiltInstallCommand +
+        "\nOr download from: https://docs.tilt.dev/install.html\nVerify: tilt version",
     };
   }
   // The engine runs PowerShell (cmd_bat) wherever the POSIX shell scripts would run, so a host without it cannot start a stack.
@@ -87,7 +91,7 @@ export function checkWindowsRuntimeTools(): CheckResult {
     didPass: true,
     message: bun
       ? `Docker (${docker}), Tilt, and Bun found on PATH`
-      : `Docker (${docker}) and Tilt found on PATH; ⚠️ Bun was not found (generated services need Bun)\n  Fix: curl -fsSL https://bun.sh/install | bash\n  Verify: bun --version`,
+      : `Docker (${docker}) and Tilt found on PATH; ⚠️ Bun was not found (generated services need Bun)\n  Fix: ${bunInstallCommand}\n  Verify: bun --version`,
   };
 }
 

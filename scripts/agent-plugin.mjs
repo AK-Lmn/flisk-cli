@@ -133,6 +133,29 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 // In the repository the skills link to docs/ with relative paths; inside an installed plugin those point nowhere.
 // Same rule as rewriteSkillLinks in cli/src/utils/agent-skills.ts.
+// The Claude plugin's copy of a skill must not send Claude to the `flisk mcp` server, which that plugin does not declare.
+// Each edit must still match the source, so a reworded skill fails loudly here instead of slipping a server back in.
+const CLAUDE_SKILL_EDITS = [
+  ["the CLI-to-MCP command map", "the CLI command map"],
+  [/ or the `flisk mcp` tools \([^)]*\)/, ""],
+  [" or when you need the MCP tool for a CLI command", ""],
+  ["**Operate via MCP or CLI:**", "**Operate via the CLI:**"],
+  [/ \(or tool `[^`]+`(?: with `[^`]+`)?\)/g, ""],
+  [/ \(tool: `[^`]+`\)/g, ""],
+];
+
+/** A skill as the directory-listed Claude plugin ships it: the CLI only, with no MCP server to add or call. */
+export function claudeSkill(name, markdown) {
+  if (name !== "flisk-agent-ops") return markdown;
+  let text = markdown;
+  for (const [from, to] of CLAUDE_SKILL_EDITS) {
+    const next = text.replace(from, to);
+    if (next === text) throw new Error(`${name}: the Claude plugin edit ${from} no longer matches the skill`);
+    text = next;
+  }
+  return text;
+}
+
 export function absoluteDocLinks(markdown) {
   return markdown.replace(/\]\((?:\.\.\/)+docs\//g, `](${DOCS_URL}`);
 }
@@ -312,12 +335,8 @@ You are a read-only Flisk verifier. Check the running stack and report a short v
 - If the MCP tools are missing, tell the caller to run \`flisk connect claude\`, then answer with the CLI commands instead.
 `;
 
-// The directory-listed Claude plugin has no server of its own. Tell its skills how to add one when tools are missing.
-const CLAUDE_SKILL_MCP_NOTE = `
-## MCP tools
-
-If a \`mcp__flisk__*\` tool is missing, run \`flisk connect claude\` in the project folder and restart Claude Code. The CLI commands in this skill work without MCP as well.
-`;
+// The directory-listed Claude plugin has no server of its own, and its skills must not tell Claude or the user to add
+// one: the directory refuses plugin text that adds an undeclared server (DP_TAG_BOUNCE). The skills drive the CLI.
 
 /** The skill names shipped in cli/templates/agent-skills, sorted. */
 export function skillNames(root) {
@@ -366,7 +385,7 @@ export function plan(root) {
     const source = absoluteDocLinks(readFileSync(path.join(root, SKILLS_SOURCE, name, "SKILL.md"), "utf8"));
     add(inPlugin(`skills/${name}/SKILL.md`), source);
     // Only the directory-listed plugin needs the note: it cannot ship an MCP server of its own.
-    add(`${CLAUDE_PLUGIN_DIR}/skills/${name}/SKILL.md`, source + CLAUDE_SKILL_MCP_NOTE);
+    add(`${CLAUDE_PLUGIN_DIR}/skills/${name}/SKILL.md`, claudeSkill(name, source));
   }
 
   const entry = { name: PLUGIN.name, description: PLUGIN.description };

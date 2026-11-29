@@ -213,10 +213,11 @@ test("flisk-verifier is read-only and checks with Flisk's own read tools", () =>
   for (const word of ["status", "logs", "doctor", "URL"]) assert.match(text, new RegExp(word, "i"));
 });
 
-test("every flisk-claude skill says how to add the MCP server when tools are missing", () => {
+test("no flisk-claude skill tells Claude or the user to add an MCP server", () => {
+  // The directory refuses plugin text that adds a server the plugin does not declare (DP_TAG_BOUNCE).
   for (const name of skillNames(ROOT)) {
     const text = readFileSync(path.join(ROOT, CLAUDE_PLUGIN_DIR, "skills", name, "SKILL.md"), "utf8");
-    assert.match(text, /flisk connect claude/, name);
+    assert.doesNotMatch(text, /flisk connect|mcp add|flisk mcp\b|mcp__flisk__|\.mcp\.json/, name);
   }
 });
 

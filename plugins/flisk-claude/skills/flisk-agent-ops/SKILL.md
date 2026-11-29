@@ -1,6 +1,6 @@
 ---
 name: flisk-agent-ops
-description: Ground rules and the CLI-to-MCP command map for a coding agent (Claude Code, Cursor, Codex) working in a Flisk project - create services with `flisk resource` instead of hand-writing Dockerfiles, Compose files or manifests, keep the agent resource contract, and drive the stack with `--json` commands or the `flisk mcp` tools (`doctor`, `up`, `status`, `logs`, `resource_restart`, `agent_list`, `agent_sessions`, `down`). Use when about to write container config by hand or when you need the MCP tool for a CLI command. For building a whole app from a request, use flisk-build.
+description: Ground rules and the CLI command map for a coding agent (Claude Code, Cursor, Codex) working in a Flisk project - create services with `flisk resource` instead of hand-writing Dockerfiles, Compose files or manifests, keep the agent resource contract, and drive the stack with `--json` commands. Use when about to write container config by hand. For building a whole app from a request, use flisk-build.
 license: MIT
 compatibility: Requires the flisk CLI, Docker, and Tilt.
 metadata:
@@ -30,20 +30,16 @@ When building, adding, or modifying services in this workspace, **do not hand-wr
    - `/sessions` (GET): Lists the stored sessions, newest first.
    - Checkpoints persist across container restarts and `flisk down`/`flisk up`.
 
-3. **Operate via MCP or CLI:**
-   - Preflight & diagnostics: `flisk doctor --json` (or tool `doctor`)
-   - Start the stack: `flisk up --json` (or tool `up`)
-   - Inspect status: `flisk status --json` (or tool `status`)
-   - Check logs: `flisk logs --tail 200 --json` (or tool `logs`)
-   - Restart a service: `flisk restart <resource> --json` (or tool `resource_restart`); add `--rebuild` (tool: `rebuild: true`) when the image or the project `.env` changed
-   - List agents: `flisk resources --type agent --json` (or tool `agent_list`)
-   - List agent sessions: `flisk agent sessions <resource> --json` (or tool `agent_sessions` with `resource`); add `--session-id <id>` (tool: `sessionId`) to read one session's checkpoint
-   - Stop services: `flisk down --json` (or tool `down`)
+3. **Operate via the CLI:**
+   - Preflight & diagnostics: `flisk doctor --json`
+   - Start the stack: `flisk up --json`
+   - Inspect status: `flisk status --json`
+   - Check logs: `flisk logs --tail 200 --json`
+   - Restart a service: `flisk restart <resource> --json`; add `--rebuild` when the image or the project `.env` changed
+   - List agents: `flisk resources --type agent --json`
+   - List agent sessions: `flisk agent sessions <resource> --json`; add `--session-id <id>` to read one session's checkpoint
+   - Stop services: `flisk down --json`
 
 4. **Another agent session may edit the same files:**
    - If a tool result says another Claude session edited the file in the last minutes (the Run My Agents stopped-edit note), re-read the file and merge your change into the new content; do not retry the same edit blindly.
    - Never delete the other session's changes to force your edit through.
-
-## MCP tools
-
-If a `mcp__flisk__*` tool is missing, run `flisk connect claude` in the project folder and restart Claude Code. The CLI commands in this skill work without MCP as well.

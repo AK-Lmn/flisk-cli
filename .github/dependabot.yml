@@ -1,0 +1,24 @@
+# Weekly dependency updates for the ecosystems with manifests outside examples and tests.
+# A fuller config (npm CLI pin, BYO example pins) is parked in .github/workflows-disabled/dependabot.yml.disabled.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+  - package-ecosystem: docker
+    directory: /runtime/engine/assets/docker/wake-gateway
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

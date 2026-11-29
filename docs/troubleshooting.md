@@ -204,8 +204,8 @@ Podman: doctor prints `Podman is running` when it is the runtime it finds, and `
 ```
 
 - **Cause:** Docker's default address pools are used up. Each Flisk project creates several networks and keeps them after `flisk down`. Docker's own error text is `all predefined address pools have been fully subnetted`; doctor matches `address pools`.
-- **Fix:** run `flisk doctor --fix --scope=machine`. It lists every unused network that belongs to a Flisk project (each with its owner), skips any network with a container attached, and asks before it removes them; add `--dry-run` to only list them. Alternatives: `flisk down --prune-networks` in each project you no longer use, or `docker network prune`, which removes every unused network on that Docker daemon, whoever created it. `--prune-networks` was added in [#585](https://github.com/flisk-sh/flisk-cli/pull/585).
-- **If you skip doctor:** since [#589](https://github.com/flisk-sh/flisk-cli/pull/589), the `init-networks` resource in Tilt fails with `Failed to create Docker network <name>: <Docker's message>` and exits 1. Before it, the failure was swallowed (the command ended `|| true`), `init-networks` reported success, and the later failure was `network ... declared as external, but could not be found`, which is what [byo.md](byo.md#running-more-than-one-project) and the [moon recipe](recipes/moon.md) describe. The `Failed to create Docker network` text is in [`utils_docker_networks.star`](../runtime/engine/topologies/tilt/common/utils_docker_networks.star).
+- **Fix:** run `flisk doctor --fix --scope=machine`. It lists every unused network that belongs to a Flisk project (each with its owner), skips any network with a container attached, and asks before it removes them; add `--dry-run` to only list them. Alternatives: `flisk down --prune-networks` in each project you no longer use, or `docker network prune`, which removes every unused network on that Docker daemon, whoever created it.
+- **If you skip doctor:** the `init-networks` resource in Tilt fails with `Failed to create Docker network <name>: <Docker's message>` and exits 1. In older versions, the failure was swallowed (the command ended `|| true`), `init-networks` reported success, and the later failure was `network ... declared as external, but could not be found`, which is what [byo.md](byo.md#running-more-than-one-project) and the [moon recipe](recipes/moon.md) describe. The `Failed to create Docker network` text is in [`utils_docker_networks.star`](../runtime/engine/topologies/tilt/common/utils_docker_networks.star).
 - **Checked:** the doctor message is **simulated** (the stand-in `docker` failed `network create` with Docker's text). The `init-networks` failure was **reproduced** on 2026-10-27 (macOS, Colima, 32 networks, 25 of them unused): `Failed to create Docker network helpdock_backend: Error response from daemon: all predefined address pools have been fully subnetted`. Removing the unused networks of other Flisk projects let the next `network create` succeed.
 
 Note that `flisk doctor` itself runs `docker network create flisk_doctor_probe_<pid>` and removes it, to test whether a network can be created.
@@ -569,9 +569,9 @@ A 502, 503 or 504 prints `Traefik found the route but the container isn't answer
 
 ### `flisk down` left containers running
 
-Before [#585](https://github.com/flisk-sh/flisk-cli/pull/585), `flisk up shop` started Tilt with `--focus=shop` but `flisk down` ran `tilt down` without it, so the stack's own containers were never removed, and a live `tilt up` could re-create a container right after it was removed. The PR changed `flisk down` to pass every discovered stack, to stop this project's own `tilt up` first, and added `flisk down --prune-networks`. Networks created by `init-networks` are kept after `flisk down` unless you pass it.
+In older versions, `flisk up shop` started Tilt with `--focus=shop` but `flisk down` ran `tilt down` without it, so the stack's own containers were never removed, and a live `tilt up` could re-create a container right after it was removed. Newer versions make `flisk down` pass every discovered stack and stop this project's own `tilt up` first, and they add `flisk down --prune-networks`. Networks created by `init-networks` are kept after `flisk down` unless you pass it.
 
-- **Fix:** use a version that includes #585, then `flisk down`. On an older version, `docker ps` shows what is left; stop only containers whose names start with your project's.
+- **Fix:** upgrade Flisk, then `flisk down`. On an older version, `docker ps` shows what is left; stop only containers whose names start with your project's.
 - **Checked:** read from the PR description and merged change, not reproduced.
 
 ### `docker images` lists every service twice (`:dev` and `:tilt-<hash>`), and old builds fill the disk
@@ -641,7 +641,7 @@ error: script "prebuild" exited with code 1
 src/index.ts(33,14): error TS2591: Cannot find name 'process'.
 ```
 
-- **Cause:** older scaffolds had no `types` in `tsconfig.json`, and TypeScript 7 does not include `@types/*` on its own. The Docker image was not affected, because it uses the engine's own tsconfig. Fixed for new scaffolds in [#586](https://github.com/flisk-sh/flisk-cli/pull/586). That PR also records `Cannot find name 'Buffer'` for an `mcp` scaffold.
+- **Cause:** older scaffolds had no `types` in `tsconfig.json`, and TypeScript 7 does not include `@types/*` on its own. The Docker image was not affected, because it uses the engine's own tsconfig. New scaffolds list the Node types. The same fix covers `Cannot find name 'Buffer'` in an `mcp` scaffold.
 - **Fix:** in an older service, add `"types": ["node"]` under `compilerOptions` in `tsconfig.json` by hand. A service scaffolded by the current code already has it.
 - **Checked:** the current scaffold was seen to contain `"types": ["node"]`; the error itself was **read from the PR, not reproduced**, because it needs an older scaffold.
 

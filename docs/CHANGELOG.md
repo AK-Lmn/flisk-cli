@@ -23,6 +23,15 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk up` no longer prints a false Postgres fallback notice on a machine where nothing listens on 5432. Flisk never tried that host port: the shared Postgres uses 15432 by default, so the notice now appears only when 15432 is taken, names a known holder of it, and suggests `FLISK_POSTGRES_PORT=15432` when an override is needed (#5510).
 - `flisk resource` now gives a scaffolded service the project's package scope (for example `@shop/api`) instead of the literal `@project/api`, so two projects can share one Bun workspace without colliding. The scope comes from `project.name` or the checkout folder, the same source as the root workspace manifest; when neither is usable the service package stays unscoped. The ORACLE package-scope invariant is no longer a known gap (#5480).
 
+## 1.4.78 (2026-11-29)
+
+Security and supply-chain hotfix on top of 1.4.75, published to npm as 1.4.76, 1.4.77 and 1.4.78 (#68, #69, #70).
+
+- Registry scanners no longer flag the package (1.4.76). The `curl … | sh` install hints for Bun, Tilt and Flisk come from one module, the doctor's `.npmrc` check for a local Verdaccio registry is its own bundle file with no network code, and the MCP scaffold's placeholder icon is stored as a `data:image/png` URL. Printed commands are unchanged.
+- The wake gateway accepts only `X-Wake-*` headers Flisk wrote (1.4.77). The generated Traefik route sets every header it reads, blanking unused ones so a client's copy is removed, and the gateway answers 400 to any name, path, port, image or duration the route could not have written.
+- The bundled example uses `@hono/node-server` ^2.1.11 (GHSA-rmxm-3fg6-px4f), `hono` ^4.13.23 and `@nats-io/transport-node` ^3.5.0 instead of the deprecated `nats`; the CLI's dev dependency `ajv` is ^8.20.0 (1.4.77, 1.4.78).
+- The package's `repository` and `bugs` links point at `flisk-sh/flisk-cli` (1.4.78).
+
 ## 1.4.74 (2026-11-24)
 
 - Binary releases no longer publish the redundant `flisk-cli-<tag>-binaries.zip`. The five platform binaries, `flisk-cli-engine.tar.gz` and `checksums.txt` remain, and `checksums.txt` still covers every file the installers download (#4189).

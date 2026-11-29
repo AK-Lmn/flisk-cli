@@ -35,8 +35,7 @@
     "product-brief": "report"
   },
   "report_reasons": {
-    "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove",
-    "product-brief": "docs/gel.json has no brief yet: the six answers and their measured numbers (docs/brief.json) are the owner's to write"
+    "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove"
   },
   "queue": {
     "main_duplicates": {
@@ -145,6 +144,38 @@
       "tests/e2e/scale/enigma36/run.sh": 15,
       "tests/e2e/scale/erp/run.sh": 7,
       "tests/e2e/static/skills-and-docs.sh": 15
+    }
+  },
+  "brief": {
+    "what": {
+      "answer": "starts a multi-service app on your laptop with one command",
+      "metric": "times faster than Docker Compose on a warm start",
+      "target": 2
+    },
+    "who": {
+      "answer": "developers running several services on their own laptop",
+      "metric": "visitors to flisk.sh in the last 30 days",
+      "target": 200
+    },
+    "why": {
+      "answer": "nobody wants to hand-write Compose, Tilt or proxy config",
+      "metric": "npm downloads in the last 30 days",
+      "target": 50000
+    },
+    "how": {
+      "answer": "finds the services, wires dependencies, starts them and checks health",
+      "metric": "end-to-end journeys",
+      "target": 10
+    },
+    "where": {
+      "answer": "installed from npm or the install script, documented at flisk.sh",
+      "metric": "versions published on npm",
+      "target": 50
+    },
+    "when": {
+      "answer": "each time a developer starts or restarts a local stack",
+      "metric": "pageviews per visit on flisk.sh",
+      "target": 3
     }
   }
 }

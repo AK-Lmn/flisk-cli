@@ -1,0 +1,38 @@
+{
+  "what": {
+    "value": 2.24,
+    "unit": "x faster than Docker Compose (warm start)",
+    "source": "docs/north-star/result.json",
+    "measuredAt": "2026-11-17"
+  },
+  "who": {
+    "value": 380,
+    "unit": "visitors to flisk.sh, 30 days",
+    "source": "docs/analytics-30d.json",
+    "measuredAt": "2026-11-29"
+  },
+  "why": {
+    "value": 51943,
+    "unit": "npm downloads, last 30 days",
+    "source": "https://api.npmjs.org/downloads/point/last-month/@flisk-sh/flisk",
+    "measuredAt": "2026-11-29"
+  },
+  "how": {
+    "value": 13,
+    "unit": "end-to-end journeys",
+    "source": "bench/brief.mjs",
+    "measuredAt": "2026-11-29"
+  },
+  "where": {
+    "value": 89,
+    "unit": "versions published on npm",
+    "source": "https://registry.npmjs.org/@flisk-sh%2Fflisk",
+    "measuredAt": "2026-11-29"
+  },
+  "when": {
+    "value": 1.75,
+    "unit": "pageviews per visit on flisk.sh",
+    "source": "docs/analytics-30d.json",
+    "measuredAt": "2026-11-29"
+  }
+}

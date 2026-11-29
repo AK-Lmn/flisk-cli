@@ -102,3 +102,10 @@ tool's config files, so they measure how much a tool makes you write. Regexes li
 - One run per tool and a warm Docker image cache unless the machine is fresh, so "first start" is not always a cold start.
 - The shop code is shared Bun code, so Flisk builds it through its own golden images and Compose builds plain Dockerfiles.
 - Encore is a documented stub; Nitric, Skaffold, DevSpace, Garden and Aspire are not here yet.
+
+## Product brief numbers
+
+`node bench/brief.mjs` writes `docs/brief.json`, the six numbers behind the answers in `docs/gel.json` (`brief`). Sources:
+`docs/north-star/result.json` (the Compose comparison, keeps its own date), `docs/analytics-30d.json` (Flisk Analytics for
+flisk.sh, copied as returned), the npm download API and registry for `@flisk-sh/flisk`, and a count of the folders in
+`tests/e2e/journeys`. A target that is not met is reported as it is. Numbers go stale after 30 days: run the script again.

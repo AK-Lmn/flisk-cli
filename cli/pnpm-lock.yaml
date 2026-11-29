@@ -28,7 +28,7 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(vitest@5.1.1)
       ajv:
-        specifier: ^8.17.1
+        specifier: ^8.20.0
         version: 8.20.0
       chalk:
         specifier: ^6.0.1

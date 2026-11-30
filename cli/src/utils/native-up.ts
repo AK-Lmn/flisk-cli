@@ -629,7 +629,7 @@ export function nativeUpBanner(run: NativeUpRun): void {
   const description = only
     ? `${formatCount(only.length, "requested service")}${dependencies.length > 0 ? ` plus ${dependencies.join(", ")}` : ""}`
     : stackName
-      ? `stack "${stackName}"`
+      ? `stack "${stackName}"${dryRun ? ` (${formatCount(run.serviceNames.length, "service")})` : ""}`
       : formatCount(run.serviceNames.length, "service");
   if (!run.quiet) {
     console.log(

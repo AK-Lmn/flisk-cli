@@ -405,7 +405,7 @@ export function nativeUpBanner(run) {
     const description = only
         ? `${formatCount(only.length, "requested service")}${dependencies.length > 0 ? ` plus ${dependencies.join(", ")}` : ""}`
         : stackName
-            ? `stack "${stackName}"`
+            ? `stack "${stackName}"${dryRun ? ` (${formatCount(run.serviceNames.length, "service")})` : ""}`
             : formatCount(run.serviceNames.length, "service");
     if (!run.quiet) {
         console.log(chalk.blue(`${dryRun ? "Would start" : "Starting"} ${description} as local processes${run.containers.length > 0 ? `, ${run.containers.map((service) => service.name).join(", ")} with docker run (no Tilt)` : " (no Docker, no Tilt)"}...`));

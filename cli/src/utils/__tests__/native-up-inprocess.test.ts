@@ -328,7 +328,7 @@ describe("runNativeUp dry run", () => {
       exit: throwingExit,
     });
     expect(warnings.join("\n")).toContain("api: FLISK_NU_SURELY_UNSET");
-    expect(logs[0]).toContain('Would start stack "core" as local processes');
+    expect(logs[0]).toContain('Would start stack "core" (2 services) as local processes');
     expect(logs).toContainEqual(expect.stringContaining("web: node web.js (after api)"));
     expect(logs).toContainEqual(expect.stringContaining("Dry run: not starting services"));
     expect(emit).toHaveBeenCalledWith({

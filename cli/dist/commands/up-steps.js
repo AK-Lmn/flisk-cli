@@ -1027,12 +1027,20 @@ async function upNativeRun(run) {
         run.guardDisk(false);
         // A native run has no Tilt process to discover, so record the folder with the same registry `flisk up` keeps for
         // container projects. Commands run outside the project then find its `.flisk/native/run.json` (#4412).
-        recordProjectRoot(projectRoot, { stacks: recordableStacks(projectRoot) });
+        const stacks = recordableStacks(projectRoot);
+        recordProjectRoot(projectRoot, { stacks });
+        const soleStack = stacks.length === 1 ? stacks[0] : undefined;
+        const dryRunStack = soleStack &&
+            run.options.dryRun &&
+            !run.options.only &&
+            nativeProfiles.kept.every(({ config, stack }) => config?.enabled === false || stack === soleStack)
+            ? soleStack
+            : undefined;
         await runNativeUp({
             projectRoot,
             selected: nativeProfiles.kept,
             dependencies: nativeRun.dependencies,
-            stackName: run.stackName,
+            stackName: run.stackName ?? dryRunStack,
             only: run.options.only,
             envFilePath,
             dryRun: run.options.dryRun,

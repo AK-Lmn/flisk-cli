@@ -57,6 +57,57 @@ async function listen(port = 0): Promise<{ server: Server; port: number }> {
 }
 
 describe("flisk up --dry-run preflight (native runtime)", () => {
+  it("reports the sole stack for an untargeted native dry run", async () => {
+    const root = createTempProject({
+      stacks: {
+        app: { api: { appType: "backend", command: "node server.js", port: await freePort() } },
+      },
+    });
+    const json = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
+    expect(json.status).toBe(0);
+    expect(parseEnvelope(json.stdout).data).toMatchObject({ stack: "app", services: ["api"] });
+
+    const text = runFlisk(["up", "--dry-run"], { cwd: root });
+    expect(text.status).toBe(0);
+    expect(text.stdout).toContain('Would start stack "app" (1 service)');
+
+    const only = runFlisk(["up", "--only", "api", "--dry-run", "--json"], { cwd: root });
+    expect(only.status).toBe(0);
+    expect(parseEnvelope(only.stdout).data).toMatchObject({ stack: null, requested: ["api"] });
+  });
+
+  it("reports a project-wide native dry run across two stacks", async () => {
+    const root = createTempProject({
+      stacks: {
+        app: { api: { appType: "backend", command: "node server.js", port: await freePort() } },
+        jobs: { worker: { appType: "backend", command: "node worker.js", port: await freePort() } },
+      },
+    });
+    const run = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
+    expect(run.status).toBe(0);
+    expect(parseEnvelope(run.stdout).data).toMatchObject({
+      stack: null,
+      services: ["api", "worker"],
+    });
+  });
+
+  it("keeps the plan project-wide when it includes an unassigned service", async () => {
+    const root = createTempProject({
+      stacks: {
+        app: { api: { appType: "backend", command: "node server.js", port: await freePort() } },
+      },
+      resources: {
+        worker: { appType: "backend", command: "node worker.js", port: await freePort() },
+      },
+    });
+    const run = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
+    expect(run.status).toBe(0);
+    expect(parseEnvelope(run.stdout).data).toMatchObject({
+      stack: null,
+      services: ["api", "worker"],
+    });
+  });
+
   it("reports an occupied service port with ok:false, exit 1 and no writes", async () => {
     const { server, port } = await listen();
     try {

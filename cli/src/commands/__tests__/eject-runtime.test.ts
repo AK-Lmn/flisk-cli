@@ -5,7 +5,7 @@
 // while a Docker project keeps the Tilt guide. Discovery and the version gate are doubled out so
 // each case states only the runtime it exercises.
 
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTempProject, parseEnvelope, runCommandInProcess } from "../../test-support/index.js";
@@ -111,6 +111,34 @@ describe("flisk eject with a local-process project", () => {
     expect(existsSync(join(root!, "EJECTED.md"))).toBe(false);
   });
 
+  it("reports a dry run as a plan in --json and leaves the tree byte-identical", async () => {
+    const snapshot = () =>
+      readdirSync(root!, { recursive: true })
+        .map((entry) => entry.toString())
+        .filter((entry) => statSync(join(root!, entry)).isFile())
+        .sort()
+        .map((entry) => [entry, readFileSync(join(root!, entry), "utf-8")]);
+    const before = snapshot();
+
+    const text = (await run(["--dry-run"])).stdout;
+    const envelope = parseEnvelope((await run(["--dry-run", "--json"])).stdout);
+
+    expect(snapshot()).toEqual(before);
+    expect(text).toContain("Would write:\n  EJECTED.md");
+    expect(text).not.toContain("written");
+    expect(envelope.data).toMatchObject({
+      dryRun: true,
+      created: false,
+      wouldCreate: ["EJECTED.md"],
+      generatedFiles: [],
+    });
+    // The JSON lists the same service files the text keeps "not generated".
+    expect(envelope.data.userFiles).toEqual(
+      expect.arrayContaining(["services/api/service.json", "services/web/service.json"]),
+    );
+    for (const file of envelope.data.userFiles as string[]) expect(text).toContain(file);
+  });
+
   it("emits runtime data with no Tilt command in --json", async () => {
     const result = await run(["--json", "--yes"]);
     expect(result.status).toBeUndefined();
@@ -118,11 +146,11 @@ describe("flisk eject with a local-process project", () => {
     expect(envelope.errors).toEqual([]);
     expect(envelope.data.runtime).toBe("native");
     expect(envelope.data.tiltUpCommand).toBeNull();
-    expect(envelope.data.generatedFiles).toEqual(
+    // The service.json files are the user's sources, as the text says; nothing is generated.
+    expect(envelope.data.userFiles).toEqual(
       expect.arrayContaining(["services/api/service.json", "services/web/service.json"]),
     );
-    expect(envelope.data.generatedFiles).not.toContain(".flisk/.flisk-out/Tiltfile");
-    expect(envelope.data.generatedFiles).not.toContain(".flisk/.flisk-out/docker-compose.yml");
+    expect(envelope.data.generatedFiles).toEqual([]);
   });
 
   it("shows not set for a local-process service without a port", async () => {
@@ -340,8 +368,9 @@ describe("flisk eject with a mixed local-process and image project", () => {
     const envelope = parseEnvelope(result.stdout);
     expect(envelope.data.runtime).toBe("native");
     expect(envelope.data.tiltUpCommand).toBeNull();
-    expect(envelope.data.generatedFiles).toEqual(
+    expect(envelope.data.userFiles).toEqual(
       expect.arrayContaining(["services/api/service.json", "services/db/service.json"]),
     );
+    expect(envelope.data.generatedFiles).toEqual([]);
   });
 });

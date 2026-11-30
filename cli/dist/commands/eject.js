@@ -210,13 +210,17 @@ export const ejectCommand = attachNoPositionalHint(addYesOption(new Command("eje
         const willCreate = existsSync(ejectedPath) ? [] : ["EJECTED.md"];
         const rows = localServiceRows(nativeResources);
         const ejectedContent = isNative ? nativeEjectedContent(rows) : EJECTED_CONTENT;
+        // A dry run writes nothing, so it reports what it would create rather than `created: true`.
+        // In a local-process project the service.json files are the user's own sources, listed with
+        // a root Tiltfile under userFiles, as the text lists them under "not generated".
         const report = (dryRun) => ({
             data: {
                 dryRun,
-                created: willCreate.length > 0,
+                created: !dryRun && willCreate.length > 0,
+                wouldCreate: dryRun ? willCreate : [],
                 ejectedFile: "EJECTED.md",
-                generatedFiles: files,
-                userFiles: userTiltfile,
+                generatedFiles: isNative ? [] : files,
+                userFiles: isNative ? [...files, ...userTiltfile] : userTiltfile,
                 tiltUpCommand: isNative ? null : TILT_UP_COMMAND,
                 runtime: isNative ? "native" : "container",
             },
@@ -233,7 +237,7 @@ export const ejectCommand = attachNoPositionalHint(addYesOption(new Command("eje
                 for (const path of userTiltfile)
                     console.log(`  ${path}`);
             }
-            console.log("Files written:");
+            console.log("Would write:");
             for (const path of willCreate)
                 console.log(`  ${path}`);
             if (willCreate.length === 0)

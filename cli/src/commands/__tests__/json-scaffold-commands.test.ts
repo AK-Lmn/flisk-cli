@@ -61,6 +61,7 @@ describe("flisk eject --json", () => {
       data: {
         dryRun: false,
         created: true,
+        wouldCreate: [],
         ejectedFile: "EJECTED.md",
         generatedFiles: [".flisk/.flisk-out/Tiltfile"],
         userFiles: [],
@@ -82,7 +83,8 @@ describe("flisk eject --json", () => {
     expect(result.status).toBe(0);
     expect(parseEnvelope(result.stdout).data).toMatchObject({
       dryRun: true,
-      created: true,
+      created: false,
+      wouldCreate: ["EJECTED.md"],
       userFiles: ["Tiltfile"],
     });
     expect(existsSync(join(root, "EJECTED.md"))).toBe(false);

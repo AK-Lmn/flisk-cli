@@ -146,7 +146,7 @@ const DRY_RUN_MATRIX: Array<{
     site: "eject --dry-run",
     command: ["eject"],
     project: CONFIGURED_PROJECT,
-    expect: "Files written:",
+    expect: "Would write:",
   },
   { site: "up --dry-run", command: ["up"], project: CONFIGURED_PROJECT, expect: "Dry run" },
   {

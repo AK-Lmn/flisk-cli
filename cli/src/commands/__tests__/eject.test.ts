@@ -96,9 +96,10 @@ describe("flisk eject", () => {
     expect(dryRunOutput).toContain("Generated files, left where they are (git-ignored):");
     expect(dryRunOutput).toContain(join(".flisk", ".flisk-out", "Tiltfile"));
     expect(dryRunOutput).toContain(
-      "Root Tiltfile, left where it is (not generated, not git-ignored):\n  Tiltfile\nFiles written:",
+      "Root Tiltfile, left where it is (not generated, not git-ignored):\n  Tiltfile\nWould write:",
     );
-    expect(dryRunOutput).toContain("Files written:\n  EJECTED.md");
+    expect(dryRunOutput).toContain("Would write:\n  EJECTED.md");
+    expect(dryRunOutput).not.toContain("written");
     expect(existsSync(join(tempDir, "EJECTED.md"))).toBe(false);
   });
 
@@ -282,7 +283,7 @@ describe("flisk eject", () => {
     expect(output).toContain("Wrote EJECTED.md. Nothing was copied, moved or generated.");
   });
 
-  it("prints (none) for files written in dry run when EJECTED.md already exists", async () => {
+  it("prints (none) under Would write in dry run when EJECTED.md already exists", async () => {
     writeFileSync(join(tempDir, "EJECTED.md"), "already exists\n");
     const output: string[] = [];
     const originalLog = console.log;
@@ -293,7 +294,7 @@ describe("flisk eject", () => {
       console.log = originalLog;
     }
     const text = output.join("\n");
-    expect(text).toContain("Files written:\n  (none)");
+    expect(text).toContain("Would write:\n  (none)");
   });
 
   it("omits root Tiltfile section in dry run when root Tiltfile is absent", async () => {

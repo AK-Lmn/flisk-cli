@@ -17,10 +17,15 @@ interface LocalServiceRow {
  * Docker files are involved in that runtime.
  */
 export declare function nativeEjectedContent(services: readonly LocalServiceRow[]): string;
-/** What `flisk eject --json` reports. `created`: EJECTED.md was written by this run (in a dry run: would be). */
+/**
+ * What `flisk eject --json` reports. `created`: EJECTED.md was written by this run, so always
+ * false in a dry run; `wouldCreate` lists what a dry run would write. `generatedFiles` are
+ * Flisk's own output; a local-process project has none, and its service.json files are `userFiles`.
+ */
 export interface EjectReport {
     dryRun: boolean;
     created: boolean;
+    wouldCreate: string[];
     ejectedFile: string;
     generatedFiles: string[];
     userFiles: string[];

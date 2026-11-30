@@ -140,7 +140,7 @@ export function createDoctorReport(
   host?: HostInfo,
   capabilities?: string[],
   buildCache?: DockerBuildCacheReport,
-  commit?: string,
+  commit?: string | null,
   options?: { problemsOnly?: boolean },
 ): DoctorReport {
   const fixFirst = rankDoctorFixes(checks);
@@ -194,7 +194,7 @@ export function createDoctorReport(
       ...(detectedBuildCache ? { buildCache: detectedBuildCache } : {}),
       ...(dockerUsage ? { dockerUsage } : {}),
       ...(colimaDisk ? { colimaDisk } : {}),
-      ...(commit !== undefined ? { commit, commitSha: commit } : {}),
+      ...(commit ? { commit, commitSha: commit } : {}),
       ...(host
         ? {
             host: {

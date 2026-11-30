@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk version -v` prints the build commit SHA when available and falls back to the bare version instead of printing "unknown", matching the promised contract; `flisk version --json` reports `data.commit` as a string or `null`, single-binary releases inject the build commit SHA at bundle time, and `flisk doctor --json` omits `commit` and `commitSha` when no build commit is available (#133).
+
 - The parked stalled-merge-queue workflow now pins its script to the same commit as its reusable workflow, restoring the guard that leaves requested, waiting and pending merge-group runs alone (#19).
 - The AI conflict-button helper skips rewriting an existing PR comment when its content is unchanged, while still updating buttons when conflicts appear, resolve or their prompt changes (#11).
 - The parked manual PR-branch update workflow now requires an explicit space-separated list of PR numbers, validates the whole list before any API call, and updates duplicate selections only once instead of discovering and updating every open PR (#9). It remains disabled.

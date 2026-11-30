@@ -94,7 +94,7 @@ export function createDoctorReport(checks, inProject, errors = [], portPlan, hos
             ...(detectedBuildCache ? { buildCache: detectedBuildCache } : {}),
             ...(dockerUsage ? { dockerUsage } : {}),
             ...(colimaDisk ? { colimaDisk } : {}),
-            ...(commit !== undefined ? { commit, commitSha: commit } : {}),
+            ...(commit ? { commit, commitSha: commit } : {}),
             ...(host
                 ? {
                     host: {

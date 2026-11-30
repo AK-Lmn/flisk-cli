@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -164,10 +164,54 @@ describe("build-info", () => {
     expect(getBuildCommit()).toBe("github-sha");
   });
 
-  it("getBuildCommit returns unknown when no commit is available", () => {
+  it('getBuildCommit treats FLISK_BUILD_COMMIT="unknown" as missing', () => {
+    tempDir = mkdtempSync(join(tmpdir(), "flisk-build-test-"));
+    const file = join(tempDir, "build-info.json");
+    writeFileSync(file, JSON.stringify({ commit: "file-commit" }));
+
+    process.env.FLISK_BUILD_INFO_PATH = file;
+    process.env.FLISK_BUILD_COMMIT = "unknown";
+
+    expect(getBuildCommit()).toBe("file-commit");
+  });
+
+  it('getBuildCommit treats GITHUB_SHA="unknown" as missing and returns null', () => {
+    tempDir = mkdtempSync(join(tmpdir(), "flisk-build-test-"));
+    process.env.FLISK_BUILD_INFO_PATH = join(tempDir, "missing.json");
+    process.env.GITHUB_SHA = "unknown";
+
+    expect(getBuildCommit()).toBeNull();
+  });
+
+  it("finds build-info.json located beside executable under flisk-cli directory", () => {
+    tempDir = mkdtempSync(join(tmpdir(), "flisk-build-test-"));
+    const engineDir = join(tempDir, "flisk-cli");
+    mkdirSync(engineDir, { recursive: true });
+    const file = join(engineDir, "build-info.json");
+    writeFileSync(file, JSON.stringify({ commit: "adjacent-engine-commit" }));
+
+    const originalExecPath = process.execPath;
+    try {
+      Object.defineProperty(process, "execPath", {
+        value: join(tempDir, "flisk"),
+        configurable: true,
+      });
+      clearBuildInfoCache();
+      const info = getBuildInfo();
+      expect(info?.commit).toBe("adjacent-engine-commit");
+    } finally {
+      Object.defineProperty(process, "execPath", {
+        value: originalExecPath,
+        configurable: true,
+      });
+      clearBuildInfoCache();
+    }
+  });
+
+  it("getBuildCommit returns null when no commit is available", () => {
     tempDir = mkdtempSync(join(tmpdir(), "flisk-build-test-"));
     process.env.FLISK_BUILD_INFO_PATH = join(tempDir, "missing.json");
 
-    expect(getBuildCommit()).toBe("unknown");
+    expect(getBuildCommit()).toBeNull();
   });
 });

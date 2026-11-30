@@ -151,11 +151,21 @@ describe("flisk version", () => {
     expect(envelope.data.commit).toBe("0123456789abcdef0123456789abcdef01234567");
   });
 
-  it("falls back to unknown when no commit info is available", async () => {
+  it("prints version without commit when no commit info is available", async () => {
     tempDir = mkdtempSync(join(tmpdir(), "flisk-build-info-test-"));
     process.env.FLISK_BUILD_INFO_PATH = join(tempDir, "nonexistent.json");
 
     const output = await runCli(["version", "--verbose"]);
-    expect(output).toBe(`${getPackageVersion()} (unknown)`);
+    expect(output).toBe(getPackageVersion());
+  });
+
+  it("returns null commit in JSON envelope when no commit info is available", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "flisk-build-info-test-"));
+    process.env.FLISK_BUILD_INFO_PATH = join(tempDir, "nonexistent.json");
+
+    const output = await runCli(["version", "--json"]);
+    const envelope = JSON.parse(output);
+    expect(envelope.data.version).toBe(getPackageVersion());
+    expect(envelope.data.commit).toBeNull();
   });
 });

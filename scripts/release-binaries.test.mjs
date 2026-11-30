@@ -272,6 +272,7 @@ printf '%s\\n' "$*" >> "${recordFile.replace(/\\/g, "/")}"
 set -euo pipefail
 ROOT_DIR="/test-root"
 RELEASE_DIR="/test-release"
+BUILD_COMMIT="0123456789abcdef0123456789abcdef01234567"
 ${buildTargetFn}
 build_target bun-linux-x64 flisk-linux-amd64
 build_target bun-linux-arm64 flisk-linux-arm64
@@ -299,11 +300,11 @@ build_target bun-windows-x64 flisk-windows-amd64.exe
     assert.equal(proc.status, 0, `harness must succeed: ${proc.stderr}`);
     const recorded = readFileSync(recordFile, "utf8").trim().split("\n");
     assert.deepEqual(recorded, [
-      "build --compile --target=bun-linux-x64 --outfile=/test-release/flisk-linux-amd64 /test-root/cli/src/cli.ts",
-      "build --compile --target=bun-linux-arm64 --outfile=/test-release/flisk-linux-arm64 /test-root/cli/src/cli.ts",
-      "build --compile --target=bun-darwin-x64 --outfile=/test-release/flisk-darwin-amd64 /test-root/cli/src/cli.ts",
-      "build --compile --target=bun-darwin-arm64 --outfile=/test-release/flisk-darwin-arm64 /test-root/cli/src/cli.ts",
-      "build --compile --target=bun-windows-x64 --outfile=/test-release/flisk-windows-amd64.exe /test-root/cli/src/cli.ts",
+      'build --compile --define process.env.FLISK_BUILD_COMMIT="0123456789abcdef0123456789abcdef01234567" --target=bun-linux-x64 --outfile=/test-release/flisk-linux-amd64 /test-root/cli/src/cli.ts',
+      'build --compile --define process.env.FLISK_BUILD_COMMIT="0123456789abcdef0123456789abcdef01234567" --target=bun-linux-arm64 --outfile=/test-release/flisk-linux-arm64 /test-root/cli/src/cli.ts',
+      'build --compile --define process.env.FLISK_BUILD_COMMIT="0123456789abcdef0123456789abcdef01234567" --target=bun-darwin-x64 --outfile=/test-release/flisk-darwin-amd64 /test-root/cli/src/cli.ts',
+      'build --compile --define process.env.FLISK_BUILD_COMMIT="0123456789abcdef0123456789abcdef01234567" --target=bun-darwin-arm64 --outfile=/test-release/flisk-darwin-arm64 /test-root/cli/src/cli.ts',
+      'build --compile --define process.env.FLISK_BUILD_COMMIT="0123456789abcdef0123456789abcdef01234567" --target=bun-windows-x64 --outfile=/test-release/flisk-windows-amd64.exe /test-root/cli/src/cli.ts',
     ]);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
@@ -701,5 +702,28 @@ test("the engine bundle ships examples/flisk-example and the smoke test clones i
     SCRIPT_SOURCE,
     /example_dir\}\/flisk-example\/services\/shop\/orders-api\/service\.json/,
     "must check for example project structure",
+  );
+});
+
+test("release-binaries.sh injects build-info and smoke-tests version --json (#133)", () => {
+  assert.match(
+    SCRIPT_SOURCE,
+    /cat > "\$\{RELEASE_DIR\}\/flisk-cli\/build-info\.json"/,
+    "must write build-info.json into the engine bundle",
+  );
+  assert.match(
+    SCRIPT_SOURCE,
+    /version --json/,
+    "must run version --json smoke test on built binary",
+  );
+  assert.match(
+    SCRIPT_SOURCE,
+    /Smoke test failed: \$\{host_binary\} version --json reports commit /,
+    "smoke test must fail if commit does not match BUILD_COMMIT",
+  );
+  assert.match(
+    SCRIPT_SOURCE,
+    /BUILD_COMMIT.*=~\s*\^\[0-9a-fA-F\]\{7,40\}\$/,
+    "must validate BUILD_COMMIT format up front",
   );
 });

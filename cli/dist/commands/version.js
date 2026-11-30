@@ -11,17 +11,22 @@ export const versionCommand = new Command("version")
     .action((options) => {
     const version = getPackageVersion();
     const isJson = Boolean(options.json || versionCommand.opts().json || versionCommand.parent?.opts().json);
+    const commit = getBuildCommit();
     if (isJson) {
         console.log(JSON.stringify(createMachineEnvelope({
             version,
-            commit: getBuildCommit(),
+            commit,
         })));
         return;
     }
     const isVerbose = Boolean(options.verbose || versionCommand.opts().verbose || versionCommand.parent?.opts().verbose);
     if (isVerbose) {
-        const commit = getBuildCommit();
-        console.log(`${version} (${commit})`);
+        if (commit) {
+            console.log(`${version} (${commit})`);
+        }
+        else {
+            console.log(version);
+        }
     }
     else {
         console.log(version);

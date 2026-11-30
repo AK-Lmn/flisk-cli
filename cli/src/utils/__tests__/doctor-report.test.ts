@@ -226,6 +226,21 @@ describe("doctor report contract", () => {
       expect(report.data.commit).toBeUndefined();
       expect(report.data.commitSha).toBeUndefined();
     });
+
+    it("omits commit when explicitly null", () => {
+      const report = createDoctorReport(
+        [passing],
+        true,
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        null,
+      );
+      expect(report.data.commit).toBeUndefined();
+      expect(report.data.commitSha).toBeUndefined();
+    });
   });
 
   describe("port fallback planning", () => {

@@ -9,7 +9,9 @@ import {
 	BUILD_INFO,
 	BUNDLE_ENTRY,
 	checkSmoke,
+	cleanSmokeEnv,
 	fliskVersion,
+	fliskVersionJson,
 	globalPackageDir,
 	readBuildCommit,
 	readSourceSha,
@@ -132,6 +134,126 @@ test("markers of another commit fail (the 1.4.30 case)", () => {
 			`${BUILD_INFO} records commit ${other}, expected ${COMMIT}`,
 			`${SOURCE_SHA} records commit ${other}, expected ${COMMIT}`,
 		]);
+	} finally {
+		pkg.done();
+	}
+});
+
+test("fliskVersionJson parses the json envelope from stdout", () => {
+	const exec = () => '{"schemaVersion":1,"data":{"version":"1.4.99","commit":"0123456789abcdef0123456789abcdef01234567"},"errors":[]}\n';
+	assert.deepEqual(fliskVersionJson({ exec }), {
+		schemaVersion: 1,
+		data: { version: "1.4.99", commit: "0123456789abcdef0123456789abcdef01234567" },
+		errors: [],
+	});
+});
+
+test("cleanSmokeEnv removes commit and build-info override variables", () => {
+	const rawEnv = {
+		PATH: "/bin:/usr/bin",
+		GITHUB_SHA: "1234567890abcdef",
+		FLISK_BUILD_COMMIT: "abcdef1234567890",
+		FLISK_BUILD_INFO_PATH: "/tmp/fake.json",
+		FLISK_BUILD_INFO_FILE: "/tmp/fake.json",
+		OTHER_VAR: "kept",
+	};
+	assert.deepEqual(cleanSmokeEnv(rawEnv), {
+		PATH: "/bin:/usr/bin",
+		OTHER_VAR: "kept",
+	});
+});
+
+test("fliskVersionJson passes scrubbed environment to exec", () => {
+	let capturedEnv = null;
+	const exec = (cmd, args, options) => {
+		capturedEnv = options.env;
+		return '{"schemaVersion":1,"data":{"version":"1.4.99","commit":"0123456789abcdef0123456789abcdef01234567"},"errors":[]}\n';
+	};
+	fliskVersionJson({
+		exec,
+		env: { GITHUB_SHA: "override", FLISK_BUILD_COMMIT: "override", KEEP: "yes" },
+	});
+	assert.equal(capturedEnv.GITHUB_SHA, undefined);
+	assert.equal(capturedEnv.FLISK_BUILD_COMMIT, undefined);
+	assert.equal(capturedEnv.KEEP, "yes");
+});
+
+test("fliskVersionJson throws when exec throws or outputs invalid json", () => {
+	assert.throws(() => fliskVersionJson({ exec: () => { throw new Error("command failed"); } }));
+	assert.throws(() => fliskVersionJson({ exec: () => "not json" }));
+});
+
+test("flisk version --json with commit == unknown fails the release check", () => {
+	const pkg = installedPackage();
+	try {
+		assert.deepEqual(
+			smoke({
+				packageDir: pkg.dir,
+				versionJson: { schemaVersion: 1, data: { version: VERSION, commit: "unknown" }, errors: [] },
+			}),
+			['flisk version --json has commit == "unknown"'],
+		);
+	} finally {
+		pkg.done();
+	}
+});
+
+test("flisk version --json with mismatched commit fails the release check", () => {
+	const pkg = installedPackage();
+	const other = "9999999999999999999999999999999999999999";
+	try {
+		assert.deepEqual(
+			smoke({
+				packageDir: pkg.dir,
+				versionJson: { schemaVersion: 1, data: { version: VERSION, commit: other }, errors: [] },
+			}),
+			[`flisk version --json records commit ${other}, expected ${COMMIT}`],
+		);
+	} finally {
+		pkg.done();
+	}
+});
+
+test("flisk version --json failing to run reports failure in checkSmoke", () => {
+	const pkg = installedPackage();
+	try {
+		assert.deepEqual(
+			smoke({
+				packageDir: pkg.dir,
+				versionJson: null,
+			}),
+			["`flisk version --json` did not run or emitted invalid JSON"],
+		);
+	} finally {
+		pkg.done();
+	}
+});
+
+test("flisk version --json with correct commit passes release check", () => {
+	const pkg = installedPackage();
+	try {
+		assert.deepEqual(
+			smoke({
+				packageDir: pkg.dir,
+				versionJson: { schemaVersion: 1, data: { version: VERSION, commit: COMMIT }, errors: [] },
+			}),
+			[],
+		);
+	} finally {
+		pkg.done();
+	}
+});
+
+test("flisk version --json with commit === null fails the release check", () => {
+	const pkg = installedPackage();
+	try {
+		assert.deepEqual(
+			smoke({
+				packageDir: pkg.dir,
+				versionJson: { schemaVersion: 1, data: { version: VERSION, commit: null }, errors: [] },
+			}),
+			["flisk version --json has no commit SHA"],
+		);
 	} finally {
 		pkg.done();
 	}

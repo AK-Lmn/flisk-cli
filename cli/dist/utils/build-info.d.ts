@@ -6,4 +6,4 @@ export interface BuildInfo {
 }
 export declare function clearBuildInfoCache(): void;
 export declare function getBuildInfo(customPath?: string): BuildInfo | null;
-export declare function getBuildCommit(customPath?: string): string;
+export declare function getBuildCommit(customPath?: string): string | null;

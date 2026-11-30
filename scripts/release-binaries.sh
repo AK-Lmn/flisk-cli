@@ -15,6 +15,19 @@ readonly RELEASE_TAG="v${VERSION}"
 readonly RELEASE_DIR="${ROOT_DIR}/release-dist-${RELEASE_TAG#v}"
 readonly PUBLISH="${1:-}"
 
+BUILD_COMMIT="${FLISK_BUILD_COMMIT:-${SOURCE_COMMIT:-${GITHUB_SHA:-}}}"
+if [[ -z "${BUILD_COMMIT}" ]]; then
+  BUILD_COMMIT="$(git -C "${ROOT_DIR}" rev-parse HEAD 2>/dev/null || true)"
+fi
+readonly BUILD_COMMIT
+
+if [[ "${PUBLISH}" != "--publish-only" ]]; then
+  if [[ ! "${BUILD_COMMIT}" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+    echo "Valid Git commit SHA (7-40 hex chars) is required to build release binaries, got: '${BUILD_COMMIT}'" >&2
+    exit 1
+  fi
+fi
+
 if [[ "${PUBLISH}" != "--publish-only" ]] && ! command -v bun >/dev/null 2>&1; then
   echo "bun is required to build release binaries" >&2
   exit 1
@@ -29,7 +42,7 @@ build_target() {
   local target="$1"
   local output="$2"
 
-  bun build --compile --target="${target}" --outfile="${RELEASE_DIR}/${output}" "${ROOT_DIR}/cli/src/cli.ts"
+  bun build --compile --define "process.env.FLISK_BUILD_COMMIT=\"${BUILD_COMMIT}\"" --target="${target}" --outfile="${RELEASE_DIR}/${output}" "${ROOT_DIR}/cli/src/cli.ts"
 }
 
 if [[ "${PUBLISH}" != "--publish-only" ]]; then
@@ -67,6 +80,13 @@ if [[ "${PUBLISH}" != "--publish-only" ]]; then
   mkdir -p "${RELEASE_DIR}/flisk-cli/shared-platform-engineering"
   cp -R "$(runtime_shared_platform_dir "${ROOT_DIR}")/docker-templates" \
     "${RELEASE_DIR}/flisk-cli/shared-platform-engineering/docker-templates"
+  cat > "${RELEASE_DIR}/flisk-cli/build-info.json" <<EOF
+{
+  "commit": "${BUILD_COMMIT}",
+  "commitSha": "${BUILD_COMMIT}",
+  "version": "${VERSION}"
+}
+EOF
 
   # Smoke-test the binary for this machine the way users install it (binary with
   # flisk-cli/ next to it): `flisk project` must find the engine and runtime assets.
@@ -85,6 +105,25 @@ if [[ "${PUBLISH}" != "--publish-only" ]]; then
       exit 1
     fi
     echo "Smoke test passed: ${host_binary} project --yes"
+    version_dir="$(mktemp -d)"
+    version_json="$(cd "${version_dir}" && env -u FLISK_BUILD_COMMIT -u GITHUB_SHA -u FLISK_BUILD_INFO_PATH -u FLISK_BUILD_INFO_FILE "${RELEASE_DIR}/${host_binary}" version --json)" || {
+      echo "Smoke test failed: ${host_binary} version --json exited non-zero" >&2
+      rm -rf "${version_dir}"
+      exit 1
+    }
+    rm -rf "${version_dir}"
+    commit_found="$(node -e '
+      try {
+        const parsed = JSON.parse(process.argv[1]);
+        const c = parsed?.data?.commit;
+        if (typeof c === "string") process.stdout.write(c.trim());
+      } catch {}
+    ' "${version_json}")"
+    if [[ "${commit_found}" != "${BUILD_COMMIT}" ]]; then
+      echo "Smoke test failed: ${host_binary} version --json reports commit \"${commit_found:-unknown}\", expected \"${BUILD_COMMIT}\"" >&2
+      exit 1
+    fi
+    echo "Smoke test passed: ${host_binary} version --json reports commit ${commit_found}"
     example_dir="$(mktemp -d)"
     example_log="$(cd "${example_dir}" && "${RELEASE_DIR}/${host_binary}" project example --yes </dev/null 2>&1)" || {
       echo "${example_log}" >&2

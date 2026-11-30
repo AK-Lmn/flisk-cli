@@ -794,7 +794,7 @@ flisk version --json
 
 | Flag | Effect |
 | --- | --- |
-| `-v`, `--verbose` | Print `<version> (<build commit>)` instead of the bare version. The commit comes from the bundled build info, or from `FLISK_BUILD_COMMIT` / the CI `GITHUB_SHA`; it is `unknown` when no build info is available. |
+| `-v`, `--verbose` | Print `<version> (<build commit>)` instead of the bare version. The commit comes from the bundled build info, or from `FLISK_BUILD_COMMIT` / the CI `GITHUB_SHA`; when no build info is available (source build), it prints the bare version. |
 | `--json` | Print one versioned JSON envelope with `data.version` and `data.commit` and no human-readable prefix. When both flags are given, `--json` wins. |
 | `-h`, `--help` | Show the command help and exit. |
 

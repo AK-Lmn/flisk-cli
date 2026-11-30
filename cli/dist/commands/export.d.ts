@@ -18,7 +18,7 @@ export declare function exportInvocation(args: string[], env?: NodeJS.ProcessEnv
 };
 /** The extra line printed when the exporter exits non-zero, in case the runner could not fetch it at all. */
 export declare function unavailableHint(pkg: string, exitCode: number, runner?: PackageRunner): string;
-/** True when the exporter printed its own "Error: ..." line (an input problem), not a network failure. */
+/** True when the exporter printed its own error line (an input problem), not a network failure. */
 export declare function reportsInputError(stderr: string): boolean;
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */
 export declare function runExport(args: string[], spawnFn?: SpawnFn, env?: NodeJS.ProcessEnv): Promise<number>;

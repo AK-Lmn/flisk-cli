@@ -157,8 +157,23 @@ describe("flisk export", () => {
       showsNetworkHint: false,
     },
     {
+      name: "Commander usage errors with a lowercase error prefix",
+      chunks: ["error: unknown command 'nope'\n"],
+      showsNetworkHint: false,
+    },
+    {
+      name: "Commander missing option errors with a lowercase error prefix",
+      chunks: ["error: required option '--resource <name>' not specified\n"],
+      showsNetworkHint: false,
+    },
+    {
       name: "network errors",
       chunks: ["Error: getaddrinfo ENOTFOUND registry.npmjs.org\n"],
+      showsNetworkHint: true,
+    },
+    {
+      name: "lowercase error line that is still a network failure",
+      chunks: ["error: fetch failed\n"],
       showsNetworkHint: true,
     },
     {

@@ -55,11 +55,11 @@ export function unavailableHint(
 const NETWORK_ERROR_PATTERN =
   /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|fetch failed|network/i;
 
-/** True when the exporter printed its own "Error: ..." line (an input problem), not a network failure. */
+/** True when the exporter printed its own error line (an input problem), not a network failure. */
 export function reportsInputError(stderr: string): boolean {
   return stderr
     .split(/\r?\n/)
-    .some((line) => line.startsWith("Error:") && !NETWORK_ERROR_PATTERN.test(line));
+    .some((line) => /^error:/i.test(line) && !NETWORK_ERROR_PATTERN.test(line));
 }
 
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */

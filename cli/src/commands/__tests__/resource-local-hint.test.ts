@@ -185,4 +185,53 @@ describe("resource in a local-processes project (#3687)", () => {
     expect(result.stdout).not.toContain("runs as local processes");
     expect(result.stdout).toContain("flisk up main");
   });
+
+  it.each([
+    { language: "python", expectedCommand: 'pip install -e ".[dev]"' },
+    { language: "go", expectedCommand: "go mod tidy" },
+    { language: "rust", expectedCommand: "cargo build" },
+  ])(
+    "omits the Docker-only note from Next steps for --language $language --local (#109)",
+    async ({ language, expectedCommand }) => {
+      const root = createTempProject(nativeProjectSpec());
+      const result = await runResource(root, [
+        `probe-${language}`,
+        "--type",
+        "backend",
+        "--language",
+        language,
+        "--local",
+        "--yes",
+      ]);
+
+      expect(result.status ?? 0).toBe(0);
+      expect(result.stdout).toContain(expectedCommand);
+      expect(result.stdout).not.toContain("Docker builds the image");
+    },
+  );
+
+  it("keeps the Docker note in Next steps for a Docker python backend (#109)", async () => {
+    const root = createTempProject({
+      projectJson: PROJECT_JSON,
+      stacks: {
+        app: {
+          web: { appType: "frontend", port: 3000 },
+          api: { appType: "backend", port: 4000 },
+        },
+      },
+    });
+    const result = await runResource(root, [
+      "probe-python-docker",
+      "--type",
+      "backend",
+      "--language",
+      "python",
+      "--yes",
+    ]);
+
+    expect(result.status ?? 0).toBe(0);
+    expect(result.stdout).toContain(
+      'pip install -e ".[dev]"   # optional: Docker builds the image for you',
+    );
+  });
 });

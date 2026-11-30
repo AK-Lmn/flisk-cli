@@ -39,6 +39,7 @@ import { suggestClosest } from "../utils/suggestions.js";
 import { trimChars, trimEndChars, trimStartChars } from "../utils/trim-chars.js";
 import { createKebabCaseValidator, isPathSafe, validateResourceName, validateStackName, } from "../utils/validation.js";
 import { localPackageManager } from "../utils/which.js";
+import { localInstallHint } from "./create/recovery.js";
 export { getDockerfileTemplate, getShutdownHandlerTemplate, getTestTemplate, getWorkerIndexTemplate, } from "../generator/resource-templates.js";
 import { enforceFliskVersionGate } from "../utils/flisk-version-gate.js";
 const RESOURCE_COMMAND_HINTS = {
@@ -2205,11 +2206,16 @@ This file contains the resource configuration for Flisk.
         console.log(chalk.gray(`\nNext steps:`));
         console.log(chalk.gray(`  cd ${quoteNextStepsPath(finalResourcePath)}`));
         // A --local service with a package.json installs through the package manager its `command` runs
-        // with; a language that owns its runtime keeps its own hint, and the container scaffold uses Bun.
-        console.log(chalk.gray(`  ${options.local &&
+        // with; non-JS --local languages drop the Docker-only note because local runs require installing
+        // dependencies on the host (#109), while container scaffolds keep the full hint.
+        const rawInstallHint = backendLanguage?.installHint ?? "bun install";
+        const installHint = options.local &&
             (resourceType === "frontend" || tasks.some((task) => task.filename === "package.json"))
             ? `${localPackageManager()} install`
-            : (backendLanguage?.installHint ?? "bun install")}`));
+            : options.local
+                ? localInstallHint(rawInstallHint)
+                : rawInstallHint;
+        console.log(chalk.gray(`  ${installHint}`));
         if (!needsLocalScaffold)
             console.log(chalk.gray(`  flisk up ${stackName}`));
         return report("created");

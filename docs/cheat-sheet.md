@@ -417,7 +417,8 @@ Outside a project folder and without `--project`, `flisk down` stops the Flisk p
 
 ### `flisk logs`
 
-A bounded snapshot of recent logs. It does not follow new output; for live logs, use the Tilt UI.
+A bounded snapshot of recent logs. Use `flisk ui` or the Tilt UI for interactive logs.
+In scripts, pass the previous JSON response's `data.nextCursor` to `--after` to read new lines.
 
 ```bash
 flisk logs
@@ -433,6 +434,7 @@ flisk logs --since 5m --json
 | `--unhealthy` | Only services that are failing or still starting |
 | `--tail <n>` | Most recent lines (default 200) |
 | `--since <duration>` | Only logs newer than this, using each event's recorded time, for example `30s`, `5m`, `1h` |
+| `--after <cursor>` | New lines after `data.nextCursor` from a previous JSON snapshot |
 | `--port <n>` | Tilt UI port (default `TILT_PORT` or 10350) |
 | `--json` | One JSON object |
 

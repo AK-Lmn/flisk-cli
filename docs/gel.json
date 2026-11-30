@@ -32,7 +32,22 @@
     "ice-score": "block",
     "public-env-secrets": "block",
     "frozen-install": "report",
-    "product-brief": "report"
+    "product-brief": "report",
+    "cta-label": "report",
+    "next-cta": "report",
+    "checks-green": "report",
+    "deploy-delivered": "report",
+    "change-verified": "report",
+    "perf-budget": "report",
+    "risk-history": "report",
+    "worker-request-budget": "report",
+    "install-ignore-scripts": "report",
+    "curl-https-only": "report",
+    "log-injection": "report",
+    "workflow-checkout-safety": "report",
+    "model-deprecation": "report",
+    "llm-surface": "report",
+    "grasp": "report"
   },
   "report_reasons": {
     "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove"

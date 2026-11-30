@@ -47,7 +47,10 @@
     "workflow-checkout-safety": "report",
     "model-deprecation": "report",
     "llm-surface": "report",
-    "grasp": "report"
+    "grasp": "report",
+    "worker-site-hygiene": "report",
+    "package-metadata": "report",
+    "wrangler-observability": "report"
   },
   "report_reasons": {
     "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove"

@@ -10,8 +10,8 @@ import { listedCommandNames, showDemoHelp, showHelp } from "../help.js";
 import { openCommand } from "../open.js";
 import { getRegisteredCommands } from "../registry.js";
 
-// Commands that exist for maintainers of this repository, not for people using Flisk.
-const NOT_LISTED = new Set(["maintainers"]);
+// Commands that exist only for people using Flisk internally and are not listed in help.
+const NOT_LISTED = new Set<string>();
 
 describe("flisk --help", () => {
   it("describes resource, status and open consistently with their behavior", () => {
@@ -56,6 +56,21 @@ describe("flisk --help", () => {
       .filter((name) => !NOT_LISTED.has(name) && !listed.has(name));
 
     expect(missing, "add a row to COMMAND_GROUPS in commands/help.ts").toEqual([]);
+  });
+
+  it("lists the maintainers command under Utilities", () => {
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...args) => {
+      logs.push(args.map(String).join(" "));
+    });
+    try {
+      showHelp();
+      expect(logs.join("\n")).toMatch(
+        /maintainers\s+Validate MAINTAINERS\.md against repository ownership rules/,
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 
   it("renders formatted banner, groups, global options, and quick start", () => {

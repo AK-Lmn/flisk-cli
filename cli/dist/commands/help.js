@@ -157,6 +157,11 @@ export const COMMAND_GROUPS = [
                 desc: "Inspect packaged engine and template assets",
                 alias: "--check-assets",
             },
+            {
+                name: "maintainers",
+                desc: "Validate MAINTAINERS.md against repository ownership rules",
+                alias: "check [file]",
+            },
             { name: "completion", desc: "Generate shell completions", alias: "--install --shell zsh" },
             { name: "upgrade, update", desc: "Self-update to latest version", alias: "--force --all" },
             { name: "version, -v", desc: "Display version number", alias: "" },

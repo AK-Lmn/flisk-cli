@@ -305,7 +305,7 @@ export function writeProjectReadme(
       : "This project runs as local processes. It does not need Docker.";
   const commands = nextSteps(projectDir, answers, services)
     .slice(1)
-    .filter((line) => !/^Open /i.test(line));
+    .filter((line) => !/^(Then open|Its README|Open)\b/i.test(line));
   const contents = [
     `# ${answers.name}`,
     "",

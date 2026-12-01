@@ -158,6 +158,15 @@ describe("writeProjectReadme", () => {
     expect(() => writeProjectReadme(dir, localApp, [])).not.toThrow();
     expect(readFileSync(readme, "utf8")).toBe("handwritten\n");
   });
+
+  it("keeps the 'Then open ...' prose out of the shell code block", () => {
+    writeProjectReadme(dir, localApp, [{ dir: "web", run: "npm run dev", port: 3000 }]);
+    const contents = readFileSync(join(dir, "README.md"), "utf8");
+    const block = contents.split("```sh")[1].split("```")[0];
+    expect(block).toContain("flisk up");
+    expect(block).not.toContain("Then open");
+    expect(block).not.toContain("Its README");
+  });
 });
 
 describe("resolveStartIntent", () => {

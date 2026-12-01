@@ -586,6 +586,44 @@ describe("project command action", () => {
     expect(mocks.generateMasterConfigs).toHaveBeenCalledWith(target, { quiet: true });
   });
 
+  it("refuses an empty or whitespace-only --path rather than falling back to cwd", async () => {
+    mocks.findProjectRoot.mockReturnValue(null);
+    const { cwd } = await import("node:process");
+    const originalCwd = cwd();
+    process.chdir(root);
+    try {
+      await expect(
+        runProject({ check: false, force: false, yes: true, quiet: true, path: "" }),
+      ).rejects.toMatchObject({ message: "`--path` cannot be empty", exitCode: 2 });
+      await expect(
+        runProject({ check: false, force: false, yes: true, quiet: true, path: "   " }),
+      ).rejects.toMatchObject({ message: "`--path` cannot be empty", exitCode: 2 });
+      await expect(
+        runProject({ check: false, force: false, yes: true, quiet: true, path: "" }, "example"),
+      ).rejects.toMatchObject({ message: "`--path` cannot be empty", exitCode: 2 });
+    } finally {
+      process.chdir(originalCwd);
+    }
+    expect(existsSync(join(root, ".flisk", "project.json"))).toBe(false);
+    expect(mocks.generateMasterConfigs).not.toHaveBeenCalled();
+  });
+
+  it("refuses --path with invalid filesystem characters for a blank project", async () => {
+    mocks.findProjectRoot.mockReturnValue(null);
+    const { cwd } = await import("node:process");
+    const originalCwd = cwd();
+    process.chdir(root);
+    try {
+      await expect(
+        runProject({ check: false, force: false, yes: true, quiet: true, path: "bad<dir>" }),
+      ).rejects.toThrow("Invalid path: bad<dir>");
+    } finally {
+      process.chdir(originalCwd);
+    }
+    expect(existsSync(join(root, ".flisk", "project.json"))).toBe(false);
+    expect(mocks.generateMasterConfigs).not.toHaveBeenCalled();
+  });
+
   it("prints a cd step before the next steps when --path puts the project elsewhere", async () => {
     mocks.findProjectRoot.mockReturnValue(null);
     const target = join(root, "elsewhere");

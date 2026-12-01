@@ -13,7 +13,7 @@ import { DEFAULT_STACK_NAME, MASTER_CONFIG_FILES, PROJECT_JSON } from "../utils/
 import { projectConfigEnablesVerdaccio } from "../utils/doctor/process.js";
 import { shellQuote } from "../utils/doctor-runtime.js";
 import { completeEnvFile, ensureEnvFile, validateEnvFile } from "../utils/env-validator.js";
-import { FliskError, runCommand } from "../utils/errors.js";
+import { errorFactories, FliskError, runCommand } from "../utils/errors.js";
 import { ensureDirectory, ensureGitignore, findGitWorkTreeRoot } from "../utils/file-helpers.js";
 import { showCancelled, showCommandHeader, showDetail, showStep, showSuccess, } from "../utils/formatting.js";
 import { runJsonCommand } from "../utils/json-command.js";
@@ -23,7 +23,7 @@ import { preflightProjectFolder } from "../utils/project-preflight.js";
 import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
 import { promptConfirm, promptMultiSelect, promptText } from "../utils/prompt.js";
 import { cleanStaleVolumesForScaffold } from "../utils/scaffold-volume-cleanup.js";
-import { deriveProjectName, validateProjectName } from "../utils/validation.js";
+import { deriveProjectName, isTargetDirSafe, validateProjectName } from "../utils/validation.js";
 import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, lastLine, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
 import { backupProjectJson, formatProjectConfigChanges, projectConfigChanges, } from "./project/force-reset.js";
 import { ACTION_WORD_HINTS, actionWordHint, exitUnknownTemplate, formatProjectPaths, printTemplateCatalog, } from "./project/template-catalog.js";
@@ -64,6 +64,26 @@ function projectNameOption(rawName) {
     }
     return name;
 }
+/**
+ * The `--path` value, trimmed and validated: passing an empty or whitespace-only
+ * value must fail rather than falling back silently to `cwd()`, and unsafe path
+ * characters are rejected before any directory or file is created.
+ */
+function projectPathOption(rawPath) {
+    if (rawPath === undefined)
+        return undefined;
+    const targetPath = String(rawPath).trim();
+    if (targetPath.length === 0) {
+        throw new FliskError("`--path` cannot be empty", [
+            "Pass a non-empty directory path, e.g. `--path ./my-app`",
+            "Or omit `--path` to use the current directory",
+        ], 2);
+    }
+    if (!isTargetDirSafe(targetPath)) {
+        throw errorFactories.invalidPath(targetPath);
+    }
+    return targetPath;
+}
 export const projectCommand = addYesOption(new Command("project"))
     .alias("init")
     .description("Initialize or validate project-level master configuration")
@@ -90,6 +110,7 @@ export const projectCommand = addYesOption(new Command("project"))
     const { assertMachineReadyOrExit, detectRuntimePrerequisites, formatRuntimeNextSteps } = await import("../utils/cold-preflight.js");
     const action = async () => {
         const requestedName = projectNameOption(options.name);
+        const requestedOptionPath = projectPathOption(options.path);
         // Project setup only writes files: it must not need a running Docker daemon
         // or an installed Tilt. The runtime is checked on `flisk up`.
         await assertMachineReadyOrExit({ scope: "scaffold" });
@@ -110,7 +131,7 @@ export const projectCommand = addYesOption(new Command("project"))
                     "Or run `flisk project` with no template for a blank project",
                 ]);
             }
-            const destination = await cloneProjectTemplate(template, options.path, runtimeNextSteps, {
+            const destination = await cloneProjectTemplate(template, requestedOptionPath, runtimeNextSteps, {
                 quiet,
             });
             // A re-scaffold writes a new random DB_PASSWORD when `flisk up` completes the project, but
@@ -121,18 +142,18 @@ export const projectCommand = addYesOption(new Command("project"))
             }
             return { data: { action: "cloned", template, path: destination, runtime } };
         }
-        return initializeProject(runtime, runtimeNextSteps, requestedName);
+        return initializeProject(runtime, runtimeNextSteps, requestedName, requestedOptionPath);
     };
-    const initializeProject = async (runtime, runtimeNextSteps, requestedName) => {
+    const initializeProject = async (runtime, runtimeNextSteps, requestedName, requestedOptionPath) => {
         // --path also applies to a blank project (#5035): with no template it used
         // to be silently ignored and the project was always initialised in the
         // current directory (or the enclosing project). Resolve it the same way
         // the template clone does: absolute as-is, relative against the current
         // directory. The directory is created below by ensureDirectory(.flisk).
-        const requestedPath = options.path
-            ? isAbsolute(options.path)
-                ? options.path
-                : resolve(cwd(), options.path)
+        const requestedPath = requestedOptionPath
+            ? isAbsolute(requestedOptionPath)
+                ? requestedOptionPath
+                : resolve(cwd(), requestedOptionPath)
             : undefined;
         let projectRoot = requestedPath ?? findProjectRoot();
         if (!projectRoot) {
@@ -158,7 +179,7 @@ export const projectCommand = addYesOption(new Command("project"))
             // Recovery commands must point at the same destination the user
             // selected: without --path they would initialise or regenerate the
             // caller's project instead of the checked one (#5035).
-            const pathArg = options.path ? ` --path ${shellQuote(options.path)}` : "";
+            const pathArg = requestedOptionPath ? ` --path ${shellQuote(requestedOptionPath)}` : "";
             const allFilesExist = MASTER_CONFIG_FILES.every((f) => existsSync(join(projectRoot, ".flisk", ".flisk-out", f)));
             const projectJsonExists = existsSync(projectJsonPath);
             if (json) {

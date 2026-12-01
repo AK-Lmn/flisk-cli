@@ -186,7 +186,9 @@ describe("flisk resource --language", () => {
       const result = flisk(["resource", name, "--type", type, "--stack", "shop"], projectRoot);
       expect(result.status, result.stderr).toBe(0);
       expect(listFiles(dir(name))).toContain(".gitignore");
-      expect(serviceGitignore(name)).toBe("dist/\ncoverage/\n*.tsbuildinfo\n");
+      const sharedIgnores = "dist/\ncoverage/\n*.tsbuildinfo\n";
+      const frontendIgnores = type === "frontend" ? "node_modules/\n/.next/\n" : "";
+      expect(serviceGitignore(name)).toBe(sharedIgnores + frontendIgnores);
     },
     15000,
   );

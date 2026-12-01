@@ -111,6 +111,7 @@ export const TYPE_SPECIFIC = {
 };
 /** Build outputs written by the shared TypeScript worker, MCP and frontend scaffolds (#5467). */
 const TYPESCRIPT_SERVICE_GITIGNORE = ["dist/", "coverage/", "*.tsbuildinfo"];
+const FRONTEND_SERVICE_GITIGNORE = [...TYPESCRIPT_SERVICE_GITIGNORE, "node_modules/", "/.next/"];
 const BYO_RESTART_POLICIES = ["no", "on-failure", "unless-stopped", "always"];
 // `--type inference` is a bring-your-own resource preconfigured for an OpenAI-compatible model server. Any server that answers
 // GET /v1/models works (Ollama, LM Studio, vLLM, llama.cpp); the Ollama image is only the default when no --image is given.
@@ -668,6 +669,12 @@ export const RESOURCE_BIOME_CONFIG = {
     linter: {
         enabled: true,
         rules: { preset: "recommended", style: { useConst: "off", useTemplate: "off" } },
+    },
+};
+const FRONTEND_BIOME_CONFIG = {
+    ...RESOURCE_BIOME_CONFIG,
+    files: {
+        includes: [...RESOURCE_BIOME_CONFIG.files.includes, "!coverage", "!.next"],
     },
 };
 export { getBackendIndexTemplate, getDrizzleBackendIndexTemplate };
@@ -1910,7 +1917,7 @@ This file contains the resource configuration for Flisk.
             {
                 type: "json",
                 filename: "biome.json",
-                content: RESOURCE_BIOME_CONFIG,
+                content: resourceType === "frontend" ? FRONTEND_BIOME_CONFIG : RESOURCE_BIOME_CONFIG,
                 description: "Generating biome.json",
                 emoji: "🧹",
             },
@@ -2034,13 +2041,15 @@ This file contains the resource configuration for Flisk.
         }
         // Each service owns its build outputs. A per-service .gitignore keeps them out of `git add -A`
         // even for a service added later with `flisk resource` (#3800) and keeps a copied service folder
-        // safe outside the project root (#5467). Backend languages describe their own patterns; the
-        // TypeScript worker, MCP and frontend scaffolds share the same dist/coverage/tsbuildinfo outputs.
+        // safe outside the project root (#5467). Backend languages describe their own patterns.
+        // Frontends also ignore local dependencies and the Next.js build directory.
         // Never replace a service's existing .gitignore when only registering that folder.
         const serviceGitignore = backendLanguage?.gitignore ??
-            (resourceType === "worker" || resourceType === "mcp" || resourceType === "frontend"
-                ? TYPESCRIPT_SERVICE_GITIGNORE
-                : []);
+            (resourceType === "frontend"
+                ? FRONTEND_SERVICE_GITIGNORE
+                : resourceType === "worker" || resourceType === "mcp"
+                    ? TYPESCRIPT_SERVICE_GITIGNORE
+                    : []);
         if (serviceGitignore.length > 0 && !isExistingResource) {
             const patterns = serviceGitignore.map((pattern) => pattern.replaceAll("${name}", resourceName));
             tasks.push({

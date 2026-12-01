@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +21,7 @@ function inTempDir() {
 
 const frontends = frontendCatalog();
 const localFrontends = frontends.filter((f) => f.local);
+const biomeBin = createRequire(import.meta.url).resolve("@biomejs/biome/bin/biome");
 
 describe("every frontend generator remains selectable and produces a valid local project", () => {
   const dirOf = inTempDir();
@@ -44,6 +47,28 @@ describe("every frontend generator remains selectable and produces a valid local
       expect(service.command, `${frontend.id} command`).toBe("npm run dev");
       expect(existsSync(join(web, "index.html")) || existsSync(join(web, "next.config.mjs"))).toBe(
         true,
+      );
+
+      const probe = "scaffold-lint-probe.js";
+      const outputDirs = ["dist", ".next", "coverage", "node_modules"];
+      for (const dir of ["src", "src/coverage", ...outputDirs]) {
+        mkdirSync(join(web, dir), { recursive: true });
+        writeFileSync(join(web, dir, probe), "debugger;\n");
+      }
+      const lint = spawnSync(process.execPath, [biomeBin, "check", ".", "--reporter=json"], {
+        cwd: web,
+        encoding: "utf-8",
+      });
+      expect(lint.error).toBeUndefined();
+      const report: { diagnostics: { location: { path?: string } }[] } = JSON.parse(lint.stdout);
+      const lintedProbes = report.diagnostics
+        .map(({ location }) => location.path?.replaceAll("\\", "/"))
+        .filter((path) => path?.endsWith(`/${probe}`))
+        .sort();
+      expect(lintedProbes).toEqual([`src/coverage/${probe}`, `src/${probe}`]);
+      const ignores = readFileSync(join(web, ".gitignore"), "utf8").split(/\r?\n/);
+      expect(ignores).toEqual(
+        expect.arrayContaining(["dist/", "/.next/", "coverage/", "node_modules/"]),
       );
     },
     120_000,

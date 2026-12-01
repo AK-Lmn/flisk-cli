@@ -29,6 +29,11 @@
   border-color: #4d4d6c;
 }
 
+.tilt-help-button:focus-visible {
+  outline: 2px solid #64b5f6;
+  outline-offset: 2px;
+}
+
 .tilt-help-button svg {
   width: 16px;
   height: 16px;
@@ -60,20 +65,22 @@
 .tilt-help-panel {
   position: fixed;
   top: 0;
-  right: -450px;
-  width: 450px;
+  right: 0;
+  box-sizing: border-box;
+  width: min(450px, 100%);
   height: 100vh;
   background: #1a1a2e;
   border-left: 1px solid #2d2d44;
   z-index: 1002;
   display: flex;
   flex-direction: column;
-  transition: right 0.3s ease;
+  transform: translateX(100%);
+  transition: transform 0.3s ease;
   box-shadow: -4px 0 20px rgba(0, 0, 0, 0.5);
 }
 
 .tilt-help-panel.open {
-  right: 0;
+  transform: translateX(0);
 }
 
 /* Help panel header */
@@ -112,6 +119,12 @@
 
 .tilt-help-close:hover {
   background: #2d2d44;
+  color: #fff;
+}
+
+.tilt-help-close:focus-visible {
+  outline: 2px solid #64b5f6;
+  outline-offset: 2px;
   color: #fff;
 }
 

@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 import type { Command } from "commander";
 import { describe, expect, it, vi } from "vitest";
-import { createTempDir, createTempProject, runCommandInProcess } from "../../test-support/index.js";
+import {
+  createTempDir,
+  createTempProject,
+  parseEnvelope,
+  runCommandInProcess,
+} from "../../test-support/index.js";
 import { MASTER_CONFIG_FILES } from "../../utils/constants.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
 import { stripTerminalControls } from "../../utils/tilt-events.js";
@@ -248,7 +253,7 @@ describe("flisk projects (human-readable)", () => {
 
     expect(result.status).toBeUndefined();
     expect(result.stderr).toBe("");
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseEnvelope(result.stdout);
     expect(parsed.schemaVersion).toBe(1);
     expect(parsed.errors).toEqual([]);
     expect(Array.isArray(parsed.data.staleProjects)).toBe(true);

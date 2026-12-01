@@ -33,10 +33,14 @@ describe("the documented MCP tool counts match the server (#132)", () => {
 
   it("states how many tools --read-only leaves", () => {
     for (const file of DOCUMENTED) {
-      const counts = [...read(file).matchAll(/(\d+) read-only\b/g)].map((match) => Number(match[1]));
+      const counts = [...read(file).matchAll(/(\d+) read-only\b/g)].map((match) =>
+        Number(match[1]),
+      );
       expect(counts.length, `${file} names the read-only count`).toBeGreaterThan(0);
       for (const count of counts) {
-        expect(count, `${file} says ${count} read-only, the table marks ${readOnly}`).toBe(readOnly);
+        expect(count, `${file} says ${count} read-only, the table marks ${readOnly}`).toBe(
+          readOnly,
+        );
       }
     }
   });

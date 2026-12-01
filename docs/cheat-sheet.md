@@ -822,7 +822,7 @@ Commands with `--json`: `projects`, `resources`, `stacks`, `status`, `up`, `down
 | 1 | Blocking finding or command failure |
 | 2 | Invalid arguments or an unexpected internal error |
 
-stdout holds one JSON document; diagnostics go to stderr. See [machine-readable CLI](reference/machine-readable-cli.md).
+stdout holds one JSON document (one line per call); diagnostics go to stderr. See [machine-readable CLI](reference/machine-readable-cli.md).
 
 ## 🌱 Environment variables
 

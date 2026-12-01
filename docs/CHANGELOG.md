@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk projects --json` (and `flisk info --json`) now prints the machine envelope as one compact single line on stdout, matching the other `--json` commands (#145).
 - `flisk eject --dry-run` no longer says it wrote `EJECTED.md`: the heading is `Would write:`, and `--json` reports `created: false` with the planned file in a new `wouldCreate` list. In a local-process project, `--json` now lists the `service.json` files under `userFiles` and leaves `generatedFiles` empty, matching the text. Fixes #160.
 - `flisk version -v` prints the build commit SHA when available and falls back to the bare version instead of printing "unknown", matching the promised contract; `flisk version --json` reports `data.commit` as a string or `null`, single-binary releases inject the build commit SHA at bundle time, and `flisk doctor --json` omits `commit` and `commitSha` when no build commit is available (#133).
 

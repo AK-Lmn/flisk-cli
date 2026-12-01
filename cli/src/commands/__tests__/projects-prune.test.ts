@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import type { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createTempDir, runCommandInProcess } from "../../test-support/index.js";
+import { createTempDir, parseEnvelope, runCommandInProcess } from "../../test-support/index.js";
 
 const mocks = vi.hoisted(() => ({
   findStaleProjects: vi.fn(),
@@ -148,5 +148,7 @@ describe("flisk projects --stale --prune confirmation", () => {
     expect(mocks.promptConfirm).not.toHaveBeenCalled();
     expect(mocks.pruneStaleProjects).toHaveBeenCalledTimes(2);
     expect(jsonResult.status).toBeUndefined();
+    const envelope = parseEnvelope(jsonResult.stdout);
+    expect(envelope.errors).toEqual([]);
   });
 });

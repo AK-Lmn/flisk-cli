@@ -72,6 +72,8 @@ export async function runLazyCommand(spec, argv) {
     await program.parseAsync([...argv], { from: "user" });
 }
 async function importLazyModule(name, path) {
+    if (name === "wait")
+        return await import("./wait.js");
     switch (name) {
         case "stacks":
             return await import("./stacks.js");

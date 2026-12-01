@@ -105,7 +105,7 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
           if (!(await confirmPrune(report.staleProjects, options))) return;
           const pruned = pruneStaleProjects(report.staleProjects);
           if (options.json) {
-            console.log(JSON.stringify(createMachineEnvelope(pruned), null, 2));
+            console.log(JSON.stringify(createMachineEnvelope(pruned)));
           } else if (pruned.projects.length === 0 && pruned.skipped.length === 0) {
             console.log(chalk.green("✓ No stale projects found; nothing to delete."));
           } else {
@@ -152,8 +152,6 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
                 totalProjects: report.totalProjects,
                 totalSize: report.totalSize,
               }),
-              null,
-              2,
             ),
           );
           if (options.check) {
@@ -266,8 +264,6 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
               stacks: discovery.stackNames,
               unassignedResources: discovery.unassignedResources.length,
             }),
-            null,
-            2,
           ),
         );
 

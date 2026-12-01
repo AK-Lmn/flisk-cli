@@ -10,6 +10,8 @@ import { JsonCommandError } from "../utils/json-command.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { classifyRepoDestination, cloneMissingRepos, planRepoClones, redactRepoUrl, selectConfiguredRepos, validateRepoDir, } from "../utils/project-repos.js";
+/** Shared empty-state message when `.flisk/project.json` has no `repos` entries. */
+const NO_REPOS_CONFIGURED_MESSAGE = "No external repositories configured in .flisk/project.json.";
 /** Human `Cloned` column values, aligned with what `repos clone` will do to each destination. */
 const CLONED_COLUMN_LABEL = {
     cloned: "yes",
@@ -66,7 +68,7 @@ reposCommand
         if (options.json)
             console.log(JSON.stringify(createMachineEnvelope({ repos }, [])));
         else if (repos.length === 0) {
-            console.log(chalk.gray("No external repositories configured in .flisk/project.json."));
+            console.log(chalk.gray(NO_REPOS_CONFIGURED_MESSAGE));
         }
         else {
             console.log("Name\tURL\tPath\tCloned");
@@ -131,7 +133,7 @@ reposCommand
     const config = readProjectConfig(projectRoot);
     const repos = selectConfiguredRepos(config.repos ?? [], dirs);
     if (repos.length === 0) {
-        console.log(chalk.gray("No external repositories configured in .flisk/project.json."));
+        console.log(chalk.gray(NO_REPOS_CONFIGURED_MESSAGE));
         return;
     }
     if (options.dryRun) {

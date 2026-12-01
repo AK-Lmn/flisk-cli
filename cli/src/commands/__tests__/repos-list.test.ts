@@ -102,3 +102,16 @@ it("marks a folder without .git as not a git repo in --json", () => {
     },
   ]);
 });
+
+it("prints the table header and row when one repository is configured", () => {
+  const root = createTempProject({ projectJson: baseProjectJson() });
+  writeRepos(root, [{ url: "https://example.com/team/app.git", dir: "services/app" }]);
+  mkdirSync(join(root, "services", "app", ".git"), { recursive: true });
+
+  const result = runFlisk(["repos", "list"], { cwd: root });
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(result.stdout.trim().split("\n")).toEqual([
+    "Name\tURL\tPath\tCloned",
+    "app\thttps://example.com/team/app.git\tservices/app\tyes",
+  ]);
+});

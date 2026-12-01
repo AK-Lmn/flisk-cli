@@ -29,7 +29,10 @@ export const solidFrontendProvider: FrontendFrameworkProvider = {
         content: `import { render } from 'solid-js/web';
 import App from './App';
 
-render(() => <App />, document.getElementById('app')!);
+const root = document.getElementById('app');
+if (root) {
+  render(() => <App />, root);
+}
 `,
         description: "Generating Solid entry",
         emoji: "💻",

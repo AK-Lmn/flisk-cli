@@ -33,11 +33,14 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { router } from './router';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <RouterProvider router={router} />
-  </React.StrictMode>
-);
+const root = document.getElementById('root');
+if (root) {
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <RouterProvider router={router} />
+    </React.StrictMode>,
+  );
+}
 `,
                 description: "Generating TanStack Router entry",
                 emoji: "💻",

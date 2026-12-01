@@ -28,7 +28,10 @@ export const preactFrontendProvider: FrontendFrameworkProvider = {
         content: `import { render } from 'preact';
 import App from './App';
 
-render(<App />, document.getElementById('app')!);
+const root = document.getElementById('app');
+if (root) {
+  render(<App />, root);
+}
 `,
         description: "Generating Preact entry",
         emoji: "💻",

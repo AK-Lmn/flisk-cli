@@ -24,7 +24,7 @@ export const litFrontendProvider: FrontendFrameworkProvider = {
       },
       {
         filename: "src/app-root.ts",
-        content: `import { LitElement, css, html } from 'lit';
+        content: `import { css, html, LitElement } from 'lit';
 
 export class AppRoot extends LitElement {
   static styles = css\`

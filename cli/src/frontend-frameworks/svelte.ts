@@ -25,7 +25,8 @@ export const svelteFrontendProvider: FrontendFrameworkProvider = {
         content: `import { mount } from 'svelte';
 import App from './App.svelte';
 
-const app = mount(App, { target: document.getElementById('app')! });
+const target = document.getElementById('app');
+const app = target ? mount(App, { target }) : undefined;
 
 export default app;
 `,
@@ -35,12 +36,12 @@ export default app;
       {
         filename: "src/App.svelte",
         content: `<script lang="ts">
-  const message: string = 'Frontend resource created with Flisk';
+  // Component state and handlers go here.
 </script>
 
 <main style="padding: 2rem; font-family: system-ui">
   <h1>${name}</h1>
-  <p>{message}</p>
+  <p>Frontend resource created with Flisk</p>
 </main>
 `,
         description: "Generating Svelte app",

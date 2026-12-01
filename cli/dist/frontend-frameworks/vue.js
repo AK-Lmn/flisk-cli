@@ -35,7 +35,7 @@ onMounted(async () => {
     const response = await fetch(API_URL + '/health');
     health.value = { ok: response.ok, body: await response.json() };
   } catch (error) {
-    health.value = { ok: false, body: { error: String(error) } };
+    health.value = { ok: false, body: { backend: BACKEND_NAME, error: String(error) } };
   }
 });
 </script>
@@ -64,12 +64,12 @@ ${STARTER_STYLE}
 }
 function renderAppWithoutBackend(name) {
     return `<script setup lang="ts">
-const appName = '${name}';
+// Reactive component setup goes here.
 </script>
 
 <template>
   <main>
-    <h1>{{ appName }}</h1>
+    <h1>${name}</h1>
     <p class="muted">Flisk frontend</p>
 
 ${STARTER_HINTS}
@@ -120,6 +120,7 @@ createApp(App).mount('#app');
 
 declare module '*.vue' {
   import type { Component } from 'vue';
+
   const component: Component;
   export default component;
 }

@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createServiceJson } from "../../commands/resource.js";
+import { createServiceJson, RESOURCE_BIOME_CONFIG } from "../../commands/resource.js";
 import { FliskError } from "../../utils/errors.js";
 import {
   FRONTEND_FRAMEWORKS,
@@ -111,6 +114,46 @@ describe("frontend framework resolution", () => {
       expect(err.message).toContain("react, vue");
       expect(JSON.stringify(err)).not.toContain("bring-your-own");
       expect(err.suggestions.some((s) => s.startsWith("Did you mean"))).toBe(false);
+    }
+  });
+});
+
+describe("generated frontend scaffold lint", () => {
+  it("passes biome check with zero errors and warnings across all frameworks", () => {
+    // Resolve via Node module resolution: bun workspaces may hoist @biomejs/biome to the repo root.
+    const requireFromHere = createRequire(import.meta.url);
+    const biomeBin = join(
+      dirname(requireFromHere.resolve("@biomejs/biome/package.json")),
+      "bin/biome",
+    );
+    const scratch = mkdtempSync(join(tmpdir(), "flisk-frontend-lint-"));
+    try {
+      for (const [id, provider] of Object.entries(FRONTEND_FRAMEWORKS)) {
+        for (const backendName of [undefined, "api"] as const) {
+          const appDir = join(scratch, `${id}-${backendName ?? "standalone"}`);
+          mkdirSync(appDir, { recursive: true });
+          writeFileSync(
+            join(appDir, "biome.json"),
+            `${JSON.stringify(RESOURCE_BIOME_CONFIG, null, 2)}\n`,
+          );
+          for (const file of provider.createFiles(
+            "sample-web",
+            backendName ? { backendName } : {},
+          )) {
+            const target = join(appDir, file.filename);
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, file.content);
+          }
+          // --error-on-warnings ensures unused variables and non-null assertions fail CI too (#151).
+          execFileSync(process.execPath, [biomeBin, "check", "--error-on-warnings", "."], {
+            cwd: appDir,
+            encoding: "utf-8",
+            stdio: "pipe",
+          });
+        }
+      }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
     }
   });
 });

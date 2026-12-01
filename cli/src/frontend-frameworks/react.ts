@@ -3,11 +3,13 @@
 import { createFrontendHtmlFile } from "./html-template.js";
 import type { FrontendFrameworkOptions, FrontendFrameworkProvider } from "./types.js";
 
-const STARTER_STYLES = `const page = { maxWidth: 640, margin: '0 auto', padding: '3rem 1.5rem', fontFamily: 'system-ui, sans-serif', color: '#1f2933' };
+const PAGE_STYLES = `const page = { maxWidth: 640, margin: '0 auto', padding: '3rem 1.5rem', fontFamily: 'system-ui, sans-serif', color: '#1f2933' };
 const muted = { color: '#616e7c', marginTop: 0 };
-const card = { border: '1px solid #d9e2ec', borderRadius: 8, padding: '1rem 1.25rem', margin: '1.5rem 0' };
+`;
+
+const CARD_STYLES = `const card = { border: '1px solid #d9e2ec', borderRadius: 8, padding: '1rem 1.25rem', margin: '1.5rem 0' };
 const cardHeader = { display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
-const pre = { background: '#f5f7fa', borderRadius: 6, padding: '0.75rem', overflowX: 'auto' };
+const pre = { background: '#f5f7fa', borderRadius: 6, padding: '0.75rem', overflowX: 'auto' as const };
 `;
 
 /** Hints and links shared by both starters. They need no backend, so they appear in every frontend. */
@@ -24,7 +26,7 @@ import { useEffect, useState } from 'react';
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 const BACKEND_NAME = '${backendName}';
 
-${STARTER_STYLES}
+${PAGE_STYLES}${CARD_STYLES}
 interface Health {
   ok: boolean;
   body: unknown;
@@ -55,7 +57,7 @@ function App() {
           {health?.ok === true && <span style={{ color: '#0a7f3f' }}>ok</span>}
           {health?.ok === false && <span style={{ color: '#b42318' }}>unreachable</span>}
         </div>
-        {health && <pre>{JSON.stringify(health.body, null, 2)}</pre>}
+        {health && <pre style={pre}>{JSON.stringify(health.body, null, 2)}</pre>}
       </section>
 
 ${STARTER_HINTS}
@@ -68,7 +70,7 @@ export default App;
 }
 
 function renderAppWithoutBackend(name: string): string {
-  return `${STARTER_STYLES}
+  return `${PAGE_STYLES}
 function App() {
   return (
     <main style={page}>
@@ -112,11 +114,14 @@ export const reactFrontendProvider: FrontendFrameworkProvider = {
 import ReactDOM from 'react-dom/client';
 import App from './App';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const root = document.getElementById('root');
+if (root) {
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}
 `,
         description: "Generating React entry",
         emoji: "💻",

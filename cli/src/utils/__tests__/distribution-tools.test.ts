@@ -4,7 +4,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempDir, makeResource } from "../../test-support/index.js";
-import { isMcpResource, readToolsAndPrompts } from "../distribution/tools.js";
+import { CHANNELS } from "../distribution/channels.js";
+import {
+  channelsForResource,
+  hasPluginSurface,
+  isMcpResource,
+  readToolsAndPrompts,
+} from "../distribution/tools.js";
 
 function writeSource(dir: string, name: string, content: string): void {
   const file = path.join(dir, name);
@@ -20,6 +26,61 @@ describe("isMcpResource", () => {
     expect(isMcpResource({ name: "bare", path: "/bare", configPath: "/bare/service.json" })).toBe(
       false,
     );
+  });
+});
+
+describe("hasPluginSurface", () => {
+  it("is true for mcp and agent resources, and false for plain frontend or backend resources", () => {
+    expect(hasPluginSurface(makeResource("helper", "mcp"))).toBe(true);
+    expect(hasPluginSurface(makeResource("coach", "agent"))).toBe(true);
+    expect(hasPluginSurface(makeResource("web", "frontend"))).toBe(false);
+    expect(hasPluginSurface(makeResource("api", "backend"))).toBe(false);
+  });
+
+  it("is true for a backend that ships a SKILL.md or registers MCP tools and aligns channelsForResource", () => {
+    const skillDir = createTempDir();
+    writeSource(skillDir, "skills/lint/SKILL.md", "---\nname: lint\n---\n");
+    const skillApi = { ...makeResource("api", "backend"), path: skillDir };
+    expect(hasPluginSurface(skillApi)).toBe(true);
+    expect(channelsForResource(skillApi).map((c) => c.id)).toEqual(
+      expect.arrayContaining(["claude-plugin", "skills-sh"]),
+    );
+
+    const toolDir = createTempDir();
+    writeSource(toolDir, "src/index.ts", 'server.registerTool("check_health", {});\n');
+    const toolApi = { ...makeResource("api", "backend"), path: toolDir };
+    expect(hasPluginSurface(toolApi)).toBe(true);
+    const toolChannels = channelsForResource(toolApi).map((c) => c.id);
+    expect(toolChannels).toContain("claude-plugin");
+    expect(toolChannels).not.toContain("skills-sh");
+  });
+});
+
+describe("channelsForResource", () => {
+  it("omits npm for non-JS backends without package.json and covers every catalog channel across resource types", () => {
+    const pyDir = createTempDir();
+    writeSource(pyDir, "pyproject.toml", '[project]\nname = "py-api"\n');
+    const pyApi = {
+      ...makeResource("py-api", "backend", { language: "python" }),
+      path: pyDir,
+    };
+    expect(channelsForResource(pyApi).map((c) => c.id)).toEqual([
+      "toolradar",
+      "product-hunt",
+      "docker-hub",
+      "awesome-lists",
+    ]);
+
+    const combined = new Set(
+      [
+        makeResource("web", "frontend"),
+        makeResource("api", "backend"),
+        makeResource("helper", "mcp"),
+        makeResource("coach", "agent"),
+        makeResource("jobs", "worker"),
+      ].flatMap((resource) => channelsForResource(resource).map((c) => c.id)),
+    );
+    expect([...combined].sort()).toEqual(CHANNELS.map((c) => c.id).sort());
   });
 });
 

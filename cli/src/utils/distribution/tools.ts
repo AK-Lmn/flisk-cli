@@ -7,9 +7,79 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { DiscoveredResource } from "../../types/index.js";
+import { CHANNELS, type Channel } from "./channels.js";
 
 export function isMcpResource(resource: DiscoveredResource): boolean {
   return resource.config?.appType === "mcp";
+}
+
+const GENERAL_CHANNEL_IDS = new Set(["toolradar", "product-hunt", "awesome-lists"]);
+const NON_JS_LANGUAGES = new Set([
+  "python",
+  "go",
+  "rust",
+  "java",
+  "ruby",
+  "php",
+  "dotnet",
+  "csharp",
+]);
+
+function supportsNpmPackage(resource: DiscoveredResource): boolean {
+  if (fs.existsSync(path.join(resource.path, "package.json"))) return true;
+  const rawLanguage = resource.config?.language;
+  const language = typeof rawLanguage === "string" ? rawLanguage.toLowerCase() : undefined;
+  if (language && NON_JS_LANGUAGES.has(language)) return false;
+  if (
+    fs.existsSync(resource.path) &&
+    (fs.existsSync(path.join(resource.path, "pyproject.toml")) ||
+      fs.existsSync(path.join(resource.path, "requirements.txt")) ||
+      fs.existsSync(path.join(resource.path, "go.mod")) ||
+      fs.existsSync(path.join(resource.path, "Cargo.toml")))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function hasSkillFiles(resourceDir: string): boolean {
+  const skillsDir = path.join(resourceDir, "skills");
+  if (!fs.existsSync(skillsDir)) return false;
+  try {
+    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name === "SKILL.md") return true;
+      if (entry.isDirectory() && fs.existsSync(path.join(skillsDir, entry.name, "SKILL.md"))) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/** True when a resource exposes an MCP server, agent surface, skills or registered tools/prompts. */
+export function hasPluginSurface(resource: DiscoveredResource): boolean {
+  const type = resource.config?.appType;
+  if (type === "mcp" || type === "agent") return true;
+  if (hasSkillFiles(resource.path)) return true;
+  const { tools, prompts } = readToolsAndPrompts(resource.path);
+  return tools.length > 0 || prompts.length > 0;
+}
+
+/** Channels that fit this resource's type, plugin/skill surface and packaging. */
+export function channelsForResource(resource: DiscoveredResource): readonly Channel[] {
+  const type = resource.config?.appType;
+  const hasPlugin = hasPluginSurface(resource);
+  const hasSkills = hasSkillFiles(resource.path);
+  return CHANNELS.filter((channel) => {
+    if (channel.id === "claude-plugin" && hasPlugin) return true;
+    if (channel.id === "skills-sh" && hasSkills) return true;
+    if (!type) return GENERAL_CHANNEL_IDS.has(channel.id);
+    if (!channel.resourceTypes.includes(type)) return false;
+    if (channel.id === "npm" && !supportsNpmPackage(resource)) return false;
+    return true;
+  });
 }
 
 const SOURCE_EXTENSIONS = new Set([".ts", ".js", ".mjs", ".cjs", ".py", ".go"]);

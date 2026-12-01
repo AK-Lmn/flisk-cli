@@ -19,4 +19,4 @@ export type { Kit, KitFile } from "./distribution/kit.js";
 export { buildKit, slugify, URL_PLACEHOLDER, writeKit } from "./distribution/kit.js";
 export type { StatusGrid } from "./distribution/status.js";
 export { buildStatusGrid, formatStatusGrid } from "./distribution/status.js";
-export { isMcpResource, readToolsAndPrompts } from "./distribution/tools.js";
+export { channelsForResource, hasPluginSurface, isMcpResource, readToolsAndPrompts, } from "./distribution/tools.js";

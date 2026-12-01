@@ -284,7 +284,7 @@ const statusSubcommand = new Command("status")
           "Run flisk distribute status --init to create one",
         ]);
       }
-      const grid = buildStatusGrid(dist);
+      const grid = buildStatusGrid(dist, discoverResourcesFromRoot(root));
       if (options.json) {
         console.log(JSON.stringify(createMachineEnvelope({ grid })));
         return;

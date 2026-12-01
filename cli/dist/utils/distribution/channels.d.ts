@@ -2,6 +2,7 @@
  * The channel catalog behind `flisk distribute`: where a listing can go, the status vocabulary a
  * channel entry uses, and the field limits a listing has to meet.
  */
+import type { ResourceType } from "../../types/index.js";
 export declare const DISTRIBUTION_FILE = "distribution.json";
 export declare const CHANNEL_STATUSES: readonly ["live", "review", "draft", "blocked", "todo", "n/a"];
 export type ChannelStatus = (typeof CHANNEL_STATUSES)[number];
@@ -11,6 +12,8 @@ export interface Channel {
     name: string;
     /** True when the channel only lists MCP servers. */
     isMcpOnly: boolean;
+    /** Resource types this channel applies to when proposing channels in `distribution.json`. */
+    resourceTypes: readonly ResourceType[];
     /** How a listing is submitted, in plain words. */
     submit: string;
     /** Field limits and rules, in plain words. */

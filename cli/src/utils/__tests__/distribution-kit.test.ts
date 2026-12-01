@@ -103,9 +103,14 @@ describe("buildKit warnings", () => {
       'No owner: add "owner" to distribution.json for the plugin author.',
     ]);
 
-    const webKit = buildKit(makeResource("helper", "backend"), dist);
-    expect(webKit.warnings).toEqual([
+    const agentKit = buildKit(makeResource("helper", "agent"), dist);
+    expect(agentKit.warnings).toEqual([
       'No owner: add "owner" to distribution.json for the plugin author.',
+    ]);
+
+    const backendKit = buildKit(makeResource("helper", "backend"), dist);
+    expect(backendKit.warnings).toEqual([
+      "Skipped .claude-plugin/plugin.json: helper exposes no MCP server, skill or tool.",
     ]);
   });
 
@@ -197,25 +202,98 @@ describe("buildKit files", () => {
     expect(listing).toContain("### ⬜ Official MCP Registry");
   });
 
-  it("omits MCP files for a non-MCP resource and marks MCP-only channels n/a", () => {
-    const kit = buildKit(makeResource("api", "backend"), null);
+  it.each([
+    {
+      name: "api",
+      type: "backend" as const,
+      expected: [
+        "### — Claude directory (connector)",
+        "- Not for this resource: it lists MCP servers only.",
+        "### — Claude plugin directory",
+        "- Not for this resource type (backend).",
+        "### ⬜ npm",
+        "How to submit: npm publish from the package folder.",
+        "- Not an MCP resource.",
+      ],
+    },
+    {
+      name: "web",
+      type: "frontend" as const,
+      expected: [
+        "### ⬜ Product Hunt",
+        "### ⬜ Toolradar",
+        "### ⬜ Awesome lists",
+        "### — npm",
+        "### — Docker Hub",
+        "### — Official MCP Registry",
+      ],
+    },
+  ])(
+    "omits plugin.json for a $type resource without tools/skills and marks non-applicable channels n/a (#161)",
+    ({ name, type, expected }) => {
+      const kit = buildKit(makeResource(name, type), null);
+      expect(kit.files.map((f) => f.path)).toEqual(["listing.md"]);
+      expect(kit.warnings).toContain(
+        `Skipped .claude-plugin/plugin.json: ${name} exposes no MCP server, skill or tool.`,
+      );
+      const listing = kit.files[0]?.content ?? "";
+      for (const fragment of expected) expect(listing).toContain(fragment);
+      expect(listing).not.toContain("## Server");
+    },
+  );
+
+  it("writes plugin.json and listing.md (without MCP files) for an agent resource (#161)", () => {
+    const kit = buildKit(makeResource("coach", "agent"), null);
     expect(kit.files.map((f) => f.path)).toEqual([".claude-plugin/plugin.json", "listing.md"]);
     const plugin = JSON.parse(kit.files[0]?.content ?? "{}");
-    expect(plugin.keywords).toEqual(["api"]);
-
+    expect(plugin.keywords).toEqual(["coach"]);
     const listing = kit.files[1]?.content ?? "";
-    expect(listing).toContain("### — Claude directory (connector)");
-    expect(listing).toContain("- Not for this resource: it lists MCP servers only.");
-    expect(listing).toContain("### ⬜ npm");
-    expect(listing).toContain("How to submit: npm publish from the package folder.");
-    expect(listing).toContain("- Not an MCP resource.");
-    expect(listing).not.toContain("## Server");
+    expect(listing).toContain("### ⬜ Claude plugin directory");
+    expect(listing).toContain("### ⬜ skills.sh");
+    expect(listing).toContain("### — Official MCP Registry");
+  });
+
+  it("writes plugin.json, activates claude-plugin/skills-sh, and lists detected tools for a backend with skills or tools (#161)", () => {
+    const root = createTempProject({
+      resources: { api: { appType: "backend", port: 3100 } },
+    });
+    fs.mkdirSync(path.join(root, "services", "api", "skills", "deploy"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "services", "api", "skills", "deploy", "SKILL.md"),
+      "---\nname: deploy\n---\n",
+    );
+    fs.mkdirSync(path.join(root, "services", "api", "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "services", "api", "src", "tools.ts"),
+      'server.registerTool("check_health", {});\nserver.registerPrompt("summarize_logs", {});\n',
+    );
+    const api = discoverResourcesFromRoot(root).find((r) => r.name === "api");
+    if (!api) throw new Error("no api");
+    const kit = buildKit(api, null);
+    expect(kit.files.map((f) => f.path)).toEqual([".claude-plugin/plugin.json", "listing.md"]);
+    const listing = kit.files[1]?.content ?? "";
+    expect(listing).toContain("### ⬜ Claude plugin directory");
+    expect(listing).toContain("### ⬜ skills.sh");
+    expect(listing).toContain("`check_health`");
+    expect(listing).toContain("`summarize_logs`");
+    expect(listing).not.toContain("- Not an MCP resource.");
+  });
+
+  it("respects an explicit n/a channel override in distribution.json (#161)", () => {
+    const dist: DistributionFile = {
+      schemaVersion: 1,
+      apps: { api: { channels: { npm: { status: "n/a" } } } },
+    };
+    const kit = buildKit(makeResource("api", "backend"), dist);
+    const listing = kit.files[0]?.content ?? "";
+    expect(listing).toContain("### — npm\n\n- Marked n/a in distribution.json.");
+    expect(listing).not.toContain("How to submit: npm publish from the package folder.");
   });
 });
 
 describe("writeKit", () => {
   it("writes files under outDir and returns the written paths", () => {
-    const kit = buildKit(makeResource("api", "backend"), null);
+    const kit = buildKit(makeResource("coach", "agent"), null);
     const outDir = createTempDir();
     const written = writeKit(kit, outDir, false);
     expect(written).toEqual(kit.files.map((f) => path.join(outDir, f.path)));
@@ -236,7 +314,7 @@ describe("writeKit", () => {
   });
 
   it("throws when only some kit files exist", () => {
-    const kit = buildKit(makeResource("api", "backend"), null);
+    const kit = buildKit(makeResource("coach", "agent"), null);
     const outDir = createTempDir();
     fs.mkdirSync(path.join(outDir, ".claude-plugin"), { recursive: true });
     fs.writeFileSync(path.join(outDir, "listing.md"), "hand written");
@@ -251,6 +329,7 @@ describe("writeKit", () => {
     fs.writeFileSync(path.join(outDir, "listing.md"), "edited by hand");
     const written = writeKit(kit, outDir, true);
     expect(written).toHaveLength(kit.files.length);
-    expect(fs.readFileSync(path.join(outDir, "listing.md"), "utf-8")).toBe(kit.files[1]?.content);
+    const listingFile = kit.files.find((f) => f.path === "listing.md");
+    expect(fs.readFileSync(path.join(outDir, "listing.md"), "utf-8")).toBe(listingFile?.content);
   });
 });

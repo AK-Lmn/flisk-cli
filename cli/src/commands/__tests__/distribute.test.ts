@@ -10,6 +10,7 @@ import {
   buildKit,
   buildStatusGrid,
   CHANNELS,
+  channelsForResource,
   createInitialDistribution,
   type DistributionFile,
   distributionWarnings,
@@ -307,13 +308,33 @@ describe("distribute kit", () => {
     });
   });
 
-  it("writes no .mcp.json or server.json for a backend", () => {
+  it("writes only listing.md (no plugin.json, .mcp.json or server.json) for a backend without tools/skills (#161)", () => {
     const api = discoverResourcesFromRoot(project()).find((r) => r.name === "api");
     if (!api) throw new Error("no api");
-    expect(buildKit(api, null).files.map((f) => f.path)).toEqual([
-      ".claude-plugin/plugin.json",
-      "listing.md",
-    ]);
+    const kit = buildKit(api, null);
+    expect(kit.files.map((f) => f.path)).toEqual(["listing.md"]);
+    expect(kit.warnings).toContain(
+      "Skipped .claude-plugin/plugin.json: api exposes no MCP server, skill or tool.",
+    );
+  });
+
+  it("does not write plugin.json for a frontend resource via CLI (#161)", async () => {
+    const root = createTempProject({
+      resources: {
+        web: { appType: "frontend", port: 5173 },
+      },
+    });
+    const out = await runDistribute(root, ["kit", "web", "--json"]);
+    const envelope = parseEnvelope(out);
+    expect(envelope.errors).toEqual([]);
+    expect(envelope.data.writtenFiles).toEqual(["distribution/web/listing.md"]);
+    expect(envelope.data.warnings).toContain(
+      "Skipped .claude-plugin/plugin.json: web exposes no MCP server, skill or tool.",
+    );
+    expect(
+      fs.existsSync(path.join(root, "distribution", "web", ".claude-plugin", "plugin.json")),
+    ).toBe(false);
+    expect(fs.existsSync(path.join(root, "distribution", "web", "listing.md"))).toBe(true);
   });
 
   it("refuses to overwrite without --force", () => {
@@ -476,15 +497,50 @@ describe("distribute status", () => {
     expect(text).toContain("— n/a");
   });
 
-  it("--init lists resources and channels, MCP-only channels n/a for a backend", async () => {
+  it("--init lists resources and selects channels by resource type (#161)", async () => {
     const root = project();
     await runDistribute(root, ["status", "--init"]);
+    const resources = discoverResourcesFromRoot(root);
     const written = readDistributionFile(root);
-    expect(written).toEqual(createInitialDistribution(discoverResourcesFromRoot(root)));
+    expect(written).toEqual(createInitialDistribution(resources));
     expect(Object.keys(written?.apps ?? {})).toEqual(["api", "helper"]);
-    expect(written?.apps.api?.channels?.["mcp-registry"]?.status).toBe("n/a");
+    expect(written?.apps.api?.channels?.["mcp-registry"]).toBeUndefined();
+    expect(written?.apps.api?.channels?.npm?.status).toBe("todo");
     expect(written?.apps.helper?.channels?.["mcp-registry"]?.status).toBe("todo");
-    expect(Object.keys(written?.apps.helper?.channels ?? {})).toEqual(CHANNELS.map((c) => c.id));
+    const helper = resources.find((r) => r.name === "helper");
+    if (!helper) throw new Error("no helper");
+    expect(Object.keys(written?.apps.helper?.channels ?? {})).toEqual(
+      channelsForResource(helper).map((c) => c.id),
+    );
+  });
+
+  it("--init --dry-run on a frontend-only project proposes at most 6 channels and none of the 8 MCP directories (#161)", async () => {
+    const root = createTempProject({
+      resources: {
+        "fe-react-web": { appType: "frontend", port: 5173 },
+      },
+    });
+    const out = await runDistribute(root, ["status", "--init", "--dry-run"]);
+    const addedChannels = out
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("add channel: "))
+      .map((line) => line.replace("add channel: fe-react-web/", ""));
+    expect(addedChannels).toEqual(["toolradar", "product-hunt", "awesome-lists"]);
+    expect(addedChannels.length).toBeLessThanOrEqual(6);
+    const mcpChannels = CHANNELS.filter((c) => c.isMcpOnly || c.id === "claude-plugin").map(
+      (c) => c.id,
+    );
+    for (const mcpChannel of mcpChannels) expect(addedChannels).not.toContain(mcpChannel);
+
+    await runDistribute(root, ["status", "--init"]);
+    logs = [];
+    const statusJson = await runDistribute(root, ["status", "--json"]);
+    const grid = parseEnvelope(statusJson).data.grid;
+    const registry = grid.channels.find((c: { id: string }) => c.id === "mcp-registry");
+    expect(registry?.cells["fe-react-web"]?.status).toBe("n/a");
+    const productHunt = grid.channels.find((c: { id: string }) => c.id === "product-hunt");
+    expect(productHunt?.cells["fe-react-web"]?.status).toBe("todo");
   });
 
   it("--json prints the grid envelope", async () => {

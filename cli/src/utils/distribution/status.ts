@@ -4,21 +4,31 @@
  * The channel grid behind `flisk distribute status`: one row per channel, one column per app,
  * each cell the status icon for that listing.
  */
+import type { DiscoveredResource } from "../../types/index.js";
 import {
   CHANNEL_STATUSES,
   CHANNELS,
   type ChannelEntry,
+  type ChannelStatus,
   type DistributionFile,
   STATUS_ICONS,
 } from "./channels.js";
+import { channelsForResource } from "./tools.js";
 
 export interface StatusGrid {
   apps: string[];
   channels: { id: string; name: string; cells: Record<string, ChannelEntry> }[];
 }
 
-export function buildStatusGrid(dist: DistributionFile): StatusGrid {
+export function buildStatusGrid(
+  dist: DistributionFile,
+  resources?: DiscoveredResource[],
+): StatusGrid {
   const apps = Object.keys(dist.apps).sort((a, b) => a.localeCompare(b));
+  const applicableByApp = new Map<string, Set<string>>();
+  for (const resource of resources ?? []) {
+    applicableByApp.set(resource.name, new Set(channelsForResource(resource).map((c) => c.id)));
+  }
   const extraIds = [
     ...new Set(Object.values(dist.apps).flatMap((app) => Object.keys(app.channels ?? {}))),
   ]
@@ -33,10 +43,13 @@ export function buildStatusGrid(dist: DistributionFile): StatusGrid {
     channels: channelList.map((channel) => ({
       ...channel,
       cells: Object.fromEntries(
-        apps.map((app) => [
-          app,
-          dist.apps[app]?.channels?.[channel.id] ?? ({ status: "todo" } as ChannelEntry),
-        ]),
+        apps.map((app) => {
+          const explicit = dist.apps[app]?.channels?.[channel.id];
+          if (explicit) return [app, explicit];
+          const applicable = applicableByApp.get(app);
+          const status: ChannelStatus = applicable && !applicable.has(channel.id) ? "n/a" : "todo";
+          return [app, { status } as ChannelEntry];
+        }),
       ),
     })),
   };

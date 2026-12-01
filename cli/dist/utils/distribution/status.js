@@ -1,12 +1,11 @@
-// Copyright (c) 2026 Flisk Landscape contributors
-// SPDX-License-Identifier: MIT
-/**
- * The channel grid behind `flisk distribute status`: one row per channel, one column per app,
- * each cell the status icon for that listing.
- */
 import { CHANNEL_STATUSES, CHANNELS, STATUS_ICONS, } from "./channels.js";
-export function buildStatusGrid(dist) {
+import { channelsForResource } from "./tools.js";
+export function buildStatusGrid(dist, resources) {
     const apps = Object.keys(dist.apps).sort((a, b) => a.localeCompare(b));
+    const applicableByApp = new Map();
+    for (const resource of resources ?? []) {
+        applicableByApp.set(resource.name, new Set(channelsForResource(resource).map((c) => c.id)));
+    }
     const extraIds = [
         ...new Set(Object.values(dist.apps).flatMap((app) => Object.keys(app.channels ?? {}))),
     ]
@@ -20,10 +19,14 @@ export function buildStatusGrid(dist) {
         apps,
         channels: channelList.map((channel) => ({
             ...channel,
-            cells: Object.fromEntries(apps.map((app) => [
-                app,
-                dist.apps[app]?.channels?.[channel.id] ?? { status: "todo" },
-            ])),
+            cells: Object.fromEntries(apps.map((app) => {
+                const explicit = dist.apps[app]?.channels?.[channel.id];
+                if (explicit)
+                    return [app, explicit];
+                const applicable = applicableByApp.get(app);
+                const status = applicable && !applicable.has(channel.id) ? "n/a" : "todo";
+                return [app, { status }];
+            })),
         })),
     };
 }

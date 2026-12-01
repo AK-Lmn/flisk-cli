@@ -11,6 +11,7 @@ import {
   mergeDistribution,
   readDistributionFile,
 } from "../distribution/file.js";
+import { channelsForResource } from "../distribution/tools.js";
 import { FliskError } from "../errors.js";
 
 function projectWithDistribution(content: string): string {
@@ -173,13 +174,17 @@ describe("mergeDistribution", () => {
       status: "draft",
       note: "hand added",
     });
-    expect(Object.keys(merged.apps.zebra?.channels ?? {})).toHaveLength(CHANNELS.length + 1);
+    expect(Object.keys(merged.apps.zebra?.channels ?? {})).toHaveLength(
+      channelsForResource(resources[1] as (typeof resources)[number]).length + 1,
+    );
     expect(merged.apps.zebra?.channels?.["mcp-registry"]?.status).toBe("todo");
 
     expect(merged.apps.mid?.name).toBe("mid");
-    expect(Object.keys(merged.apps.mid?.channels ?? {})).toHaveLength(CHANNELS.length);
+    expect(Object.keys(merged.apps.mid?.channels ?? {})).toEqual(
+      channelsForResource(resources[0] as (typeof resources)[number]).map((c) => c.id),
+    );
     expect(merged.apps.mid?.channels?.npm?.status).toBe("todo");
-    expect(merged.apps.mid?.channels?.["mcp-registry"]?.status).toBe("n/a");
+    expect(merged.apps.mid?.channels?.["mcp-registry"]).toBeUndefined();
 
     expect(merged.apps.alpha?.channels).toEqual({});
 
@@ -191,42 +196,82 @@ describe("mergeDistribution", () => {
       schemaVersion: 1,
       apps: { helper: { channels: { npm: { status: "live" } } } },
     };
-    const merged = mergeDistribution(existing, [makeResource("helper", "mcp")]);
+    const helper = makeResource("helper", "mcp");
+    const merged = mergeDistribution(existing, [helper]);
     expect(merged.apps.helper?.channels?.npm?.status).toBe("live");
     expect(merged.apps.helper?.channels?.smithery?.status).toBe("todo");
-    expect(Object.keys(merged.apps.helper?.channels ?? {})).toHaveLength(CHANNELS.length);
+    expect(Object.keys(merged.apps.helper?.channels ?? {})).toEqual(
+      channelsForResource(helper).map((c) => c.id),
+    );
   });
 });
 
 describe("createInitialDistribution", () => {
-  it("sorts apps by resource name and gives every app every channel", () => {
-    const dist = createInitialDistribution([
+  it("sorts apps by resource name and selects channels by resource type (#161)", () => {
+    const resources = [
       makeResource("zebra", "backend"),
       makeResource("alpha", "mcp"),
       makeResource("mid", "frontend"),
-    ]);
+      makeResource("bot", "agent"),
+    ];
+    const dist = createInitialDistribution(resources);
     expect(dist.schemaVersion).toBe(1);
-    expect(Object.keys(dist.apps)).toEqual(["alpha", "mid", "zebra"]);
-    for (const [name, app] of Object.entries(dist.apps)) {
-      expect(app.name).toBe(name);
-      expect(app.tagline).toBe("");
-      expect(app.description).toBe("");
-      expect(Object.keys(app.channels ?? {})).toEqual(CHANNELS.map((c) => c.id));
-      for (const entry of Object.values(app.channels ?? {})) {
-        expect(Object.keys(entry)).toEqual(["status"]);
+    expect(Object.keys(dist.apps)).toEqual(["alpha", "bot", "mid", "zebra"]);
+    for (const resource of resources) {
+      const app = dist.apps[resource.name];
+      expect(app?.name).toBe(resource.name);
+      expect(app?.tagline).toBe("");
+      expect(app?.description).toBe("");
+      expect(Object.keys(app?.channels ?? {})).toEqual(
+        channelsForResource(resource).map((c) => c.id),
+      );
+      for (const entry of Object.values(app?.channels ?? {})) {
+        expect(entry).toEqual({ status: "todo" });
       }
     }
   });
 
-  it("marks MCP-only channels n/a for non-MCP resources and todo for MCP ones", () => {
+  it("proposes tailored channels for frontend, backend, mcp and agent without MCP directories on non-MCP apps (#161)", () => {
+    const mcpDirectories = CHANNELS.filter(
+      (channel) => channel.isMcpOnly || channel.id === "claude-plugin",
+    ).map((channel) => channel.id);
     const dist = createInitialDistribution([
+      makeResource("web", "frontend"),
       makeResource("api", "backend"),
       makeResource("helper", "mcp"),
+      makeResource("coach", "agent"),
     ]);
-    for (const channel of CHANNELS) {
-      const expected = channel.isMcpOnly ? "n/a" : "todo";
-      expect(dist.apps.api?.channels?.[channel.id]?.status).toBe(expected);
-      expect(dist.apps.helper?.channels?.[channel.id]?.status).toBe("todo");
-    }
+
+    const webChannels = Object.keys(dist.apps.web?.channels ?? {});
+    expect(webChannels).toEqual(["toolradar", "product-hunt", "awesome-lists"]);
+    expect(webChannels.length).toBeLessThanOrEqual(6);
+    for (const id of mcpDirectories) expect(webChannels).not.toContain(id);
+
+    const apiChannels = Object.keys(dist.apps.api?.channels ?? {});
+    expect(apiChannels).toEqual([
+      "toolradar",
+      "product-hunt",
+      "docker-hub",
+      "npm",
+      "awesome-lists",
+    ]);
+    for (const id of mcpDirectories) expect(apiChannels).not.toContain(id);
+
+    const agentChannels = Object.keys(dist.apps.coach?.channels ?? {});
+    expect(agentChannels).toEqual([
+      "claude-plugin",
+      "toolradar",
+      "product-hunt",
+      "skills-sh",
+      "apify",
+      "docker-hub",
+      "npm",
+      "awesome-lists",
+    ]);
+    expect(agentChannels).not.toContain("mcp-registry");
+    expect(agentChannels).not.toContain("claude-directory");
+
+    const mcpChannels = Object.keys(dist.apps.helper?.channels ?? {});
+    for (const id of mcpDirectories) expect(mcpChannels).toContain(id);
   });
 });

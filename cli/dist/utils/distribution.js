@@ -22,5 +22,5 @@ export { createInitialDistribution, distributionWarnings, mergeDistribution, rea
 export { buildKit, slugify, URL_PLACEHOLDER, writeKit } from "./distribution/kit.js";
 // Status grid
 export { buildStatusGrid, formatStatusGrid } from "./distribution/status.js";
-// Source inspection: resource kind, tools and prompts
-export { isMcpResource, readToolsAndPrompts } from "./distribution/tools.js";
+// Source inspection: resource kind, channels, plugin surface, tools and prompts
+export { channelsForResource, hasPluginSurface, isMcpResource, readToolsAndPrompts, } from "./distribution/tools.js";

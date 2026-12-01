@@ -675,29 +675,17 @@ flisk distribute status --init --dry-run
 ```text
 Dry run - would write distribution.json (nothing written):
   add app: api
-  add channel: api/claude-directory
-  add channel: api/claude-plugin
   add channel: api/toolradar
   add channel: api/product-hunt
-  add channel: api/mcp-registry
-  add channel: api/glama
-  add channel: api/smithery
-  add channel: api/mcp-so
-  add channel: api/pulsemcp
-  add channel: api/cursor-directory
-  add channel: api/skills-sh
-  add channel: api/apify
   add channel: api/docker-hub
-  add channel: api/github-actions
   add channel: api/npm
-  add channel: api/openai
   add channel: api/awesome-lists
 ```
 
 A real `flisk distribute kit api --json` from that project looks like this:
 
 ```json
-{"schemaVersion":1,"data":{"resource":"api","outDir":"distribution/api","didExist":false,"writtenFiles":["distribution/api/.claude-plugin/plugin.json","distribution/api/listing.md"],"plannedFiles":[],"warnings":["No tagline: add \"tagline\" for api in distribution.json.","No description: add \"description\" for api in distribution.json.","No owner: add \"owner\" to distribution.json for the plugin author."]},"errors":[]}
+{"schemaVersion":1,"data":{"resource":"api","outDir":"distribution/api","didExist":false,"writtenFiles":["distribution/api/listing.md"],"plannedFiles":[],"warnings":["No tagline: add \"tagline\" for api in distribution.json.","No description: add \"description\" for api in distribution.json.","Skipped .claude-plugin/plugin.json: api exposes no MCP server, skill or tool."]},"errors":[]}
 ```
 
 Exit codes: 0 when the requested read or write succeeds (including `--dry-run` and `--json`); 1 for a command failure such as no Flisk project, an unknown resource, a missing `distribution.json` or an existing kit without `--force`; 2 for invalid arguments such as `--merge` without `--init` or both `--merge` and `--reset`. With `--json`, failures print a versioned envelope with an `errors` array and keep the same exit code.

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { FliskError } from "../errors.js";
 import { CHANNEL_STATUSES, CHANNELS, DISTRIBUTION_FILE, } from "./channels.js";
-import { isMcpResource } from "./tools.js";
+import { channelsForResource } from "./tools.js";
 /** Reads distribution.json, or null when the project has none. Throws a FliskError when it is malformed. */
 export function readDistributionFile(projectRoot) {
     const file = path.join(projectRoot, DISTRIBUTION_FILE);
@@ -81,15 +81,13 @@ export function mergeDistribution(existing, resources) {
         .map((k) => [k, apps[k]]));
     return { ...existing, schemaVersion: 1, apps: sorted };
 }
-/** The empty distribution.json for these resources: every channel todo, MCP-only channels n/a for other types. */
+/** The initial distribution.json for these resources: only channels that fit each resource's type. */
 export function createInitialDistribution(resources) {
     const apps = {};
     for (const resource of [...resources].sort((a, b) => a.name.localeCompare(b.name))) {
         const channels = {};
-        for (const channel of CHANNELS) {
-            channels[channel.id] = {
-                status: channel.isMcpOnly && !isMcpResource(resource) ? "n/a" : "todo",
-            };
+        for (const channel of channelsForResource(resource)) {
+            channels[channel.id] = { status: "todo" };
         }
         apps[resource.name] = { name: resource.name, tagline: "", description: "", channels };
     }

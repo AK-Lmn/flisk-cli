@@ -6,5 +6,5 @@ export declare function readDistributionFile(projectRoot: string): DistributionF
 export declare function distributionWarnings(dist: DistributionFile | null): string[];
 /** Adds the missing apps and channels to an existing distribution.json and keeps every entry already there. */
 export declare function mergeDistribution(existing: DistributionFile, resources: DiscoveredResource[]): DistributionFile;
-/** The empty distribution.json for these resources: every channel todo, MCP-only channels n/a for other types. */
+/** The initial distribution.json for these resources: only channels that fit each resource's type. */
 export declare function createInitialDistribution(resources: DiscoveredResource[]): DistributionFile;

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest";
+import { makeResource } from "../../test-support/index.js";
 import { CHANNELS, type DistributionFile } from "../distribution/channels.js";
 import { buildStatusGrid, formatStatusGrid, type StatusGrid } from "../distribution/status.js";
 
@@ -72,6 +73,25 @@ describe("buildStatusGrid", () => {
     for (const channel of grid.channels) {
       expect(Object.keys(channel.cells).sort()).toEqual(grid.apps);
     }
+  });
+  it("marks omitted non-applicable channels as n/a when resources are provided (#161)", () => {
+    const grid = buildStatusGrid(
+      dist({
+        web: { channels: { "product-hunt": { status: "live" } } },
+        helper: { channels: {} },
+      }),
+      [makeResource("web", "frontend"), makeResource("helper", "mcp")],
+    );
+    expect(grid.channels.find((c) => c.id === "mcp-registry")?.cells).toEqual({
+      web: { status: "n/a" },
+      helper: { status: "todo" },
+    });
+    expect(grid.channels.find((c) => c.id === "product-hunt")?.cells.web).toEqual({
+      status: "live",
+    });
+    expect(grid.channels.find((c) => c.id === "toolradar")?.cells.web).toEqual({
+      status: "todo",
+    });
   });
 });
 

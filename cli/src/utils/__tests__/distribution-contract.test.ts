@@ -31,7 +31,8 @@ describe("distribution contract", () => {
 
     const initial = barrel.createInitialDistribution(resources);
     expect(Object.keys(initial.apps)).toEqual(["api", "helper"]);
-    expect(initial.apps.api?.channels?.["mcp-registry"]?.status).toBe("n/a");
+    expect(initial.apps.api?.channels?.["mcp-registry"]).toBeUndefined();
+    expect(initial.apps.api?.channels?.npm?.status).toBe("todo");
     expect(initial.apps.helper?.channels?.["mcp-registry"]?.status).toBe("todo");
 
     fs.writeFileSync(
@@ -47,7 +48,7 @@ describe("distribution contract", () => {
     expect(merged).toEqual(initial);
     expect(barrel.mergeDistribution(merged, resources)).toEqual(merged);
 
-    const grid = barrel.buildStatusGrid(read);
+    const grid = barrel.buildStatusGrid(read, resources);
     expect(grid.apps).toEqual(["api", "helper"]);
     expect(grid.channels).toHaveLength(channelsModule.CHANNELS.length);
     const registry = grid.channels.find((c) => c.id === "mcp-registry");
@@ -122,6 +123,8 @@ describe("distribution contract", () => {
       ["distributionWarnings", barrel.distributionWarnings, fileModule.distributionWarnings],
       ["mergeDistribution", barrel.mergeDistribution, fileModule.mergeDistribution],
       ["readDistributionFile", barrel.readDistributionFile, fileModule.readDistributionFile],
+      ["channelsForResource", barrel.channelsForResource, toolsModule.channelsForResource],
+      ["hasPluginSurface", barrel.hasPluginSurface, toolsModule.hasPluginSurface],
       ["isMcpResource", barrel.isMcpResource, toolsModule.isMcpResource],
       ["readToolsAndPrompts", barrel.readToolsAndPrompts, toolsModule.readToolsAndPrompts],
       ["BOARD_COLUMNS", barrel.BOARD_COLUMNS, boardModule.BOARD_COLUMNS],

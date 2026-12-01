@@ -9,7 +9,7 @@ import path from "node:path";
 import { FliskError } from "../errors.js";
 import { trimChar } from "../trim-chars.js";
 import { CHANNELS, DISTRIBUTION_FILE, OPENAI_LONG_DESCRIPTION_LIMIT, OPENAI_NAME_LIMIT, OPENAI_SHORT_DESCRIPTION_LIMIT, PRODUCT_HUNT_DESCRIPTION_LIMIT, REGISTRY_DESCRIPTION_LIMIT, STATUS_ICONS, TAGLINE_LIMIT, } from "./channels.js";
-import { isMcpResource, readToolsAndPrompts } from "./tools.js";
+import { channelsForResource, hasPluginSurface, isMcpResource, readToolsAndPrompts, } from "./tools.js";
 export const URL_PLACEHOLDER = "https://REPLACE-ME.example.com/mcp";
 function healthPath(resource) {
     return resource.config?.healthCheckPath ?? "/health";
@@ -25,11 +25,12 @@ export function buildKit(resource, dist) {
     const tagline = app.tagline?.trim() ?? "";
     const description = app.description?.trim() ?? "";
     const isMcp = isMcpResource(resource);
+    const hasPlugin = hasPluginSurface(resource);
     const url = app.url?.trim() || URL_PLACEHOLDER;
     const version = app.version?.trim() || "0.1.0";
     const owner = dist?.owner?.trim() || "REPLACE-ME";
     const githubOwner = dist?.githubOwner?.trim() || "REPLACE-ME";
-    const { tools, prompts } = isMcp
+    const { tools, prompts } = hasPlugin
         ? readToolsAndPrompts(resource.path)
         : { tools: [], prompts: [] };
     const warnings = [];
@@ -58,21 +59,26 @@ export function buildKit(resource, dist) {
         warnings.push(`Name is ${name.length} characters; OpenAI allows ${OPENAI_NAME_LIMIT} for displayName.`);
     if (githubOwner === "REPLACE-ME" && isMcp)
         warnings.push(`No GitHub owner: add "githubOwner" to ${DISTRIBUTION_FILE}; the MCP Registry name is io.github.<githubOwner>/${slug}.`);
-    if (owner === "REPLACE-ME")
+    if (hasPlugin && owner === "REPLACE-ME")
         warnings.push(`No owner: add "owner" to ${DISTRIBUTION_FILE} for the plugin author.`);
+    if (!hasPlugin)
+        warnings.push(`Skipped .claude-plugin/plugin.json: ${resource.name} exposes no MCP server, skill or tool.`);
     const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
-    const plugin = {
-        name: slug,
-        displayName: name,
-        version,
-        description: description || tagline || `REPLACE-ME: say what ${name} does`,
-        author: { name: owner },
-        ...(app.homepage ? { homepage: app.homepage } : {}),
-        ...(app.repository ? { repository: app.repository } : {}),
-        license: dist?.license?.trim() || "MIT",
-        keywords: [slug, ...(isMcp ? ["mcp"] : [])],
-    };
-    const files = [{ path: ".claude-plugin/plugin.json", content: json(plugin) }];
+    const files = [];
+    if (hasPlugin) {
+        const plugin = {
+            name: slug,
+            displayName: name,
+            version,
+            description: description || tagline || `REPLACE-ME: say what ${name} does`,
+            author: { name: owner },
+            ...(app.homepage ? { homepage: app.homepage } : {}),
+            ...(app.repository ? { repository: app.repository } : {}),
+            license: dist?.license?.trim() || "MIT",
+            keywords: [slug, ...(isMcp ? ["mcp"] : [])],
+        };
+        files.push({ path: ".claude-plugin/plugin.json", content: json(plugin) });
+    }
     if (isMcp) {
         files.push({
             path: ".mcp.json",
@@ -91,17 +97,23 @@ export function buildKit(resource, dist) {
         });
     }
     const bullets = (items, empty) => items.length > 0 ? items.map((i) => `- ${i}`).join("\n") : `- ${empty}`;
+    const applicableIds = new Set(channelsForResource(resource).map((c) => c.id));
+    const resourceTypeLabel = resource.config?.appType ?? "unknown";
     const channelSection = CHANNELS.map((channel) => {
-        const applies = !channel.isMcpOnly || isMcp;
         const entry = app.channels?.[channel.id];
+        const isExplicitNa = entry?.status === "n/a";
+        const applies = isExplicitNa ? false : applicableIds.has(channel.id) || entry !== undefined;
         const status = entry?.status ?? (applies ? "todo" : "n/a");
+        const notApplicableReason = isExplicitNa
+            ? `- Marked n/a in ${DISTRIBUTION_FILE}.`
+            : channel.isMcpOnly
+                ? "- Not for this resource: it lists MCP servers only."
+                : `- Not for this resource type (${resourceTypeLabel}).`;
         return [
             `### ${STATUS_ICONS[status]} ${channel.name}`,
             "",
             ...(applies ? [`How to submit: ${channel.submit}`, ""] : []),
-            ...(applies
-                ? channel.limits.map((l) => `- [ ] ${l}`)
-                : ["- Not for this resource: it lists MCP servers only."]),
+            ...(applies ? channel.limits.map((l) => `- [ ] ${l}`) : [notApplicableReason]),
             ...(entry?.url ? [`- Link: ${entry.url}`] : []),
         ].join("\n");
     }).join("\n\n");
@@ -130,11 +142,11 @@ export function buildKit(resource, dist) {
         "",
         "## Tools",
         "",
-        bullets(tools.map((t) => `\`${t}\``), isMcp ? "None found in the source; list them by hand." : "Not an MCP resource."),
+        bullets(tools.map((t) => `\`${t}\``), hasPlugin ? "None found in the source; list them by hand." : "Not an MCP resource."),
         "",
         "## Prompts",
         "",
-        bullets(prompts.map((p) => `\`${p}\``), isMcp ? "None found in the source; list them by hand." : "Not an MCP resource."),
+        bullets(prompts.map((p) => `\`${p}\``), hasPlugin ? "None found in the source; list them by hand." : "Not an MCP resource."),
         "",
         "## Reviewer notes",
         "",

@@ -110,7 +110,7 @@ export const COMMAND_GROUPS = [
         color: chalk.blueBright,
         commands: [
             {
-                name: "networks, traefik",
+                name: "networks, urls, traefik",
                 desc: "Show service URLs: Traefik routes, or localhost addresses in a local-process project",
                 alias: "--stack <stack>, --json",
             },

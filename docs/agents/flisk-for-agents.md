@@ -26,7 +26,9 @@ The entries are the ones the [MCP setup guide](../agent-tooling/flisk-mcp-setup.
 
 ## What the agent can then do
 
-The `flisk mcp` server gives the agent 25 tools. Each runs the matching Flisk command, so it behaves like the CLI:
+The `flisk mcp` server gives the agent 25 tools (14 read-only). Each runs the matching Flisk command, so it behaves like the CLI:
+
+The read-only ones change nothing: `doctor`, `status`, `wait`, `logs`, `resource_list`, `agent_list`, `agent_sessions`, `stack_list`, `project_info`, `project_templates`, `network_list`, `config_verify`, `config_explain` and `runtime_check`. `flisk mcp --read-only` advertises only those, so an agent that should not edit or start anything cannot select the rest. A test keeps both counts and this list equal to the tool table.
 
 - **Check the machine:** `doctor` reports what would stop a stack from starting, with a fix for each problem.
 - **Build:** `project_templates` lists the starters `project_init` can clone, `project_init` creates a project or clones a starter, `resource_create` scaffolds a backend, frontend, worker, MCP server or agent, `tool_add` adds a tool by name (react, postgresql, rag…) and rejects cloud providers, `stack_assign` puts resources in a stack, `config_regenerate` rewrites the generated master files (a dry run unless `dryRun` is `false`).

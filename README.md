@@ -105,7 +105,7 @@ flisk up
 - **Hot reload while you code.** Tilt live-updates a container when you save its files; there is no rebuild step.
 - **Wired for you.** `DATABASE_URL`, the API URL your frontend calls, and missing secrets such as `JWT_SECRET` are generated and injected, never copied by hand.
 - **Generated files you can check.** Flisk records what it wrote, refuses to start when a generated file was edited by hand, and `flisk config verify` reports drift ([generated files and drift checks](docs/generated-files.md)).
-- **Built for AI helpers.** `flisk mcp` gives Claude Code, Codex, Cursor and other agents 25 tools, and `flisk project` adds the Flisk skills and an `AGENTS.md`.
+- **Built for AI helpers.** `flisk mcp` gives Claude Code, Codex, Cursor and other agents 25 tools (14 read-only), and `flisk project` adds the Flisk skills and an `AGENTS.md`.
 - **Runs AI agents too.** Agent services get durable checkpoints, sticky `x-session-id` routing, and `/health` and `/ready` checks ([below](#run-your-ai-agents-next-to-your-services)).
 - **No Kubernetes; no Docker for small apps.** Docker and Tilt run the stack without a local cluster such as kind or minikube, and services that each declare a `command` run as plain local processes.
 - **Quick to start.** With warm image layers, a one-backend stack is healthy in 12.8 to 13.8 seconds ([timing notes](docs/benchmarks/quickstart-timing.md)). An 8-service stack settles in 32 to 42 seconds warm and about 4.5 minutes on its first cold build ([benchmark](docs/benchmarks/results/tdk-up-warm-start-2026-10-11/summary.md)).

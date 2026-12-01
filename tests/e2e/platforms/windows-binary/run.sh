@@ -18,8 +18,8 @@ windows_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; el
 
 WB1() { # the built Windows binary: checksums, version, bundled runtime layout
   log "WB1 release candidate Windows binary"
-  [ -n "${VERSION:-}" ] || die "set VERSION to the release candidate's version"
-  [ -d "$REPO_ROOT/release-dist" ] || die "download the release candidate into $REPO_ROOT/release-dist first"
+  [[ -n "${VERSION:-}" ]] || die "set VERSION to the release candidate's version"
+  [[ -d "$REPO_ROOT/release-dist" ]] || die "download the release candidate into $REPO_ROOT/release-dist first"
   cd "$REPO_ROOT"
   # The script extracts the engine archive with `tar`. On a Windows runner Git Bash's tar can read "D:\..." as a remote host, so
   # resolve tar to the system copy the original pwsh step used.

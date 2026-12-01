@@ -20,7 +20,7 @@ diagnose() {
   echo "--- /var/log/dockerd.log"; tail -n 120 /var/log/dockerd.log 2>/dev/null || echo "(none)"
 }
 
-if [ "${1:-}" = diagnose ]; then
+if [[ "${1:-}" = diagnose ]]; then
   diagnose
   exit 0
 fi
@@ -34,7 +34,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io
 wsl_ip="$(hostname -I | awk '{print $1}')"
 echo "WSL address: ${wsl_ip}"
 listen=(-H tcp://127.0.0.1:2375)
-if [ -n "${wsl_ip}" ]; then listen+=(-H "tcp://${wsl_ip}:2375"); fi
+if [[ -n "${wsl_ip}" ]]; then listen+=(-H "tcp://${wsl_ip}:2375"); fi
 
 state="$(systemctl is-system-running 2>/dev/null || true)"
 echo "systemd: ${state:-absent}"

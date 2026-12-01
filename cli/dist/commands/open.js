@@ -59,6 +59,68 @@ export function unknownFrontendSuggestions(name, targets) {
         "Run `flisk resources` to list all resources",
     ];
 }
+function withArticle(word) {
+    return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+}
+/**
+ * Why a named resource cannot be opened, or undefined when it is one of the frontends. The name is
+ * checked before the "project has no frontend" case, so a typo or a backend name is never answered
+ * as if no name had been given.
+ */
+export function explainUnopenableName(name, { targets, resources }) {
+    if (targets.some((target) => target.name === name))
+        return undefined;
+    const existing = resources.find((resource) => resource.name === name);
+    if (existing) {
+        const appType = existing.config?.appType;
+        if (appType === "frontend") {
+            return {
+                message: `"${name}" is a frontend, but it has no URL to open`,
+                suggestions: ["A local-process frontend needs a port; set one in its service.json"],
+            };
+        }
+        const frontends = targets.length > 0 ? [`Frontends: ${targets.map((t) => t.name).join(", ")}`] : [];
+        if (appType === undefined) {
+            return {
+                message: `"${name}" is not a frontend`,
+                suggestions: [...frontends, "Run `flisk resources` to list all resources"],
+            };
+        }
+        return {
+            message: `"${name}" is ${withArticle(appType)}, not a frontend`,
+            suggestions: [
+                `Run \`flisk resources --type ${appType}\` to list ${appType} resources`,
+                ...frontends,
+            ],
+        };
+    }
+    const message = `Resource "${name}" not found`;
+    if (targets.length > 0)
+        return { message, suggestions: unknownFrontendSuggestions(name, targets) };
+    const names = resources.map((resource) => resource.name);
+    const closest = suggestClosest(name, names);
+    return {
+        message,
+        suggestions: [
+            ...(closest ? [`Did you mean "${closest}"?`] : []),
+            ...(names.length > 0 ? [`Resources: ${names.join(", ")}`] : []),
+            "Run `flisk resources` to list all resources",
+        ],
+    };
+}
+/**
+ * The reason a named resource cannot be opened, or undefined when no name was given or it is one
+ * of the frontends. Resources are read again only in the failing case, so a valid name costs nothing.
+ */
+function findNamedResourceProblem(options) {
+    const { projectRoot, name, targets } = options;
+    if (name === undefined || selectFrontends(targets, name).length > 0)
+        return undefined;
+    return explainUnopenableName(name, {
+        targets,
+        resources: discoverResourcesWithProblems(projectRoot).resources,
+    });
+}
 /** True when the URL answers. A booting frontend needs a moment, so this is asked more than once. */
 export async function isFrontendReady(url, timeoutMs = 2000) {
     try {
@@ -110,16 +172,21 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
         return null;
     }
     const targets = await listFrontendTargets(projectRoot);
+    const namedProblem = findNamedResourceProblem({
+        projectRoot,
+        name: options.resource,
+        targets,
+    });
+    if (namedProblem) {
+        new FliskError(namedProblem.message, namedProblem.suggestions).display();
+        return null;
+    }
     if (targets.length === 0) {
         report(chalk.yellow("This project has no frontend service to open."));
         report(chalk.gray("Start the stack with `flisk up` and add a frontend with `flisk resource`."));
         return null;
     }
     const selected = selectFrontends(targets, options.resource);
-    if (options.resource !== undefined && selected.length === 0) {
-        new FliskError(`Resource "${options.resource}" not found`, unknownFrontendSuggestions(options.resource, targets)).display();
-        return null;
-    }
     if (options.isPrintOnly) {
         const shouldWait = await shouldWaitForFrontend(projectRoot);
         const first = await pickReadyFrontend(selected, shouldWait ? 120000 : 0);
@@ -207,13 +274,14 @@ export const openCommand = new Command("open")
                 throw new JsonCommandError("NOT_IN_PROJECT", "Not in a Flisk project, so there is no frontend to open.", ["Run `flisk project --yes` first, or `flisk open` inside a project."]);
             }
             const targets = await listFrontendTargets(projectRoot);
+            const namedProblem = findNamedResourceProblem({ projectRoot, name: resource, targets });
+            if (namedProblem) {
+                throw new JsonCommandError("UNKNOWN_FRONTEND", namedProblem.message, namedProblem.suggestions);
+            }
             if (targets.length === 0) {
                 throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Start the stack with `flisk up` and add a frontend with `flisk resource`."]);
             }
             const selected = selectFrontends(targets, resource);
-            if (resource !== undefined && selected.length === 0) {
-                throw new JsonCommandError("UNKNOWN_FRONTEND", `Resource "${resource}" not found`, unknownFrontendSuggestions(resource, targets));
-            }
             const shouldWait = await shouldWaitForFrontend(projectRoot);
             const first = await pickReadyFrontend(selected, shouldWait ? 120000 : 0);
             if (!first) {

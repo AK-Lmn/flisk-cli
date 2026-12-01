@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import type { DiscoveredResource } from "../types/index.js";
 export interface FrontendTarget {
     name: string;
     url: string;
@@ -9,6 +10,19 @@ export declare function listFrontendTargets(projectRoot: string): Promise<Fronte
 export declare function selectFrontends(targets: FrontendTarget[], name?: string): FrontendTarget[];
 /** Says which frontends exist, the way `resource not found` names the project's resources. */
 export declare function unknownFrontendSuggestions(name: string, targets: FrontendTarget[]): string[];
+export interface NamedResourceProblem {
+    message: string;
+    suggestions: string[];
+}
+/**
+ * Why a named resource cannot be opened, or undefined when it is one of the frontends. The name is
+ * checked before the "project has no frontend" case, so a typo or a backend name is never answered
+ * as if no name had been given.
+ */
+export declare function explainUnopenableName(name: string, { targets, resources }: {
+    targets: FrontendTarget[];
+    resources: DiscoveredResource[];
+}): NamedResourceProblem | undefined;
 /** True when the URL answers. A booting frontend needs a moment, so this is asked more than once. */
 export declare function isFrontendReady(url: string, timeoutMs?: number): Promise<boolean>;
 /**

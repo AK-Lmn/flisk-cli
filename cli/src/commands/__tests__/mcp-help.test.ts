@@ -10,4 +10,6 @@ it("shows examples in mcp help", () => {
   expect(help).toContain("Examples:");
   expect(help).toContain('{ "command": "flisk", "args": ["mcp"] }');
   expect(help).toContain("flisk mcp check tools");
+  expect(help).toContain("skipped because of");
+  expect(help).toContain("the server still starts");
 });

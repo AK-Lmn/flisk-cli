@@ -13,6 +13,39 @@ function isTruthy(value: string | undefined): boolean {
   return value !== undefined && ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
 }
 
+/** The read-only switch and the allowlist names, from the flags or, when a flag is absent, the environment. */
+function policyInput(
+  options: McpPolicyOptions,
+  env: NodeJS.ProcessEnv,
+): { readOnly: boolean; names: string[] } {
+  const readOnly = options.readOnly ?? isTruthy(env.FLISK_MCP_READ_ONLY);
+  const rawList = options.tools ?? env.FLISK_MCP_TOOLS;
+  const names = (rawList ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return { readOnly, names };
+}
+
+/**
+ * The tools named in the allowlist that read-only mode removes because they can change something. Read-only and
+ * `--tools` intersect, so `--read-only --tools up,status` serves only `status`; `flisk mcp` warns about each name here
+ * on stderr instead of dropping it silently. Unknown names are left to `resolveToolPolicy`, which rejects them.
+ */
+export function toolsSkippedByReadOnly(
+  tools: readonly McpTool[],
+  options: McpPolicyOptions,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const { readOnly, names } = policyInput(options, env);
+  if (!readOnly) return [];
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  return names.filter((name) => {
+    const tool = byName.get(name);
+    return tool !== undefined && tool.annotations?.readOnlyHint !== true;
+  });
+}
+
 /**
  * Builds the policy for `flisk mcp --read-only` and `--tools a,b`; the environment variables FLISK_MCP_READ_ONLY and
  * FLISK_MCP_TOOLS apply when the flag is absent. Read-only keeps only tools annotated `readOnlyHint`; an allowlist keeps only
@@ -23,12 +56,7 @@ export function resolveToolPolicy(
   options: McpPolicyOptions,
   env: NodeJS.ProcessEnv = process.env,
 ): McpToolPolicy | null {
-  const readOnly = options.readOnly ?? isTruthy(env.FLISK_MCP_READ_ONLY);
-  const rawList = options.tools ?? env.FLISK_MCP_TOOLS;
-  const names = (rawList ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean);
+  const { readOnly, names } = policyInput(options, env);
   if (!readOnly && names.length === 0) return null;
 
   const known = new Set(tools.map((tool) => tool.name));

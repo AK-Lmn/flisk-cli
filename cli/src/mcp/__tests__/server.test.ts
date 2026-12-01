@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest";
 import { FliskError } from "../../utils/errors.js";
-import { resolveToolPolicy } from "../policy.js";
+import { resolveToolPolicy, toolsSkippedByReadOnly } from "../policy.js";
 import { createMcpServer, type McpTool } from "../server.js";
 
 const echo: McpTool = {
@@ -325,6 +325,20 @@ describe("tool policy", () => {
     const both = resolveToolPolicy(all, { readOnly: true, tools: "up,status" }, {});
     expect(both?.isAllowed(readTool)).toBe(true);
     expect(both?.isAllowed(writeTool)).toBe(false);
+  });
+
+  it("names each allowlisted tool that read-only removes, from flags or the environment", () => {
+    expect(toolsSkippedByReadOnly(all, { readOnly: true, tools: "up,status" }, {})).toEqual(["up"]);
+    expect(
+      toolsSkippedByReadOnly(all, {}, { FLISK_MCP_READ_ONLY: "1", FLISK_MCP_TOOLS: "status, up" }),
+    ).toEqual(["up"]);
+    // Nothing is removed by the intersection without read-only, without an allowlist, or when every name is read-only.
+    expect(toolsSkippedByReadOnly(all, { tools: "up,status" }, {})).toEqual([]);
+    expect(toolsSkippedByReadOnly(all, { readOnly: true }, {})).toEqual([]);
+    expect(toolsSkippedByReadOnly(all, { readOnly: true, tools: "status" }, {})).toEqual([]);
+    expect(
+      toolsSkippedByReadOnly(all, { readOnly: false, tools: "up" }, { FLISK_MCP_READ_ONLY: "1" }),
+    ).toEqual([]);
   });
 
   it("rejects an unknown tool name in the allowlist and restricts nothing by default", () => {

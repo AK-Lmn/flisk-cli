@@ -138,6 +138,9 @@ export function createMcpServer(allTools, info, policy) {
                     const text = policy.refusal(blocked);
                     return reply(message.id, { content: [{ type: "text", text }], isError: true });
                 }
+                if (name === undefined) {
+                    return fail(message.id, ERROR.invalidParams, "name is required (string)");
+                }
                 if (!tool)
                     return fail(message.id, ERROR.invalidParams, `Unknown tool: ${String(name)}`);
                 const args = message.params?.arguments;

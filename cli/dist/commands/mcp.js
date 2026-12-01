@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { createInterface } from "node:readline";
 import { Command } from "commander";
-import { resolveToolPolicy } from "../mcp/policy.js";
+import { resolveToolPolicy, toolsSkippedByReadOnly } from "../mcp/policy.js";
 import { createMcpServer } from "../mcp/server.js";
 import { createFliskTools } from "../mcp/tools.js";
 import { getPackageVersion } from "../utils/paths.js";
@@ -24,16 +24,26 @@ export const mcpCommand = new Command("mcp")
     "  flisk mcp --read-only    # for a reviewer or CI agent: doctor, status, logs and the other read tools only",
     "  flisk mcp --tools status,logs,doctor",
     "  flisk mcp check tools    # check the MCP resource named tools",
+    "",
+    "With both --read-only and --tools, only the named tools that change nothing are served. Each named",
+    "tool that --read-only removes is reported on stderr (`up is not read-only; skipped because of",
+    "--read-only`) and the server still starts. An unknown tool name is an error (exit code 1).",
 ].join("\n"))
     .action(async (options) => {
     const tools = createFliskTools();
+    const policy = resolveToolPolicy(tools, options);
+    // Stdout is the protocol channel, so a named tool that read-only removes is reported on stderr. Without this,
+    // `--read-only --tools up,status` served only `status` and said nothing about `up`.
+    for (const name of toolsSkippedByReadOnly(tools, options)) {
+        process.stderr.write(`${name} is not read-only; skipped because of --read-only (or FLISK_MCP_READ_ONLY)\n`);
+    }
     const server = createMcpServer(tools, {
         name: "flisk",
         version: getPackageVersion(),
         icons: [
             { src: "https://mcp.flisk.sh/icon-512.png", mimeType: "image/png", sizes: ["512x512"] },
         ],
-    }, resolveToolPolicy(tools, options));
+    }, policy);
     // Stdout is the protocol channel. Nothing else may write to it; diagnostics go to stderr.
     const lines = createInterface({ input: process.stdin });
     const pending = new Set();

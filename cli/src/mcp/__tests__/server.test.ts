@@ -192,6 +192,27 @@ describe("mcp server", () => {
     expect(res.error.code).toBe(-32602);
     expect(res.error.message).toBe("Unknown tool: 42");
   });
+  it("rejects a tools/call with no name instead of naming an undefined tool", async () => {
+    for (const params of [{}, { arguments: {} }]) {
+      const res = await call({
+        jsonrpc: "2.0",
+        id: 15,
+        method: "tools/call",
+        params,
+      });
+      expect(res.error.code).toBe(-32602);
+      expect(res.error.message).toBe("name is required (string)");
+    }
+    // A numeric name keeps its current message (see the test above).
+    const numeric = await call({
+      jsonrpc: "2.0",
+      id: 16,
+      method: "tools/call",
+      params: { name: 123, arguments: {} },
+    });
+    expect(numeric.error.code).toBe(-32602);
+    expect(numeric.error.message).toBe("Unknown tool: 123");
+  });
   it("stringifies a non-Error handler failure", async () => {
     const odd = createMcpServer(
       [

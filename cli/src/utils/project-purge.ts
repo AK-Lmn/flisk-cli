@@ -5,6 +5,7 @@ import { toComposeProjectName } from "./compose-project-name.js";
 import { ownedComposeProjects } from "./demo-reset.js";
 import {
   type DockerListings,
+  isContainerRunning,
   parseContainerRows,
   parseImageRefs,
   parseNetworkRows,
@@ -225,20 +226,42 @@ function firstLine(err: unknown): string {
   return stderr.split(/\r?\n/)[0] ?? "";
 }
 
+/** Returns names of containers currently in an active state (running, restarting, or paused). */
+export function listActiveContainerNames(docker: DockerRun = defaultDocker): Set<string> {
+  try {
+    const out = docker(["ps", "-a", "--format", "{{.Names}}\t{{.State}}"]);
+    return new Set(
+      lines(out)
+        .map((line) => line.split("\t"))
+        .filter(([, state = ""]) => isContainerRunning(state))
+        .map(([name = ""]) => name)
+        .filter(Boolean),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * Removes what {@link listProjectArtifacts} found: containers first (they hold the volumes and networks), then
  * volumes, networks and images. Images are untagged without `--force`, so an image another container runs stays.
+ * Pass `forceContainers: false` to omit `-f` on `docker rm` so Docker refuses to kill a newly started container.
  */
 export function removeProjectArtifacts(
   artifacts: ProjectArtifacts,
   docker: DockerRun = defaultDocker,
+  options: { forceContainers?: boolean } = {},
 ): PurgeResult {
   const result: PurgeResult = {
     removed: { containers: [], volumes: [], networks: [], images: [] },
     kept: [],
   };
+  const containerRm =
+    options.forceContainers === false
+      ? (name: string) => ["rm", name]
+      : (name: string) => ["rm", "-f", name];
   const steps: [keyof ProjectArtifacts, (name: string) => string[]][] = [
-    ["containers", (name) => ["rm", "-f", name]],
+    ["containers", containerRm],
     ["volumes", (name) => ["volume", "rm", name]],
     ["networks", (name) => ["network", "rm", name]],
     ["images", (name) => ["image", "rm", name]],

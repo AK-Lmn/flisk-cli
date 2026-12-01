@@ -14,6 +14,8 @@ export interface StaleProject {
      * the others are any Compose project whose folder is gone, which need not be Flisk's.
      */
     recorded: boolean;
+    /** True when at least one container belonging to this project is currently running. */
+    running: boolean;
     containerCount: number;
     volumeCount: number;
     networkCount: number;
@@ -51,14 +53,17 @@ export interface PrunedStaleProject {
     recordError?: string;
 }
 /**
- * Deletes what {@link findStaleProjects} listed for each stale project `flisk up` recorded: containers, then volumes,
- * networks and images. Unrecorded ones are left alone and named in `skipped`. A project whose objects were all removed
- * is also dropped from the `flisk up` record, so it is not reported again.
+ * Deletes what {@link findStaleProjects} listed for each stopped stale project `flisk up` recorded: containers, then
+ * volumes, networks and images. Projects with running containers are excluded by default unless `force` is true (#198);
+ * unrecorded ones are left alone and named in `skipped`. A project whose objects were all removed is also dropped from
+ * the `flisk up` record, so it is not reported again.
  */
 export declare function pruneStaleProjects(staleProjects: StaleProject[], options?: {
     docker?: DockerRun;
     forget?: (name: string) => void;
+    force?: boolean;
 }): {
     projects: PrunedStaleProject[];
     skipped: string[];
+    skippedRunning: string[];
 };

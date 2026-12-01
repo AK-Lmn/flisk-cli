@@ -50,9 +50,14 @@ export interface ProjectIdentity {
  * only by its Compose project label or by the `sh.flisk.native-root` label Flisk put on it when it created it.
  */
 export declare function listProjectArtifacts(name: string, identity: ProjectIdentity, docker?: DockerRun, listings?: DockerListings): ProjectArtifacts;
+/** Returns names of containers currently in an active state (running, restarting, or paused). */
+export declare function listActiveContainerNames(docker?: DockerRun): Set<string>;
 /**
  * Removes what {@link listProjectArtifacts} found: containers first (they hold the volumes and networks), then
  * volumes, networks and images. Images are untagged without `--force`, so an image another container runs stays.
+ * Pass `forceContainers: false` to omit `-f` on `docker rm` so Docker refuses to kill a newly started container.
  */
-export declare function removeProjectArtifacts(artifacts: ProjectArtifacts, docker?: DockerRun): PurgeResult;
+export declare function removeProjectArtifacts(artifacts: ProjectArtifacts, docker?: DockerRun, options?: {
+    forceContainers?: boolean;
+}): PurgeResult;
 export declare function countArtifacts(artifacts: ProjectArtifacts): number;

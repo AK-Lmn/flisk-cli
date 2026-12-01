@@ -149,7 +149,13 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "--prune",
         description:
-          "With --stale: delete the containers, volumes (database data), networks and images those projects left",
+          "With --stale: delete the containers, volumes (database data), networks and images those stopped projects left",
+        defaultValue: false,
+      },
+      {
+        flags: "--force",
+        description:
+          "With --stale --prune: include stale projects that still have running containers",
         defaultValue: false,
       },
       {

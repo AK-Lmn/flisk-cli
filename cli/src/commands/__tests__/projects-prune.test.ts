@@ -21,22 +21,23 @@ vi.mock("../../utils/prompt.js", async (importOriginal) => ({
   promptConfirm: mocks.promptConfirm,
 }));
 
-function stale(name: string, recorded: boolean, volumeCount = 1) {
+function stale(name: string, recorded: boolean, volumeCount = 1, running = false) {
   return {
     name,
     recordedPath: `/gone/${name}`,
-    containers: [],
+    containers: running ? [`${name}-web-1`] : [],
     volumes: volumeCount > 0 ? [`${name}_data`] : [],
     networks: [],
     images: [],
     recorded,
-    containerCount: 0,
+    running,
+    containerCount: running ? 1 : 0,
     volumeCount,
     networkCount: 0,
     imageCount: 0,
     estimatedSizeBytes: 0,
     estimatedSize: "0 B",
-    cleanupCommand: recorded ? "flisk projects --stale --prune" : "",
+    cleanupCommand: recorded && !running ? "flisk projects --stale --prune" : "",
   };
 }
 
@@ -45,6 +46,18 @@ async function runProjects(args: string[], tty: boolean) {
   vi.resetModules();
   const command: Command = (await import("../projects.js")).projectsCommand;
   return runCommandInProcess(command, args, createTempDir("flisk-prune-confirm-"));
+}
+
+function mockStaleReport(staleProjects: ReturnType<typeof stale>[], totalSize = "0 B") {
+  mocks.findStaleProjects.mockReturnValue({
+    staleProjects,
+    totalContainers: staleProjects.reduce((n, p) => n + p.containerCount, 0),
+    totalVolumes: staleProjects.reduce((n, p) => n + p.volumeCount, 0),
+    totalNetworks: staleProjects.reduce((n, p) => n + p.networkCount, 0),
+    totalImages: staleProjects.reduce((n, p) => n + p.imageCount, 0),
+    totalProjects: staleProjects.length,
+    totalSize,
+  });
 }
 
 describe("flisk projects --stale --prune confirmation", () => {
@@ -70,6 +83,7 @@ describe("flisk projects --stale --prune confirmation", () => {
     expect(mocks.promptConfirm).not.toHaveBeenCalled();
     expect(result.status).toBe(1);
     expect(`${result.stdout}${result.stderr}`).toContain("needs confirmation");
+    expect(`${result.stdout}${result.stderr}`).toContain("old-shop_data");
   });
 
   it("deletes without asking with --yes", async () => {
@@ -91,7 +105,58 @@ describe("flisk projects --stale --prune confirmation", () => {
       }),
     );
     expect(result.stdout).toContain("old-shop");
+    expect(result.stdout).toContain("old-shop_data");
     expect(mocks.pruneStaleProjects).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows running: true/false in --stale text & JSON output and omits --prune for running projects (#198)", async () => {
+    const stoppedProj = {
+      ...stale("stopped-proj", true, 1, false),
+      estimatedSizeBytes: 10 * 1024 * 1024,
+      estimatedSize: "10.0 MB",
+    };
+    const runningProj = {
+      ...stale("running-proj", true, 2, true),
+      volumes: ["running_pg1", "running_pg2"],
+      estimatedSizeBytes: 200 * 1024 * 1024,
+      estimatedSize: "200.0 MB",
+    };
+    mockStaleReport([stoppedProj, runningProj], "210.0 MB");
+
+    const textResult = await runProjects(["--stale"], false);
+    expect(textResult.stdout).toContain("running: false");
+    expect(textResult.stdout).toContain("running: true");
+    expect(textResult.stdout).toContain("Found 1 stale project (10.0 MB total space used):");
+    expect(textResult.stdout).toContain(
+      "Directory missing, containers still running (1 project, 200.0 MB):",
+    );
+    expect(textResult.stdout).not.toContain("210.0 MB");
+
+    const jsonResult = await runProjects(["--stale", "--json"], false);
+    const envelope = parseEnvelope(jsonResult.stdout);
+    const listed = (envelope.data as { staleProjects: Array<{ name: string; running: boolean }> })
+      .staleProjects;
+    expect(listed.find((p) => p.name === "stopped-proj")?.running).toBe(false);
+    expect(listed.find((p) => p.name === "running-proj")?.running).toBe(true);
+  });
+
+  it("excludes running projects from --prune --yes by default unless --force is passed (#198)", async () => {
+    const runningProj = stale("running-proj", true, 1, true);
+    mockStaleReport([runningProj]);
+    mocks.pruneStaleProjects.mockReturnValue({
+      projects: [],
+      skipped: [],
+      skippedRunning: ["running-proj"],
+    });
+
+    const excluded = await runProjects(["--stale", "--prune", "--yes"], false);
+    expect(mocks.promptConfirm).not.toHaveBeenCalled();
+    expect(mocks.pruneStaleProjects).toHaveBeenCalledWith([runningProj], { force: false });
+    expect(excluded.stdout).toContain("running-proj");
+    expect(excluded.stdout).toContain("--force");
+
+    await runProjects(["--stale", "--prune", "--yes", "--force"], false);
+    expect(mocks.pruneStaleProjects).toHaveBeenCalledWith([runningProj], { force: true });
   });
 
   it("deletes nothing when the answer is no or the prompt is cancelled", async () => {

@@ -9,7 +9,7 @@ export const CONTAINER_LIST_ARGS = [
     "ps",
     "-a",
     "--format",
-    '{{.ID}}\t{{.Names}}\t{{.Size}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Label "sh.flisk.project"}}\t{{.Label "sh.flisk.project.dir"}}',
+    '{{.ID}}\t{{.Names}}\t{{.Size}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Label "sh.flisk.project"}}\t{{.Label "sh.flisk.project.dir"}}\t{{.State}}',
 ];
 export const VOLUME_LIST_ARGS = [
     "volume",
@@ -61,6 +61,11 @@ export function listingLines(output) {
         .map((line) => line.trim())
         .filter(Boolean);
 }
+const ACTIVE_CONTAINER_STATES = new Set(["running", "restarting", "paused"]);
+/** True when Docker reports a container as running, restarting, or paused. */
+export function isContainerRunning(state) {
+    return ACTIVE_CONTAINER_STATES.has(state.trim().toLowerCase());
+}
 /** Parses the wide listing and the older two-column form used by `flisk down --purge`. */
 export function parseContainerRows(output) {
     return listingLines(output).map((line) => {
@@ -74,10 +79,11 @@ export function parseContainerRows(output) {
                 composeDir: "",
                 fliskProject: "",
                 fliskDir: "",
+                state: "",
             };
         }
-        const [id = "", names = "", size = "", composeProject = "", composeDir = "", fliskProject = "", fliskDir = "",] = columns;
-        return { id, names, size, composeProject, composeDir, fliskProject, fliskDir };
+        const [id = "", names = "", size = "", composeProject = "", composeDir = "", fliskProject = "", fliskDir = "", state = "",] = columns;
+        return { id, names, size, composeProject, composeDir, fliskProject, fliskDir, state };
     });
 }
 /**

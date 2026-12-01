@@ -10,7 +10,7 @@ import { MASTER_CONFIG_FILES } from "../utils/constants.js";
 import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { findRunningFliskProjects } from "../utils/down-cleanup.js";
 import { errorFactories, FliskError, requireProjectRoot, runCommand } from "../utils/errors.js";
-import { formatCount } from "../utils/formatting.js";
+import { formatBytes, formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { promptConfirm } from "../utils/prompt.js";
@@ -23,17 +23,69 @@ function hasDockerObjects(project) {
         project.imageCount > 0);
 }
 /**
- * Whether --prune may go ahead. It deletes database volumes on the whole machine, so it asks first when Docker
- * leftovers would be removed; a run that cannot ask (--json, no terminal) needs --yes. Forgetting registry-only
- * records whose folders are already gone removes only `~/.flisk/projects/<name>.json` pointers, so no prompt is needed.
+ * Formats one stale-project block for `--stale` text output. Projects with running containers omit
+ * any `--prune` hint so moved/active stacks are never pointed at a destructive cleanup command.
+ */
+function printStaleProjectEntry(proj) {
+    console.log(chalk.bold(`• ${proj.name}`));
+    if (proj.recordedPath) {
+        console.log(chalk.gray(`  Recorded Path:  ${proj.recordedPath} (${proj.running ? "missing" : "deleted"})`));
+    }
+    console.log(chalk.gray(`  running: ${proj.running ? "true" : "false"}`));
+    if (!hasDockerObjects(proj)) {
+        console.log(chalk.gray("  Docker objects: none (registry record only)"));
+    }
+    const counts = [
+        ["Containers:", proj.containerCount, "container"],
+        ["Volumes:   ", proj.volumeCount, "volume"],
+        ["Networks:  ", proj.networkCount, "network"],
+        ["Images:    ", proj.imageCount, "image"],
+    ];
+    for (const [label, count, noun] of counts) {
+        if (count > 0) {
+            console.log(chalk.gray(`  ${label}     ${formatCount(count, noun)}`));
+        }
+    }
+    if (proj.estimatedSizeBytes > 0) {
+        console.log(chalk.gray(`  Estimated Size: ${proj.estimatedSize}`));
+    }
+    if (proj.running) {
+        console.log(chalk.yellow("  Note:           Containers are still running; excluded from --prune by default."));
+        console.log();
+    }
+    else {
+        console.log(chalk.cyan(`  Cleanup:        ${proj.cleanupCommand}\n`));
+    }
+}
+function sumEstimatedBytes(projects) {
+    return projects.reduce((sum, proj) => sum + proj.estimatedSizeBytes, 0);
+}
+function printStaleSection(heading, projects) {
+    if (projects.length === 0)
+        return;
+    console.log(chalk.yellow(heading));
+    for (const proj of projects) {
+        printStaleProjectEntry(proj);
+    }
+}
+/**
+ * Whether --prune may go ahead. It deletes database volumes on the whole machine, so it lists the
+ * volumes and asks first when Docker leftovers would be removed; a run that cannot ask (--json, no
+ * terminal) needs --yes. Projects with running containers are excluded unless `force` is set (#198).
+ * Forgetting registry-only records whose folders are already gone removes only `~/.flisk/projects/<name>.json`
+ * pointers, so no prompt is needed.
  */
 async function confirmPrune(staleProjects, options) {
-    const deletable = staleProjects.filter((project) => project.recorded);
+    const deletable = staleProjects.filter((project) => project.recorded && (!project.running || options.force));
     const deletableWithDocker = deletable.filter(hasDockerObjects);
     if (deletableWithDocker.length === 0 || options.yes)
         return true;
+    const volumesToDelete = deletableWithDocker.flatMap((project) => project.volumes);
     if (options.json || !process.stdin.isTTY) {
         throw new FliskError("flisk projects --stale --prune deletes database volumes and needs confirmation", [
+            ...(volumesToDelete.length > 0
+                ? [`Volumes that would be deleted: ${volumesToDelete.join(", ")}`]
+                : []),
             "See what it would delete: flisk projects --stale",
             "Then delete it without a prompt: flisk projects --stale --prune --yes",
         ]);
@@ -41,6 +93,9 @@ async function confirmPrune(staleProjects, options) {
     for (const project of deletableWithDocker) {
         console.log(chalk.bold(`• ${project.name}`) +
             chalk.gray(` (${formatCount(project.volumeCount, "volume")}, ${formatCount(project.networkCount, "network")}, ${formatCount(project.imageCount, "image")}, ${formatCount(project.containerCount, "container")})`));
+        if (project.volumes.length > 0) {
+            console.log(chalk.gray(`  Volumes to delete: ${project.volumes.join(", ")}`));
+        }
     }
     let confirmed = false;
     try {
@@ -61,7 +116,8 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
     .alias("info")
     .option("--check", "Check if project is properly configured", false)
     .option("--stale", "List stale projects whose directory is gone but Docker resources remain", false)
-    .option("--prune", "With --stale: delete the containers, volumes (database data), networks and images those projects left", false)
+    .option("--prune", "With --stale: delete the containers, volumes (database data), networks and images those stopped projects left", false)
+    .option("--force", "With --stale --prune: include stale projects that still have running containers", false)
     .option("--json", "Output a versioned JSON response")
     .addHelpText("after", "\nExamples:\n  flisk projects\n  flisk projects --check\n  flisk projects --stale\n  flisk projects --json")
     .action(async (options) => {
@@ -75,13 +131,17 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
         if (options.stale) {
             const report = await findStaleProjects();
             if (options.prune) {
-                if (!(await confirmPrune(report.staleProjects, options)))
+                const force = Boolean(options.force);
+                if (!(await confirmPrune(report.staleProjects, { ...options, force })))
                     return;
-                const pruned = pruneStaleProjects(report.staleProjects);
+                const pruned = pruneStaleProjects(report.staleProjects, { force });
+                const skippedRunning = pruned.skippedRunning ?? [];
                 if (options.json) {
                     console.log(JSON.stringify(createMachineEnvelope(pruned)));
                 }
-                else if (pruned.projects.length === 0 && pruned.skipped.length === 0) {
+                else if (pruned.projects.length === 0 &&
+                    pruned.skipped.length === 0 &&
+                    skippedRunning.length === 0) {
                     console.log(chalk.green("✓ No stale projects found; nothing to delete."));
                 }
                 else {
@@ -101,6 +161,9 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
                             console.log(chalk.yellow(`  Kept ${kept.name}: ${kept.reason}`));
                         }
                     }
+                }
+                if (!options.json && skippedRunning.length > 0) {
+                    console.log(chalk.yellow(`Excluded from --prune because containers are still running (pass --force to include): ${skippedRunning.join(", ")}`));
                 }
                 if (!options.json && pruned.skipped.length > 0) {
                     console.log(chalk.yellow(`Left alone, not recorded by flisk up (they may not be Flisk's): ${pruned.skipped.join(", ")}`));
@@ -133,33 +196,13 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
                 }
                 return;
             }
-            console.log(chalk.yellow(`Found ${formatCount(report.totalProjects, "stale project")} (${report.totalSize} total space used):\n`));
-            for (const proj of report.staleProjects) {
-                console.log(chalk.bold(`• ${proj.name}`));
-                if (proj.recordedPath) {
-                    console.log(chalk.gray(`  Recorded Path:  ${proj.recordedPath} (deleted)`));
-                }
-                if (!hasDockerObjects(proj)) {
-                    console.log(chalk.gray("  Docker objects: none (registry record only)"));
-                }
-                if (proj.containerCount > 0) {
-                    console.log(chalk.gray(`  Containers:     ${formatCount(proj.containerCount, "container")}`));
-                }
-                if (proj.volumeCount > 0) {
-                    console.log(chalk.gray(`  Volumes:        ${formatCount(proj.volumeCount, "volume")}`));
-                }
-                if (proj.networkCount > 0) {
-                    console.log(chalk.gray(`  Networks:       ${formatCount(proj.networkCount, "network")}`));
-                }
-                if (proj.imageCount > 0) {
-                    console.log(chalk.gray(`  Images:         ${formatCount(proj.imageCount, "image")}`));
-                }
-                if (proj.estimatedSizeBytes > 0) {
-                    console.log(chalk.gray(`  Estimated Size: ${proj.estimatedSize}`));
-                }
-                console.log(chalk.cyan(`  Cleanup:        ${proj.cleanupCommand}\n`));
-            }
-            console.log(chalk.gray("Each project's Cleanup line says how to remove it; --prune deletes the ones Flisk recorded, database volumes included.\n"));
+            const stoppedProjects = report.staleProjects.filter((proj) => !proj.running);
+            const runningProjects = report.staleProjects.filter((proj) => proj.running);
+            const stoppedSize = formatBytes(sumEstimatedBytes(stoppedProjects));
+            const runningBytes = sumEstimatedBytes(runningProjects);
+            printStaleSection(`Found ${formatCount(stoppedProjects.length, "stale project")} (${stoppedSize} total space used):\n`, stoppedProjects);
+            printStaleSection(`Directory missing, containers still running (${formatCount(runningProjects.length, "project")}${runningBytes > 0 ? `, ${formatBytes(runningBytes)}` : ""}):\n`, runningProjects);
+            console.log(chalk.gray("Stopped projects show how to remove leftovers (--prune deletes stopped projects Flisk recorded, database volumes included). Running projects are excluded from --prune unless --force is passed.\n"));
             if (options.check) {
                 process.exitCode = 1;
             }

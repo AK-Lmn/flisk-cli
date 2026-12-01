@@ -7,8 +7,14 @@ import { type RunFlisk } from "../run.js";
  */
 /** The `doctor` tool's arguments, bound to the `flisk doctor` spec. */
 export declare const doctorArgs: import("../../spec-args.js").ArgSpec;
-/** `flisk doctor --json`, with `--problems-only` for concise diagnostics and `--no-ping` to skip the health endpoints. */
-export declare function buildDoctorArgs(args: Record<string, unknown>): string[];
+/**
+ * The `doctor` row's handler: `flisk doctor --json` reports blocking host and project findings in `data.checks` with
+ * `data.ready: false` and a non-zero exit code while leaving top-level `errors` empty, so map a non-zero exit (or
+ * `data.ready: false`) to `isError: true` with the payload unchanged.
+ */
+export declare const doctorRun: ({ run }: {
+    run: RunFlisk;
+}) => (args: Record<string, unknown>) => Promise<McpToolResult>;
 /** The `status` tool's arguments, bound to the `flisk status` spec. */
 export declare const statusArgs: import("../../spec-args.js").ArgSpec;
 /** `flisk status --json`, narrowed by `unhealthy` and `stack` the way the CLI does. */

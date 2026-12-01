@@ -4,7 +4,7 @@ import { buildLogsArgs, logsArgs } from "./families/logs.js";
 import { buildProjectEjectArgs, buildProjectImportArgs, buildProjectInfoArgs, buildProjectInitArgs, IMPORT_TIMEOUT_MS, PROJECT_INIT_TIMEOUT_MS, projectEjectArgs, projectImportArgs, projectInfoArgs, projectInitArgs, projectTemplatesRun, } from "./families/project.js";
 import { agentListArgs, agentSessionsArgs, buildAgentListArgs, buildAgentSessionsArgs, buildResourceCreateArgs, buildResourceListArgs, buildResourceRunArgs, buildToolAddArgs, resourceCreateArgs, resourceListArgs, resourceRestartArgs, resourceRestartRun, resourceRunArgs, toolAddArgs, } from "./families/resource.js";
 import { buildNetworkListArgs, buildStackAssignArgs, buildStackListArgs, networkListArgs, stackAssignArgs, stackListArgs, } from "./families/stack.js";
-import { buildDoctorArgs, buildRuntimeCheckArgs, doctorArgs, runtimeCheckArgs, statusArgs, statusRun, } from "./families/status.js";
+import { buildRuntimeCheckArgs, doctorArgs, doctorRun, runtimeCheckArgs, statusArgs, statusRun, } from "./families/status.js";
 import { upArgs, upRun } from "./families/up.js";
 import { waitArgs, waitRun } from "./families/wait.js";
 import { viaCli, viaCliText } from "./run.js";
@@ -58,10 +58,10 @@ export const MCP_CLI_EQUIVALENTS = {
 export const TOOL_TABLE = [
     {
         name: "doctor",
-        description: "Check whether this machine can run the Flisk stack (Docker, Tilt, ports). Read-only. Pass problemsOnly: true for concise diagnostics (drops passing checks, adds summary counts); recommended for agents. Optionally set projectPath to include checks for a specific Flisk project; for local-process services that also reports missing node_modules/.venv with the exact install command, and hints at a .env in another git worktree with the copy command (it never copies). Returns data.ready and data.host.canUp; run it before `up`. For the state of a running stack use `status`; for whether generated files are consistent use `config_verify`.",
+        description: "Check whether this machine can run the Flisk stack (Docker, Tilt, ports). Read-only. Pass problemsOnly: true for concise diagnostics (drops passing checks, adds summary counts); recommended for agents. Optionally set projectPath to include checks for a specific Flisk project; for local-process services that also reports missing node_modules/.venv with the exact install command, and hints at a .env in another git worktree with the copy command (it never copies). Returns data.ready and data.host.canUp (sets isError: true when data.ready is false or the command exits non-zero); run it before `up`. For the state of a running stack use `status`; for whether generated files are consistent use `config_verify`.",
         inputSchema: doctorArgs.inputSchema({ projectPath: true }),
         annotations: READ_ONLY,
-        run: viaCli(buildDoctorArgs),
+        run: doctorRun,
     },
     {
         name: "up",

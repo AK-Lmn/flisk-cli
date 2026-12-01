@@ -19,6 +19,7 @@ const fixture = createProjectFixture();
 
 import { listProjectTemplates, PROJECT_TEMPLATES } from "../../../utils/project-templates.js";
 
+import { createMcpServer } from "../../server.js";
 import { createFliskTools } from "../../tools.js";
 
 describe("tool list", () => {
@@ -134,6 +135,104 @@ describe("tool list", () => {
     expect(seen).toEqual([
       { args: ["doctor", "--json", "--problems-only", "--no-ping"], cwd: fixture.projectDir },
     ]);
+  });
+
+  it("sets isError true for doctor when CLI exits non-zero or data.ready is false, preserving payload", async () => {
+    const failingEnvelope = {
+      schemaVersion: 1,
+      data: {
+        ready: false,
+        inProject: false,
+        checks: [
+          { name: "Docker File Sharing", didPass: false, message: "not shared", durationMs: 5 },
+          { name: "Disk Space", didPass: false, message: "low disk", durationMs: 2 },
+          { name: "Colima Disk", didPass: false, message: "full", durationMs: 1 },
+        ],
+        summary: { passed: 15, skipped: 1, failed: 3 },
+      },
+      errors: [],
+    };
+    const { tools } = recordingTools(JSON.stringify(failingEnvelope), { exitCode: 1 });
+    const doctor = tools.find((t) => t.name === "doctor");
+    const handlerResult = await doctor?.handler({
+      projectPath: fixture.projectDir,
+      problemsOnly: true,
+    });
+    expect(handlerResult?.isError).toBe(true);
+    expect((handlerResult?.data as typeof failingEnvelope | undefined)?.data.ready).toBe(false);
+    expect(handlerResult?.data).toEqual(failingEnvelope);
+
+    const server = createMcpServer(tools, { name: "flisk", version: "1.0.0" });
+    const raw = await server.handleLine(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "doctor",
+          arguments: { projectPath: fixture.projectDir, problemsOnly: true },
+        },
+      }),
+    );
+    const rpcResult = (
+      JSON.parse(raw as string) as {
+        result: {
+          isError: boolean;
+          structuredContent: typeof failingEnvelope;
+          content: Array<{ text: string }>;
+        };
+      }
+    ).result;
+    expect(rpcResult.isError).toBe(true);
+    expect(rpcResult.structuredContent.data.ready).toBe(false);
+    expect(rpcResult.structuredContent).toEqual(failingEnvelope);
+    expect(JSON.parse(rpcResult.content[0].text)).toEqual(failingEnvelope);
+  });
+
+  it("keeps isError false for doctor when CLI exits 0 and data.ready is true", async () => {
+    const healthyEnvelope = {
+      schemaVersion: 1,
+      data: {
+        ready: true,
+        inProject: true,
+        checks: [
+          { name: "Container Runtime", didPass: true, message: "Docker running", durationMs: 4 },
+        ],
+      },
+      errors: [],
+    };
+    const { tools } = recordingTools(JSON.stringify(healthyEnvelope), { exitCode: 0 });
+    const result = await tools
+      .find((t) => t.name === "doctor")
+      ?.handler({ projectPath: fixture.projectDir });
+    expect(result?.isError).toBe(false);
+    expect((result?.data as typeof healthyEnvelope | undefined)?.data.ready).toBe(true);
+    expect(result?.data).toEqual(healthyEnvelope);
+  });
+
+  it("sets isError true when doctor exits non-zero even without data.ready false", async () => {
+    const envelope = { schemaVersion: 1, data: { inProject: false, checks: [] }, errors: [] };
+    const { tools } = recordingTools(JSON.stringify(envelope), { exitCode: 2 });
+    const result = await tools
+      .find((t) => t.name === "doctor")
+      ?.handler({ projectPath: fixture.projectDir });
+    expect(result?.isError).toBe(true);
+    expect(result?.data).toEqual(envelope);
+  });
+
+  it("sets isError true when doctor reports data.ready false even with exit code 0", async () => {
+    const envelope = {
+      schemaVersion: 1,
+      data: { ready: false, inProject: false, checks: [] },
+      errors: [],
+    };
+    const { tools } = recordingTools(JSON.stringify(envelope), { exitCode: 0 });
+    const result = await tools
+      .find((t) => t.name === "doctor")
+      ?.handler({ projectPath: fixture.projectDir });
+    expect(result?.isError).toBe(true);
+    expect((result?.data as typeof envelope | undefined)?.data.ready).toBe(false);
+    expect(result?.data).toEqual(envelope);
   });
 
   it("documents target and transitive sidecarOf scope on resource_restart", () => {

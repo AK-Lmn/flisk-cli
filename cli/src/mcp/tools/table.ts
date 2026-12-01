@@ -50,9 +50,9 @@ import {
   stackListArgs,
 } from "./families/stack.js";
 import {
-  buildDoctorArgs,
   buildRuntimeCheckArgs,
   doctorArgs,
+  doctorRun,
   runtimeCheckArgs,
   statusArgs,
   statusRun,
@@ -134,10 +134,10 @@ export const TOOL_TABLE: readonly FliskToolSpec[] = [
   {
     name: "doctor",
     description:
-      "Check whether this machine can run the Flisk stack (Docker, Tilt, ports). Read-only. Pass problemsOnly: true for concise diagnostics (drops passing checks, adds summary counts); recommended for agents. Optionally set projectPath to include checks for a specific Flisk project; for local-process services that also reports missing node_modules/.venv with the exact install command, and hints at a .env in another git worktree with the copy command (it never copies). Returns data.ready and data.host.canUp; run it before `up`. For the state of a running stack use `status`; for whether generated files are consistent use `config_verify`.",
+      "Check whether this machine can run the Flisk stack (Docker, Tilt, ports). Read-only. Pass problemsOnly: true for concise diagnostics (drops passing checks, adds summary counts); recommended for agents. Optionally set projectPath to include checks for a specific Flisk project; for local-process services that also reports missing node_modules/.venv with the exact install command, and hints at a .env in another git worktree with the copy command (it never copies). Returns data.ready and data.host.canUp (sets isError: true when data.ready is false or the command exits non-zero); run it before `up`. For the state of a running stack use `status`; for whether generated files are consistent use `config_verify`.",
     inputSchema: doctorArgs.inputSchema({ projectPath: true }),
     annotations: READ_ONLY,
-    run: viaCli(buildDoctorArgs),
+    run: doctorRun,
   },
   {
     name: "up",

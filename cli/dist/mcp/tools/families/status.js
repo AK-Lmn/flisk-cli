@@ -1,6 +1,6 @@
 import { argSpec, option } from "../../spec-args.js";
-import { viaCli } from "../run.js";
-import { flag } from "../shared.js";
+import { toToolResult, viaCli } from "../run.js";
+import { flag, projectPath } from "../shared.js";
 /**
  * The read-only health checks: the running stack's live state (`status`), the host's ability to run the stack
  * (`doctor`) and the installed CLI's bundled runtime assets (`runtime_check`). Each tool's arguments are
@@ -18,9 +18,25 @@ export const doctorArgs = argSpec(["doctor"], [
     }),
 ]);
 /** `flisk doctor --json`, with `--problems-only` for concise diagnostics and `--no-ping` to skip the health endpoints. */
-export function buildDoctorArgs(args) {
+function buildDoctorArgs(args) {
     return doctorArgs.build(args);
 }
+/**
+ * The `doctor` row's handler: `flisk doctor --json` reports blocking host and project findings in `data.checks` with
+ * `data.ready: false` and a non-zero exit code while leaving top-level `errors` empty, so map a non-zero exit (or
+ * `data.ready: false`) to `isError: true` with the payload unchanged.
+ */
+export const doctorRun = ({ run }) => async (args) => {
+    const cliRun = await run(buildDoctorArgs(args), {
+        cwd: projectPath(args.projectPath),
+    });
+    const result = toToolResult(cliRun);
+    const data = result.data?.data;
+    return {
+        ...result,
+        isError: result.isError || cliRun.exitCode !== 0 || data?.ready === false,
+    };
+};
 /** The `status` tool's arguments, bound to the `flisk status` spec. */
 export const statusArgs = argSpec(["status"], [
     "--json",

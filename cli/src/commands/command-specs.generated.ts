@@ -38,7 +38,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       },
       {
         flags: "--services",
-        description: "Include list of services in each stack",
+        description: "Include the list of resources in each stack",
         defaultValue: false,
       },
       {

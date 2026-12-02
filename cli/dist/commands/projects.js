@@ -46,7 +46,10 @@ function printStaleProjectEntry(proj) {
             console.log(chalk.gray(`  ${label}     ${formatCount(count, noun)}`));
         }
     }
-    if (proj.estimatedSizeBytes > 0) {
+    if (proj.estimatedSizeBytes === null) {
+        console.log(chalk.gray("  Estimated Size: unknown"));
+    }
+    else if (proj.estimatedSizeBytes > 0) {
         console.log(chalk.gray(`  Estimated Size: ${proj.estimatedSize}`));
     }
     if (proj.running) {
@@ -57,8 +60,18 @@ function printStaleProjectEntry(proj) {
         console.log(chalk.cyan(`  Cleanup:        ${proj.cleanupCommand}\n`));
     }
 }
+/** Sums known entry sizes; `null` when any entry's size is unknown (#199). */
 function sumEstimatedBytes(projects) {
-    return projects.reduce((sum, proj) => sum + proj.estimatedSizeBytes, 0);
+    let sum = 0;
+    for (const proj of projects) {
+        if (proj.estimatedSizeBytes === null)
+            return null;
+        sum += proj.estimatedSizeBytes;
+    }
+    return sum;
+}
+function formatSectionSize(bytes) {
+    return bytes === null ? "unknown" : formatBytes(bytes);
 }
 function printStaleSection(heading, projects) {
     if (projects.length === 0)
@@ -181,6 +194,7 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
                     totalImages: report.totalImages,
                     totalProjects: report.totalProjects,
                     totalSize: report.totalSize,
+                    totalSizeBytes: report.totalSizeBytes,
                 })));
                 if (options.check) {
                     process.exitCode = report.totalProjects === 0 ? 0 : 1;
@@ -198,10 +212,10 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
             }
             const stoppedProjects = report.staleProjects.filter((proj) => !proj.running);
             const runningProjects = report.staleProjects.filter((proj) => proj.running);
-            const stoppedSize = formatBytes(sumEstimatedBytes(stoppedProjects));
+            const stoppedSize = formatSectionSize(sumEstimatedBytes(stoppedProjects));
             const runningBytes = sumEstimatedBytes(runningProjects);
             printStaleSection(`Found ${formatCount(stoppedProjects.length, "stale project")} (${stoppedSize} total space used):\n`, stoppedProjects);
-            printStaleSection(`Directory missing, containers still running (${formatCount(runningProjects.length, "project")}${runningBytes > 0 ? `, ${formatBytes(runningBytes)}` : ""}):\n`, runningProjects);
+            printStaleSection(`Directory missing, containers still running (${formatCount(runningProjects.length, "project")}${runningBytes === null ? ", unknown size" : runningBytes > 0 ? `, ${formatBytes(runningBytes)}` : ""}):\n`, runningProjects);
             console.log(chalk.gray("Stopped projects show how to remove leftovers (--prune deletes stopped projects Flisk recorded, database volumes included). Running projects are excluded from --prune unless --force is passed.\n"));
             if (options.check) {
                 process.exitCode = 1;

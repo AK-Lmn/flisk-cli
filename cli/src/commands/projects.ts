@@ -58,7 +58,9 @@ function printStaleProjectEntry(proj: StaleProject): void {
       console.log(chalk.gray(`  ${label}     ${formatCount(count, noun)}`));
     }
   }
-  if (proj.estimatedSizeBytes > 0) {
+  if (proj.estimatedSizeBytes === null) {
+    console.log(chalk.gray("  Estimated Size: unknown"));
+  } else if (proj.estimatedSizeBytes > 0) {
     console.log(chalk.gray(`  Estimated Size: ${proj.estimatedSize}`));
   }
   if (proj.running) {
@@ -73,8 +75,18 @@ function printStaleProjectEntry(proj: StaleProject): void {
   }
 }
 
-function sumEstimatedBytes(projects: StaleProject[]): number {
-  return projects.reduce((sum, proj) => sum + proj.estimatedSizeBytes, 0);
+/** Sums known entry sizes; `null` when any entry's size is unknown (#199). */
+function sumEstimatedBytes(projects: StaleProject[]): number | null {
+  let sum = 0;
+  for (const proj of projects) {
+    if (proj.estimatedSizeBytes === null) return null;
+    sum += proj.estimatedSizeBytes;
+  }
+  return sum;
+}
+
+function formatSectionSize(bytes: number | null): string {
+  return bytes === null ? "unknown" : formatBytes(bytes);
 }
 
 function printStaleSection(heading: string, projects: StaleProject[]): void {
@@ -235,6 +247,7 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
                 totalImages: report.totalImages,
                 totalProjects: report.totalProjects,
                 totalSize: report.totalSize,
+                totalSizeBytes: report.totalSizeBytes,
               }),
             ),
           );
@@ -260,14 +273,14 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
 
         const stoppedProjects = report.staleProjects.filter((proj) => !proj.running);
         const runningProjects = report.staleProjects.filter((proj) => proj.running);
-        const stoppedSize = formatBytes(sumEstimatedBytes(stoppedProjects));
+        const stoppedSize = formatSectionSize(sumEstimatedBytes(stoppedProjects));
         const runningBytes = sumEstimatedBytes(runningProjects);
         printStaleSection(
           `Found ${formatCount(stoppedProjects.length, "stale project")} (${stoppedSize} total space used):\n`,
           stoppedProjects,
         );
         printStaleSection(
-          `Directory missing, containers still running (${formatCount(runningProjects.length, "project")}${runningBytes > 0 ? `, ${formatBytes(runningBytes)}` : ""}):\n`,
+          `Directory missing, containers still running (${formatCount(runningProjects.length, "project")}${runningBytes === null ? ", unknown size" : runningBytes > 0 ? `, ${formatBytes(runningBytes)}` : ""}):\n`,
           runningProjects,
         );
 

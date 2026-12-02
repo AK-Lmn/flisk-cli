@@ -19,6 +19,7 @@ import { JsonCommandError } from "../../utils/json-command.js";
 import {
   appBundles,
   FLISKOS_COMMAND_REQUIRED_CODE,
+  FLISKOS_OPTION_UNSUPPORTED_CODE,
   type FliskOsHost,
   fliskOsArgs,
   launchFliskOs,
@@ -274,35 +275,61 @@ describe("launchFliskOs: FliskOS.app", () => {
     expect(await launch.finished).toBe(0);
   });
 
-  it("names the preference-only options the app cannot take instead of dropping them silently", async () => {
-    const { spawnFn } = fakeSpawn();
-    const launch = await launchFliskOs(
-      { port: "4300", scanRoot: ["code"] },
-      { host: appHost(), spawn: spawnFn, cwd: createTempDir() },
-    );
-    expect(launch.report.ignored).toEqual(["--port", "--scan-root"]);
-    expect(vi.mocked(console.log).mock.calls.flat().join("\n")).toContain(
-      "does not take --port, --scan-root",
-    );
-  });
-
-  it("refuses --no-open with only the app installed, before calling open", async () => {
-    const { calls, spawnFn } = fakeSpawn();
-    const error = await launchFliskOs(
-      { open: false, port: "4799" },
-      { host: appHost(), spawn: spawnFn, cwd: createTempDir() },
-    ).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(JsonCommandError);
-    expect((error as JsonCommandError).code).toBe(FLISKOS_COMMAND_REQUIRED_CODE);
-    expect((error as JsonCommandError).message).toContain("--no-open needs the `fliskos` command");
-    expect((error as JsonCommandError).suggestions.join("\n")).toContain(
-      "npm install --global @flisk-sh/fliskos",
-    );
-    expect(calls).toEqual([]);
-    expect(vi.mocked(console.log).mock.calls.flat().join("\n")).not.toContain(
-      "Opening FliskOS.app",
-    );
-  });
+  it.each<{
+    label: string;
+    buildOptions: () => {
+      options: Parameters<typeof launchFliskOs>[0];
+      expectedFlags: string[];
+    };
+  }>([
+    {
+      label: "--no-open",
+      buildOptions: () => ({ options: { open: false }, expectedFlags: ["--no-open"] }),
+    },
+    {
+      label: "--port and --scan-root",
+      buildOptions: () => ({
+        options: { port: "4300", scanRoot: ["code"] },
+        expectedFlags: ["--port", "--scan-root"],
+      }),
+    },
+    {
+      label: "--project",
+      buildOptions: () => ({
+        options: { project: createTempProject() },
+        expectedFlags: ["--project"],
+      }),
+    },
+    {
+      label: "--no-open and --port",
+      buildOptions: () => ({
+        options: { open: false, port: "4799" },
+        expectedFlags: ["--port", "--no-open"],
+      }),
+    },
+  ])(
+    "refuses $label with only the app installed, before calling open (#159)",
+    async ({ buildOptions }) => {
+      const { options, expectedFlags } = buildOptions();
+      const { calls, spawnFn } = fakeSpawn();
+      const error = await launchFliskOs(options, {
+        host: appHost({ findCommand: (name) => (name === "open" ? "/stub/open" : null) }),
+        spawn: spawnFn,
+        cwd: createTempDir(),
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(JsonCommandError);
+      expect((error as JsonCommandError).code).toBe(FLISKOS_OPTION_UNSUPPORTED_CODE);
+      expect((error as JsonCommandError).exitCode).toBe(1);
+      for (const flag of expectedFlags) expect((error as JsonCommandError).message).toContain(flag);
+      expect((error as JsonCommandError).suggestions.join("\n")).toContain(
+        "npm install --global @flisk-sh/fliskos",
+      );
+      expect(calls).toEqual([]);
+      expect(vi.mocked(console.log).mock.calls.flat().join("\n")).not.toContain(
+        "Opening FliskOS.app",
+      );
+    },
+  );
 
   it("does not count the project found from the current folder as ignored", async () => {
     const { spawnFn } = fakeSpawn();
@@ -431,21 +458,43 @@ describe("runOs envelopes", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("reports --json with only the app as a coded failure, without opening it", async () => {
-    const { calls, spawnFn } = fakeSpawn();
-    const result = await run(
-      { json: true },
-      { host: host({ exists: (path) => path === "/Applications/FliskOS.app" }), spawn: spawnFn },
-      createTempDir(),
-    );
-    expect(result.status).toBe(1);
-    const envelope = parseEnvelope(result.stdout);
-    expect(envelope.data).toBeNull();
-    expect(envelope.errors).toHaveLength(1);
-    expect(envelope.errors[0]).toMatchObject({ code: FLISKOS_COMMAND_REQUIRED_CODE });
-    expect(JSON.stringify(envelope.errors[0])).toContain("--json needs the `fliskos` command");
-    expect(calls).toEqual([]);
-  });
+  it.each<{
+    label: string;
+    options: Parameters<typeof runOs>[0];
+    code: string;
+    expectedFragments: string[];
+  }>([
+    {
+      label: "--json alone",
+      options: { json: true },
+      code: FLISKOS_COMMAND_REQUIRED_CODE,
+      expectedFragments: ["--json needs the `fliskos` command"],
+    },
+    {
+      label: "--no-open and --port with --json (#159)",
+      options: { json: true, open: false, port: "4300" },
+      code: FLISKOS_OPTION_UNSUPPORTED_CODE,
+      expectedFragments: ["--port", "--no-open", "npm install --global @flisk-sh/fliskos"],
+    },
+  ])(
+    "reports $label with only the app as a coded failure envelope without opening it",
+    async ({ options, code, expectedFragments }) => {
+      const { calls, spawnFn } = fakeSpawn();
+      const result = await run(
+        options,
+        { host: host({ exists: (path) => path === "/Applications/FliskOS.app" }), spawn: spawnFn },
+        createTempProject(),
+      );
+      expect(result.status).toBe(1);
+      const envelope = parseEnvelope(result.stdout);
+      expect(envelope.data).toBeNull();
+      expect(envelope.errors).toHaveLength(1);
+      expect(envelope.errors[0]).toMatchObject({ code });
+      const serialized = JSON.stringify(envelope.errors[0]);
+      for (const fragment of expectedFragments) expect(serialized).toContain(fragment);
+      expect(calls).toEqual([]);
+    },
+  );
 
   it("reports a machine without FliskOS as a failure envelope with the install hints", async () => {
     const { spawnFn, calls } = fakeSpawn();
@@ -612,6 +661,42 @@ describe("flisk os (the real CLI)", () => {
         }
       }
     }
+  });
+  it("does not call stub open for --no-open when fliskos is absent and only FliskOS.app exists (#159)", () => {
+    if (process.platform !== "darwin") return;
+    const fakeHome = createTempDir("flisk-os-app-home-");
+    mkdirSync(join(fakeHome, "Applications", "FliskOS.app"), { recursive: true });
+    const binDir = createTempDir("flisk-os-open-stub-");
+    const openLog = join(binDir, "open-called.txt");
+    writeFileSync(
+      join(binDir, "open"),
+      `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > "$OPEN_LOG"\n`,
+      { mode: 0o755 },
+    );
+    const env = {
+      HOME: fakeHome,
+      PATH: `${binDir}:/usr/bin:/bin`,
+      OPEN_LOG: openLog,
+    };
+    const root = createTempProject();
+
+    const plain = runFlisk(["os", "--no-open"], { cwd: root, env });
+    expect(plain.status).toBe(1);
+    expect(plain.stderr).toContain("npm install --global @flisk-sh/fliskos");
+    expect(existsSync(openLog)).toBe(false);
+
+    const asJson = runFlisk(["os", "--no-open", "--port", "4300", "--json"], { cwd: root, env });
+    expect(asJson.status).toBe(1);
+    const envelope = parseEnvelope(asJson.stdout);
+    expect(envelope.data).toBeNull();
+    expect(envelope.errors[0]).toMatchObject({ code: FLISKOS_OPTION_UNSUPPORTED_CODE });
+    expect(envelope.errors[0]?.message).toContain("--no-open");
+    expect(envelope.errors[0]?.message).toContain("--port");
+    expect(existsSync(openLog)).toBe(false);
+
+    const opened = runFlisk(["os"], { cwd: root, env });
+    expect(opened.status).toBe(0);
+    expect(args(openLog)).toEqual(["-a", "FliskOS"]);
   });
 });
 

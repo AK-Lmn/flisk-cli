@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk os` with only `FliskOS.app` installed (no `fliskos` command on `PATH`) now refuses `--no-open`, `--port`, `--project`, and `--scan-root` with `FLISKOS_OPTION_UNSUPPORTED` (exit 1, naming the unsupported options in `errors` under `--json`) before calling `open`, so no window is launched (#159).
 - `flisk distribute status --init` now selects channels based on each resource's type (for example, `frontend` gets `toolradar`, `product-hunt`, and `awesome-lists` instead of all 17 channels including MCP directories), and `flisk distribute kit` skips writing `.claude-plugin/plugin.json` with a warning when a resource exposes no MCP server, skill, or tool (#161).
 - `flisk projects --json` (and `flisk info --json`) now prints the machine envelope as one compact single line on stdout, matching the other `--json` commands (#145).
 - `flisk eject --dry-run` no longer says it wrote `EJECTED.md`: the heading is `Would write:`, and `--json` reports `created: false` with the planned file in a new `wouldCreate` list. In a local-process project, `--json` now lists the `service.json` files under `userFiles` and leaves `generatedFiles` empty, matching the text. Fixes #160.

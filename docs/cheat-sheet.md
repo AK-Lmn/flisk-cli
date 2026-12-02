@@ -593,7 +593,7 @@ flisk os --scan-root ~/code           # also look for Flisk projects under ~/cod
 | `--scan-root <dir>` | Also look for Flisk projects under this folder; repeat it for more |
 | `--json` | Print one JSON envelope once FliskOS is up, with its URL (which carries an access token); FliskOS keeps running |
 
-`FliskOS.app` takes none of these options: `--no-open` and `--json` fail with `FLISKOS_COMMAND_REQUIRED` before the app opens, while the other flags are named in the report as ignored. The command stays in the foreground and exits with the exit code of `fliskos`.
+`FliskOS.app` takes none of these options: passing `--no-open`, `--port`, `--project` or `--scan-root` with only the app installed fails with `FLISKOS_OPTION_UNSUPPORTED` (and `--json` alone fails with `FLISKOS_COMMAND_REQUIRED`) before the app opens, so no window is launched. The command stays in the foreground and exits with the exit code of `fliskos`.
 
 ### `flisk mcp`
 

@@ -13,8 +13,10 @@ import { JsonCommandError, runJsonCommand } from "../../utils/json-command.js";
 import { defaultHost, FLISKOS_APP, FLISKOS_COMMAND, FLISKOS_PACKAGE, FLISKOS_REPOSITORY, fliskOsArgs, locateFliskOs, notInstalledError, parsePort, resolveOsProject, } from "./surface.js";
 /** How long `--json` waits for FliskOS to say where it listens before it gives up. */
 export const READY_TIMEOUT_MS = 30_000;
-/** The JSON code for an app launch whose options require the `fliskos` command. */
+/** The JSON code for an app launch whose `--json` output requires the `fliskos` command. */
 export const FLISKOS_COMMAND_REQUIRED_CODE = "FLISKOS_COMMAND_REQUIRED";
+/** The JSON code for an app launch given options `FliskOS.app` cannot honor. */
+export const FLISKOS_OPTION_UNSUPPORTED_CODE = "FLISKOS_OPTION_UNSUPPORTED";
 /** The line `fliskos` prints once its server listens. It must be complete: a chunk can end inside the URL. */
 const RUNNING_LINE = /FliskOS is running at (\S+)\r?\n/;
 /** The longest stretch of FliskOS output kept while `--json` looks for the line above. */
@@ -31,23 +33,34 @@ function startError(path, error) {
         `Reinstall it: npm install --global ${FLISKOS_PACKAGE}`,
     ]);
 }
-/**
- * The app opens a window and has no server to report, so a request for either must fail before `open` is called.
- * This is a coded `FliskError` so `--json` gets the same code as the human error.
- */
-function commandRequiredError(options) {
-    const flags = [options.open === false ? "--no-open" : "", options.json ? "--json" : ""].filter(Boolean);
-    const reasons = [
-        options.open === false
-            ? `--no-open needs the \`${FLISKOS_COMMAND}\` command; ${FLISKOS_APP}.app always opens a window, so no window was opened`
-            : "",
-        options.json
-            ? `--json needs the \`${FLISKOS_COMMAND}\` command; ${FLISKOS_APP}.app has no server URL to report, so no window was opened`
-            : "",
+/** Options the macOS app bundle cannot honor; each requires the `fliskos` command. */
+function unsupportedByApp(options, hasExplicitProject) {
+    return [
+        hasExplicitProject ? "--project" : "",
+        options.port !== undefined ? "--port" : "",
+        options.open === false ? "--no-open" : "",
+        (options.scanRoot ?? []).length > 0 ? "--scan-root" : "",
     ].filter(Boolean);
-    return new JsonCommandError(FLISKOS_COMMAND_REQUIRED_CODE, `${reasons.join("; ")}.`, [
+}
+/**
+ * The app opens a window, takes none of the CLI options and has no server URL to report, so any request for those
+ * must fail before `open` is called. Coded `JsonCommandError` keeps `--json` and human output aligned.
+ */
+function appOptionError(options, unsupported) {
+    if (unsupported.length === 0) {
+        return new JsonCommandError(FLISKOS_COMMAND_REQUIRED_CODE, `--json needs the \`${FLISKOS_COMMAND}\` command; ${FLISKOS_APP}.app has no server URL to report, so no window was opened.`, [
+            `Install it: npm install --global ${FLISKOS_PACKAGE}`,
+            "Or run `flisk os` without --json to open the app.",
+        ]);
+    }
+    const allFlags = [...unsupported, ...(options.json ? ["--json"] : [])];
+    const verb = allFlags.length === 1 ? "needs" : "need";
+    const detail = options.open === false
+        ? `${FLISKOS_APP}.app always opens a window and takes none of these options`
+        : `${FLISKOS_APP}.app takes none of these options`;
+    return new JsonCommandError(FLISKOS_OPTION_UNSUPPORTED_CODE, `${allFlags.join(", ")} ${verb} the \`${FLISKOS_COMMAND}\` command; ${detail}, so no window was opened.`, [
         `Install it: npm install --global ${FLISKOS_PACKAGE}`,
-        `Or run \`flisk os\` without ${flags.join(" or ")} to open the app.`,
+        `Or run \`flisk os\` without ${allFlags.join(" or ")} to open the app.`,
     ]);
 }
 /**
@@ -107,23 +120,12 @@ function waitForUrl(child, finished, timeoutMs) {
         ], code || 1))), (error) => settle(() => reject(error)));
     });
 }
-/** Preference-only options the app cannot take: it finds projects itself and chooses its own port. */
-function ignoredByApp(options, hasExplicitProject) {
-    return [
-        hasExplicitProject ? "--project" : "",
-        options.port !== undefined ? "--port" : "",
-        (options.scanRoot ?? []).length > 0 ? "--scan-root" : "",
-    ].filter(Boolean);
-}
 async function openApp(location, options, hasExplicitProject, deps) {
-    if (options.open === false || options.json)
-        throw commandRequiredError(options);
+    const unsupported = unsupportedByApp(options, hasExplicitProject);
+    if (unsupported.length > 0 || options.json)
+        throw appOptionError(options, unsupported);
     const args = ["-a", FLISKOS_APP];
-    const ignored = ignoredByApp(options, hasExplicitProject);
     console.log(chalk.gray(`Opening ${FLISKOS_APP}.app`));
-    if (ignored.length > 0) {
-        console.log(chalk.gray(`${FLISKOS_APP}.app does not take ${ignored.join(", ")}; install the \`${FLISKOS_COMMAND}\` command to use ${ignored.length === 1 ? "it" : "them"}.`));
-    }
     const child = deps.spawn(deps.host.findCommand("open") ?? "open", args, {
         cwd: deps.cwd,
         stdio: ["ignore", "ignore", "inherit"],
@@ -139,7 +141,7 @@ async function openApp(location, options, hasExplicitProject, deps) {
     }
     console.log(chalk.green(`Opened ${FLISKOS_APP}.app`));
     return {
-        report: { via: "app", path: location.path, args, project: null, url: null, ignored },
+        report: { via: "app", path: location.path, args, project: null, url: null, ignored: [] },
         finished: Promise.resolve(0),
     };
 }

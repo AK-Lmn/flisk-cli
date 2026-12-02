@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTempDir, createTempProject } from "../../test-support/index.js";
 import { FliskError } from "../../utils/errors.js";
 import { JsonCommandError } from "../../utils/json-command.js";
-import { FLISKOS_COMMAND_REQUIRED_CODE, launchFliskOs } from "../os/launch.js";
+import {
+  FLISKOS_COMMAND_REQUIRED_CODE,
+  FLISKOS_OPTION_UNSUPPORTED_CODE,
+  launchFliskOs,
+} from "../os/launch.js";
 import type { FliskOsHost } from "../os/surface.js";
 import { fakeSpawn, host, onPath, RUNNING } from "./os-fakes.js";
 
@@ -98,12 +102,12 @@ describe("launchFliskOs: a thin spawn over the surface", () => {
     expect(error).toMatchObject({ code: "FLISKOS_FAILED", exitCode: 23 });
   });
 
-  it("opens the app through `open -a` and reports the options it ignores", async () => {
+  it("opens the app through `open -a` when no unsupported options are passed", async () => {
     const { calls, spawnFn } = fakeSpawn();
     const appHost = (extra: Partial<FliskOsHost> = {}) =>
       host({ exists: (path) => path === "/Applications/FliskOS.app", ...extra });
     const launch = await launchFliskOs(
-      { port: "4300" },
+      {},
       { host: appHost(), spawn: spawnFn, cwd: createTempDir() },
     );
     expect(calls).toHaveLength(1);
@@ -112,15 +116,21 @@ describe("launchFliskOs: a thin spawn over the surface", () => {
       args: ["-a", "FliskOS"],
       options: { stdio: ["ignore", "ignore", "inherit"] },
     });
-    expect(launch.report).toMatchObject({ via: "app", url: null, ignored: ["--port"] });
+    expect(launch.report).toMatchObject({ via: "app", url: null, ignored: [] });
     expect(await launch.finished).toBe(0);
   });
 
-  it("refuses --no-open for the app before calling open", async () => {
+  it("refuses unsupported app options before calling open (#159)", async () => {
     const { calls, spawnFn } = fakeSpawn();
     const appHost = host({ exists: (path) => path === "/Applications/FliskOS.app" });
     await expect(
       launchFliskOs({ open: false }, { host: appHost, spawn: spawnFn, cwd: createTempDir() }),
+    ).rejects.toMatchObject({ code: FLISKOS_OPTION_UNSUPPORTED_CODE });
+    await expect(
+      launchFliskOs({ port: "4300" }, { host: appHost, spawn: spawnFn, cwd: createTempDir() }),
+    ).rejects.toMatchObject({ code: FLISKOS_OPTION_UNSUPPORTED_CODE });
+    await expect(
+      launchFliskOs({ json: true }, { host: appHost, spawn: spawnFn, cwd: createTempDir() }),
     ).rejects.toMatchObject({ code: FLISKOS_COMMAND_REQUIRED_CODE });
     expect(calls).toEqual([]);
   });

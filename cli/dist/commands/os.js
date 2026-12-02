@@ -13,7 +13,7 @@
 import { Command } from "commander";
 import { runOs } from "./os/launch.js";
 import { FLISKOS_APP, FLISKOS_COMMAND, FLISKOS_PACKAGE, FLISKOS_REPOSITORY, } from "./os/surface.js";
-export { FLISKOS_COMMAND_REQUIRED_CODE, launchFliskOs, READY_TIMEOUT_MS, runOs, } from "./os/launch.js";
+export { FLISKOS_COMMAND_REQUIRED_CODE, FLISKOS_OPTION_UNSUPPORTED_CODE, launchFliskOs, READY_TIMEOUT_MS, runOs, } from "./os/launch.js";
 export { appBundles, defaultHost, FLISKOS_APP, FLISKOS_COMMAND, FLISKOS_PACKAGE, FLISKOS_REPOSITORY, fliskOsArgs, locateFliskOs, notInstalledError, parsePort, resolveOsProject, } from "./os/surface.js";
 function collect(value, previous) {
     return [...(previous ?? []), value];

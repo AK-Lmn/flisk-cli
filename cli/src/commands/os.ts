@@ -25,6 +25,7 @@ import {
 export type { OsDeps, OsLaunch } from "./os/launch.js";
 export {
   FLISKOS_COMMAND_REQUIRED_CODE,
+  FLISKOS_OPTION_UNSUPPORTED_CODE,
   launchFliskOs,
   READY_TIMEOUT_MS,
   runOs,

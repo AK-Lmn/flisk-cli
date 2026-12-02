@@ -10,7 +10,7 @@
  */
 import { Command } from "commander";
 export type { OsDeps, OsLaunch } from "./os/launch.js";
-export { FLISKOS_COMMAND_REQUIRED_CODE, launchFliskOs, READY_TIMEOUT_MS, runOs, } from "./os/launch.js";
+export { FLISKOS_COMMAND_REQUIRED_CODE, FLISKOS_OPTION_UNSUPPORTED_CODE, launchFliskOs, READY_TIMEOUT_MS, runOs, } from "./os/launch.js";
 export type { FliskOsHost, FliskOsLocation, OsOptions, OsReport } from "./os/surface.js";
 export { appBundles, defaultHost, FLISKOS_APP, FLISKOS_COMMAND, FLISKOS_PACKAGE, FLISKOS_REPOSITORY, fliskOsArgs, locateFliskOs, notInstalledError, parsePort, resolveOsProject, } from "./os/surface.js";
 export declare const osCommand: Command;

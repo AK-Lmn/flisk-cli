@@ -64,7 +64,7 @@ export interface OsReport {
    * its query string, so it is a credential: keep it out of logs. Null for the app, which opens its own window.
    */
   url: string | null;
-  /** The options that were given but the app cannot take. Empty for the command. */
+  /** Always empty on successful reports; options the app cannot take are rejected in `errors`. */
   ignored: string[];
 }
 

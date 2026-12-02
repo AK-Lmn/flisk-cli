@@ -5,7 +5,7 @@
 # Flisk: local development for multi-service apps, started with one command
 
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FqMu5Xn8Kaq%3Fwith_counts%3Dtrue&query=%24%5B%27approximate_presence_count%27%2C%27approximate_member_count%27%5D&label=Discord&suffix=%20(online%2C%20total)&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/qMu5Xn8Kaq)
-[![npm version](https://img.shields.io/npm/v/@flisk-sh/flisk.svg?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![npm weekly downloads](https://img.shields.io/npm/dw/@flisk-sh/flisk?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![GitHub stars](https://img.shields.io/github/stars/flisk-sh/flisk?style=flat&logo=github)](https://github.com/flisk-sh/flisk-cli/stargazers) [![README score](https://readme.flisk.si/badge/flisk-sh/flisk.svg)](https://readme.flisk.si/flisk-sh/flisk) [![AI search score](https://citable.flisk.si/badge/flisk.sh.svg)](https://citable.flisk.si/flisk.sh) [![Help us explore more](https://img.shields.io/badge/help_us-explore_more-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/flisk-sh)
+[![npm version](https://img.shields.io/npm/v/@flisk-sh/flisk.svg?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![npm weekly downloads](https://img.shields.io/npm/dw/@flisk-sh/flisk?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![GitHub stars](https://img.shields.io/github/stars/flisk-sh/flisk-cli?style=flat&logo=github)](https://github.com/flisk-sh/flisk-cli/stargazers) [![README score](https://readme.flisk.si/badge/flisk-sh/flisk-cli.svg)](https://readme.flisk.si/flisk-sh/flisk-cli) [![AI search score](https://citable.flisk.si/badge/flisk.sh.svg)](https://citable.flisk.si/flisk.sh) [![Help us explore more](https://img.shields.io/badge/help_us-explore_more-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/flisk-sh)
 
 <sub>MIT · no telemetry · [releases signed with Sigstore, and how to check one](docs/security.md#releases) · [what Flisk does not do](docs/scope.md) · [security notes](docs/security.md) · [support terms](.github/SUPPORT.md) · [maintainers](docs/project/MAINTAINERS.md) · [due diligence](docs/project/TRUST.md)</sub>
 
@@ -94,7 +94,7 @@ flisk up
 
 **On Windows:** a Compose app runs its services as containers, so do both steps inside Ubuntu on WSL2, not in PowerShell. Clone the app into your Ubuntu home folder (`~/`, not `/mnt/c` or `D:\`), turn on Docker Desktop's WSL integration for Ubuntu, and install Node and Tilt in Ubuntu: [Start here on Windows](docs/start-here-on-windows.md).
 
-<sub>A plain Compose app (a Node API and Postgres) answered through Flisk's router **49 s after `flisk import`** on a clean Ubuntu CI runner, images pulled and built from scratch, install not counted ([run](https://github.com/flisk-sh/flisk-cli/actions/runs/40660606705), [claims](docs/claims.md)). CI repeats it on every pull request.</sub>
+<sub>A plain Compose app (a Node API and Postgres) answered through Flisk's router **49 s after `flisk import`** on a clean Ubuntu CI runner, images pulled and built from scratch, install not counted ([measurement and caveats](docs/claims.md)).</sub>
 
 **Rather ask your AI helper?** It runs these commands for you: [copy a prompt](#use-flisk-with-your-ai-agent). **Never written code?** [Start here](docs/start/first-time.md), step by step · [Words you'll see](docs/start/words.md)
 
@@ -743,7 +743,6 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 - [Project history](docs/project/HISTORY.md)
 - [Architecture and repository map](docs/project-overview.md)
 - [Scale fixture measurements and caveats](docs/benchmarks/scale-bench.md)
-- [Benchmark report: warm and cold start charts, history](https://flisk-sh.github.io/flisk/) (updated on every change to `main` that affects start-up)
 - [How to run the start-time benchmark](scripts/benchmark/README.md#flisk-up-warm-start-benchmark)
 
 ## Community
@@ -761,15 +760,15 @@ Contributions are welcome. **First step: [say hello on Discord](https://discord.
 <details>
 <summary>Test, scale, and security status</summary>
 
-[![Journeys E2E](https://github.com/flisk-sh/flisk-cli/actions/workflows/e2e-journeys.yml/badge.svg)](https://github.com/flisk-sh/flisk-cli/actions/workflows/e2e-journeys.yml) [![ERP fixture scale E2E](https://github.com/flisk-sh/flisk-cli/actions/workflows/e2e-scale-full.yml/badge.svg)](https://github.com/flisk-sh/flisk-cli/actions/workflows/e2e-scale-full.yml) [![Example apps E2E](https://github.com/flisk-sh/flisk-cli/actions/workflows/e2e-real-apps.yml/badge.svg?branch=main)](https://github.com/flisk-sh/flisk-cli/actions/workflows/e2e-real-apps.yml) [![CodeQL](https://github.com/flisk-sh/flisk-cli/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/flisk-sh/flisk-cli/security/code-scanning) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/flisk-sh/flisk-cli/badge)](https://scorecard.dev/viewer/?uri=github.com/flisk-sh/flisk-cli) [![Known Vulnerabilities](https://snyk.io/test/github/flisk-sh/flisk/badge.svg)](https://snyk.io/test/github/flisk-sh/flisk) [![Socket Badge](https://badge.socket.dev/npm/package/@flisk-sh/flisk/latest)](https://socket.dev/npm/package/@flisk-sh/flisk/overview)
+[![CI](https://github.com/flisk-sh/flisk-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/flisk-sh/flisk-cli/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/flisk-sh/flisk-cli/badge)](https://scorecard.dev/viewer/?uri=github.com/flisk-sh/flisk-cli) [![Known Vulnerabilities](https://snyk.io/test/github/flisk-sh/flisk-cli/badge.svg)](https://snyk.io/test/github/flisk-sh/flisk-cli) [![Socket Badge](https://badge.socket.dev/npm/package/@flisk-sh/flisk/latest)](https://socket.dev/npm/package/@flisk-sh/flisk/overview)
 
-[![ERP backends healthy](https://img.shields.io/badge/ERP%20backends%20healthy-100%2F100-brightgreen)](https://github.com/flisk-sh/flisk-cli/actions/runs/39160719471) [![ERP time to all healthy](https://img.shields.io/badge/ERP%20time%20to%20all%20healthy-524s-blue)](https://github.com/flisk-sh/flisk-cli/actions/runs/39160719471) [![ERP frontends answering](https://img.shields.io/badge/ERP%20frontends%20answering-7%2F7-brightgreen)](https://github.com/flisk-sh/flisk-cli/actions/runs/39160719471) [![ERP running containers](https://img.shields.io/badge/ERP%20running%20containers-109-blue)](https://github.com/flisk-sh/flisk-cli/actions/runs/39160719471) [![ERP memory used](https://img.shields.io/badge/ERP%20memory%20used-1736%20MiB-blue)](https://github.com/flisk-sh/flisk-cli/actions/runs/39160719471) [![Flisk App Builder on Glama](https://glama.ai/mcp/servers/flisk-sh/flisk/badges/score.svg)](https://glama.ai/mcp/servers/flisk-sh/flisk)
+[![ERP backends healthy](https://img.shields.io/badge/ERP%20backends%20healthy-100%2F100-brightgreen)](docs/benchmarks/scale-bench.md) [![ERP time to all healthy](https://img.shields.io/badge/ERP%20time%20to%20all%20healthy-524s-blue)](docs/benchmarks/scale-bench.md) [![ERP frontends answering](https://img.shields.io/badge/ERP%20frontends%20answering-7%2F7-brightgreen)](docs/benchmarks/scale-bench.md) [![ERP running containers](https://img.shields.io/badge/ERP%20running%20containers-109-blue)](docs/benchmarks/scale-bench.md) [![ERP memory used](https://img.shields.io/badge/ERP%20memory%20used-1736%20MiB-blue)](docs/benchmarks/scale-bench.md) [![Flisk App Builder on Glama](https://glama.ai/mcp/servers/flisk-sh/flisk/badges/score.svg)](https://glama.ai/mcp/servers/flisk-sh/flisk)
 
 <a href="https://glama.ai/mcp/servers/flisk-sh/flisk"><img width="380" height="200" src="https://glama.ai/mcp/servers/flisk-sh/flisk/badges/card.svg" alt="Flisk App Builder MCP server" /></a>
 
 [![Test coverage](https://raw.githubusercontent.com/flisk-sh/flisk-cli/main/docs/assets/coverage.svg)](https://github.com/flisk-sh/flisk-cli/blob/main/docs/assets/coverage.svg)
 
-<sub>ERP fixture scale run on a clean GitHub-hosted runner (4 vCPU, 15 GB RAM), snapshot from [run 39160719471](https://github.com/flisk-sh/flisk-cli/actions/runs/39160719471). The live status is in the ERP fixture scale E2E badge above.</sub>
+<sub>ERP fixture scale run on a clean GitHub-hosted runner (4 vCPU, 15 GB RAM), historical snapshot. See the [scale fixture measurements and caveats](docs/benchmarks/scale-bench.md).</sub>
 
 [![unpacked size](https://img.shields.io/npm/unpacked-size/@flisk-sh/flisk)](https://packagephobia.com/result?p=@flisk-sh/flisk) [![install size](https://badgen.net/packagephobia/install/@flisk-sh/flisk)](https://packagephobia.com/result?p=@flisk-sh/flisk) [![OSS Insight](https://img.shields.io/badge/OSS%20Insight-analytics-blue)](https://ossinsight.io/analyze/flisk-sh/flisk)
 
@@ -791,7 +790,7 @@ Contributions are welcome. **First step: [say hello on Discord](https://discord.
 
 Thank you to everyone who has shipped code, docs, and fixes to Flisk since July 2026. Every merged change makes the local stack better for the next developer.
 
-**Top contributors** (10+ merged PRs, from the [Hall of fame](https://github.com/flisk-sh/flisk-cli/issues/1799)):
+**Top contributors** (10+ merged PRs):
 
 <table>
   <tr>
@@ -873,7 +872,7 @@ Everyone else:
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/nococn"><img src="https://github.com/nococn.png?size=80" width="64" alt="nococn" /><br /><sub><b>nococn</b></sub></a></td>
-    <td align="center"><a href="https://github.com/bfs2021"><img src="https://raw.githubusercontent.com/flisk-sh/flisk-cli/main/docs/assets/contributors/bfs2021.png" width="64" alt="bfs2021" /><br /><sub><b>bfs2021</b></sub></a></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/flisk-sh/flisk-cli/main/docs/assets/contributors/bfs2021.png" width="64" alt="bfs2021" /><br /><sub><b>bfs2021</b></sub></td>
     <td align="center"><a href="https://github.com/tamnguyen08"><img src="https://github.com/tamnguyen08.png?size=80" width="64" alt="tamnguyen08" /><br /><sub><b>tamnguyen08</b></sub></a></td>
     <td align="center"><a href="https://github.com/arxigen"><img src="https://github.com/arxigen.png?size=80" width="64" alt="arxigen" /><br /><sub><b>arxigen</b></sub></a></td>
     <td align="center"><a href="https://github.com/vaibhavkumar955584-hub"><img src="https://github.com/vaibhavkumar955584-hub.png?size=80" width="64" alt="vaibhavkumar955584-hub" /><br /><sub><b>vaibhavkumar955584-hub</b></sub></a></td>

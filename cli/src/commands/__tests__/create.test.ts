@@ -196,6 +196,19 @@ describe("collectAnswers without a terminal", () => {
     expect(digitStart.suggestions.join("\n")).not.toContain("9lives");
   });
 
+  it.each([
+    ["ünï", "uni"],
+    ["Café Shop", "cafe-shop"],
+    ["日本", "my-app"],
+    ["nï", "my-app"],
+  ])("suggests a usable name for %s", async (raw, suggested) => {
+    const error = await collectAnswers(raw, {}, false).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(FliskError);
+    expect((error as FliskError).suggestions.join("\n")).toMatch(
+      new RegExp(`flisk create ${suggested}$`),
+    );
+  });
+
   it("states the 48-character limit and trims the suggested command to it", () => {
     const long = projectNameError("a".repeat(60));
     expect(long.message).toMatch(/at most 48 characters/);

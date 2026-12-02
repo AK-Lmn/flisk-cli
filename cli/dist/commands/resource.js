@@ -989,7 +989,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     .option("--restart <policy>", "Compose restart policy: no, on-failure, unless-stopped, always (bring-your-own only; use no for one-shot jobs)")
     .option("--image <name>", "Docker image name instead of building from Dockerfile (for bring-your-own; inference defaults to ollama/ollama)")
     .option("--port <port>", "Port for the resource, within its type's range (default: next free port in that range; inference defaults to 11434)")
-    .option("--base-path <path>", "Base path for frontend routing (e.g., /storefront). Default is the resource name: web in stack app uses /web. Frontend only.")
+    .option("--base-path <path>", "Base path for frontend routing (e.g., /storefront). Default is the resource name: web in stack app uses /web. Frontend only")
     .option("--feature <feature...>", "Enable a resource feature (for example: prisma, drizzle)")
     .option("--runtime <id>", "Agent runtime (for agent only): custom (default)")
     .option("--durability <kind>", "Where agent sessions are checkpointed (for agent only): files (default, named volume) or postgres")

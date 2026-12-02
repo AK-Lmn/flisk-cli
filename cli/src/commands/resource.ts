@@ -1380,7 +1380,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
   )
   .option(
     "--base-path <path>",
-    "Base path for frontend routing (e.g., /storefront). Default is the resource name: web in stack app uses /web. Frontend only.",
+    "Base path for frontend routing (e.g., /storefront). Default is the resource name: web in stack app uses /web. Frontend only",
   )
   .option("--feature <feature...>", "Enable a resource feature (for example: prisma, drizzle)")
   .option("--runtime <id>", "Agent runtime (for agent only): custom (default)")

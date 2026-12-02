@@ -7,6 +7,7 @@
  */
 import { type SpawnOptions, spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
+import { stripVTControlCharacters } from "node:util";
 import { Command } from "commander";
 import {
   findPackageRunner,
@@ -55,11 +56,17 @@ export function unavailableHint(
 const NETWORK_ERROR_PATTERN =
   /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|fetch failed|network/i;
 
-/** True when the exporter printed its own error line (an input problem), not a network failure. */
+/** True when the exporter printed its own error or suggestion (an input problem), not a network failure. */
 export function reportsInputError(stderr: string): boolean {
-  return stderr
+  // stripVTControlCharacters removes SGR colours and other CSI (e.g. erase-line \u001b[2K), not only "…m".
+  return stripVTControlCharacters(stderr)
     .split(/\r?\n/)
-    .some((line) => /^error:/i.test(line) && !NETWORK_ERROR_PATTERN.test(line));
+    .some((line) => {
+      const text = line.trimStart();
+      // flisk-export refusals print "Error: …" then one or more "-> …" suggestion lines.
+      if (/^->\s/.test(text)) return true;
+      return /^error:/i.test(text) && !NETWORK_ERROR_PATTERN.test(text);
+    });
 }
 
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */

@@ -73,6 +73,13 @@ D2() {
 D3() {
   log "D3 link, anchor and removed-file check over README.md, docs/** and AGENTS.md"
   (cd "$REPO_ROOT" && node "$E2E_LIB/check-docs.mjs") || die "documentation check failed"
+  if git -C "$REPO_ROOT" grep -inE 'github\.com(/|%2f)flisk-sh(/|%2f)flisk([^[:alnum:]_-]|$)' -- \
+      ':(top,glob)*.md' ':(glob).github/**/*.md' ':(glob)docs/**/*.md' \
+      ':(exclude)docs/project/HISTORY.md'; then
+    die "use the current repository in contributor-facing documentation"
+  else
+    [ "$?" -eq 1 ] || die "could not scan documentation for old repository links"
+  fi
 }
 
 D4() {

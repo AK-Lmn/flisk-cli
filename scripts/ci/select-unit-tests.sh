@@ -29,18 +29,18 @@ esac
 git rev-parse --verify --quiet "HEAD^1" >/dev/null || full "no parent commit to diff against"
 
 changed="$(git diff --name-only HEAD^1 HEAD)"
-[ -n "$changed" ] || full "no changed files"
+[[ -n "$changed" ]] || full "no changed files"
 
 related=()
 mentions=()
 source_changed=""
 while IFS= read -r path; do
-  [ -n "$path" ] || continue
+  [[ -n "$path" ]] || continue
   case "$path" in
     cli/src/test-support/*) full "$path is shared by every test" ;;
     cli/src/*.ts | cli/src/*.tsx) # in a case pattern `*` also matches `/`, so this covers every depth
       source_changed=1
-      [ -f "$path" ] && related+=("${path#cli/}") ;;
+      [[ -f "$path" ]] && related+=("${path#cli/}") ;;
     cli/dist/*) source_changed=1 ;;
     cli/* | runtime/* | examples/* | tests/generated/* | tests/runtime-layout/* | package.json | bun.lock)
       full "the unit tests build on $path" ;;

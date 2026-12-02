@@ -753,7 +753,7 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 
 ## Contributing and license
 
-Contributions are welcome. **First step: [say hello on Discord](https://discord.gg/qMu5Xn8Kaq)**, tell us what you want to work on, and we will point you to a good first task. Then start with [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [contributor guide](docs/contributing/README.md). For the project structure, see the [architecture and repository map](docs/project-overview.md). To review pull requests, see [Review a pull request](docs/contributing/04-review-a-pr.md). Report security issues using [SECURITY.md](.github/SECURITY.md).
+Contributions are welcome. **First step: [say hello on Discord](https://discord.gg/qMu5Xn8Kaq)**, tell us what you want to work on, and we will point you to a good first task. Then start with [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [contributor guide](docs/contributing/README.md). Pull requests to `main` must pass the required CI checks (`📋 Summary` and `🧐 PR summary review`; see [code review](.github/CONTRIBUTING.md#code-review)). For the project structure, see the [architecture and repository map](docs/project-overview.md). To review pull requests, see [Review a pull request](docs/contributing/04-review-a-pr.md). Report security issues using [SECURITY.md](.github/SECURITY.md).
 
 <div align="center">
 

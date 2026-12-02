@@ -9,6 +9,7 @@ import {
   REQUIRED_PATHS,
   checkManifest,
   checkPackage,
+  checkReadme,
   findMissingImports,
   findMissingPaths,
   findTestFiles,
@@ -162,4 +163,13 @@ test("reads paths, package.json and file contents from a tarball", () => {
     '1 file(s) imported by "main" (cli/dist/types/index.js) missing:',
     "  cli/dist/utils/constants.js",
   ]);
+});
+
+test("accepts README text below npm's byte limit", () => {
+  assert.deepEqual(checkReadme("a".repeat(65_535)), []);
+});
+
+test("rejects a README at npm's byte limit and obsolete image URLs", () => {
+  assert.match(checkReadme("\u00e9".repeat(32_768))[0], /65536 bytes/);
+  assert.match(checkReadme("https://raw.githubusercontent.com/flisk-sh/flisk/main/badge.svg")[0], /retired/);
 });

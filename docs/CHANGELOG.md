@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Documented the real 3-minute `workflow_dispatch` cadence (20 runs/hour, ~112 runner minutes/day) and dispatch source (`workers/discord-bot-trigger`) in `.github/workflows/discord-founding-role.yml`, `workers/discord-bot-trigger/README.md`, `.github/ci-inventory.json`, and `docs/contributing/03-open-a-pr.md`, and removed the unused hourly `schedule` trigger from `discord-founding-role.yml` (#238).
+
 - Updated the `main` branch ruleset snapshot (`.github/rulesets/main.json`) for `main: require pull request` (ruleset `28231977`) to enforce `required_status_checks` (`📋 Summary` and `🧐 PR summary review`), enable `dismiss_stale_reviews_on_push`, restrict admin bypass (`RepositoryRole` 5) from `always` to `pull_request`, validate these invariants in `scripts/check-ci-inventory.mjs` and `scripts/check-ruleset-snapshots.mjs`, and document required checks and bypass policy in `README.md`, `.github/CONTRIBUTING.md`, and `.github/rulesets/README.md` (#239).
 
 - `flisk upgrade` now names the release channel it checked (`binary (flisk-sh/releases)`, `npm (@flisk-sh/flisk)`, or `git (origin)`), warns on binary installs when a newer npm release has no published binary yet, exposes `channel`, `latestBinaryVersion`, and `latestNpmVersion` alongside the installable `latestVersion` in `flisk upgrade --dry-run --json`, and adds `scripts/check-release-parity.mjs` plus `.github/workflows/release-parity.yml` to fail when a `flisk-sh/flisk-cli` tag has no matching release in `flisk-sh/releases` (#211).

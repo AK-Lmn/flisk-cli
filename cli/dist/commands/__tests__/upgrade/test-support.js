@@ -211,6 +211,21 @@ export function gitUpgradeExecHandler({ version = "1.4.0\n", versionError, } = {
 export function stubFetchLatestRelease(tag) {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tag_name: tag }) }));
 }
+export function stubFetchBinaryAndNpm({ tag, npmVersion, npmStatus = 200, }) {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (input) => {
+        const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (href.includes("api.github.com/repos/flisk-sh/releases/releases/latest")) {
+            return { ok: true, status: 200, json: async () => ({ tag_name: tag }) };
+        }
+        if (href.includes("registry.npmjs.org")) {
+            if (npmStatus !== 200 || !npmVersion) {
+                return { ok: false, status: npmStatus, json: async () => ({}) };
+            }
+            return { ok: true, status: 200, json: async () => ({ version: npmVersion }) };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+    }));
+}
 export function stubFetchReleaseNotFound() {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
 }

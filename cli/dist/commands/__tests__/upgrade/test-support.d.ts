@@ -62,6 +62,11 @@ export declare function gitUpgradeExecHandler({ version, versionError, }?: {
     versionError?: Error;
 }): (_cmd: string, args: string[]) => string;
 export declare function stubFetchLatestRelease(tag: string): void;
+export declare function stubFetchBinaryAndNpm({ tag, npmVersion, npmStatus, }: {
+    tag: string;
+    npmVersion?: string;
+    npmStatus?: number;
+}): void;
 export declare function stubFetchReleaseNotFound(): void;
 export declare function stubFetchLatestThenAssetFailure(): void;
 type GitHubReleaseFetchOptions = {
@@ -75,6 +80,9 @@ type UpgradeEnvelopeExpectation = {
     currentVersion: string;
     latestVersion: string;
     upgradeAvailable: boolean;
+    channel: string;
+    latestBinaryVersion?: string | null;
+    latestNpmVersion?: string | null;
     method: string;
     path: string;
     installations: {

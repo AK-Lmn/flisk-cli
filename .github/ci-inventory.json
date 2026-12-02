@@ -1108,6 +1108,14 @@
 			"required": false,
 			"reason": "Scripted agent recovery experiment (fault G) on real PostgreSQL, plus the result-file gate",
 			"owner": "maintainers"
+		},
+		{
+			"workflow": "release-parity.yml",
+			"job": "check-parity",
+			"tier": "release",
+			"required": false,
+			"reason": "Fails when a release tag on flisk-sh/flisk-cli has no matching published release in flisk-sh/releases (#211)",
+			"owner": "maintainers"
 		}
 	]
 }

@@ -222,11 +222,12 @@ A release without `checksums.txt.intoto.jsonl` has no provenance; that is expect
 One command runs all of the above except the cosign and attestation checks, and also checks GitHub Packages:
 
 ```bash
-scripts/verify-release.sh <version>       # npm, binaries release, checksums release, assets, tag, GitHub Packages
+scripts/verify-release.sh <version>       # npm, binaries release, checksums release, assets, tag, tag parity, GitHub Packages
 GITHUB_PACKAGES_TOKEN=<read:packages token> scripts/verify-release.sh <version>   # also reads npm.pkg.github.com
+node scripts/check-release-parity.mjs     # fails if recent flisk-sh/flisk-cli tags are missing from flisk-sh/releases
 ```
 
-It exits non-zero when a channel is missing, so a maintainer or agent can run it as the last release step. See also the [maintainer checks for GitHub Packages](github-packages.md#maintainer-release-checks).
+It exits non-zero when a channel is missing, so a maintainer or agent can run it as the last release step. `.github/workflows/release-parity.yml` also runs `scripts/check-release-parity.mjs` on published releases, `v*.*.*` tags, a daily schedule, and manual dispatch. See also the [maintainer checks for GitHub Packages](github-packages.md#maintainer-release-checks).
 
 What a finished release looks like on both repositories (screenshots are 1.4.34 as of 2026-11-04, signed out, so your view may differ slightly):
 

@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk upgrade` now names the release channel it checked (`binary (flisk-sh/releases)`, `npm (@flisk-sh/flisk)`, or `git (origin)`), warns on binary installs when a newer npm release has no published binary yet, exposes `channel`, `latestBinaryVersion`, and `latestNpmVersion` alongside the installable `latestVersion` in `flisk upgrade --dry-run --json`, and adds `scripts/check-release-parity.mjs` plus `.github/workflows/release-parity.yml` to fail when a `flisk-sh/flisk-cli` tag has no matching release in `flisk-sh/releases` (#211).
 - `flisk os` with only `FliskOS.app` installed (no `fliskos` command on `PATH`) now refuses `--no-open`, `--port`, `--project`, and `--scan-root` with `FLISKOS_OPTION_UNSUPPORTED` (exit 1, naming the unsupported options in `errors` under `--json`) before calling `open`, so no window is launched (#159).
 - `flisk distribute status --init` now selects channels based on each resource's type (for example, `frontend` gets `toolradar`, `product-hunt`, and `awesome-lists` instead of all 17 channels including MCP directories), and `flisk distribute kit` skips writing `.claude-plugin/plugin.json` with a warning when a resource exposes no MCP server, skill, or tool (#161).
 - `flisk projects --json` (and `flisk info --json`) now prints the machine envelope as one compact single line on stdout, matching the other `--json` commands (#145).

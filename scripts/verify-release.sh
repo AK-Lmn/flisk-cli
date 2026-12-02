@@ -46,7 +46,17 @@ else
 fi
 
 # tag
-if sha=$(gh api "repos/flisk-sh/flisk/git/refs/tags/v$V" --jq .object.sha 2>/dev/null); then ok "tag v$V -> ${sha:0:7}"; else bad "tag v$V missing"; fi
+if sha=$(gh api "repos/flisk-sh/flisk-cli/git/refs/tags/v$V" --jq .object.sha 2>/dev/null); then ok "tag v$V -> ${sha:0:7}"; else bad "tag v$V missing"; fi
+
+# tag parity between flisk-sh/flisk-cli and flisk-sh/releases (#211)
+if command -v node >/dev/null 2>&1; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if parity_out=$(node "$SCRIPT_DIR/check-release-parity.mjs" --version "$V" 2>&1); then
+    ok "tag parity: $parity_out"
+  else
+    bad "tag parity: $parity_out"
+  fi
+fi
 
 # GitHub Packages: the release workflow's job, newest run that has it
 run=$(gh run list -R flisk-sh/flisk -w release-binaries.yml -s completed -L 30 --json databaseId,displayTitle,conclusion --jq '.[]|select(.conclusion=="success")|.databaseId' 2>/dev/null | while read -r id; do

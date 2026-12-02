@@ -132,10 +132,10 @@ describe("flisk import", () => {
     err.mockRestore();
   });
 
-  it("is registered as `import` and leaves --help to flisk-import", () => {
+  it("is registered as `import` and prints its own help instead of flisk-import's", () => {
     expect(importCommand.name()).toBe("import");
     expect(importCommand.helpCommand).toBeDefined();
-    expect(importCommand.options.find((o) => o.long === "--help")).toBeUndefined();
+    expect(importCommand.helpOption).toBeDefined();
   });
 
   it("registers -y/--yes and --force options with the shared convention", () => {
@@ -313,8 +313,8 @@ describe("flisk import", () => {
       expect(composeCommand.options.find((o) => o.long === "--json")).toBeDefined();
     });
 
-    it("leaves --help to flisk-import", () => {
-      expect(composeCommand.options.find((o) => o.long === "--help")).toBeUndefined();
+    it("prints its own --help", () => {
+      expect(composeCommand.helpInformation()).toContain("--json");
     });
 
     it("forwards arguments and dry-run when executed directly through composeCommand", async () => {

@@ -335,7 +335,7 @@ exit code zero. Invalid context values exit with usage code 2. The MCP `logs` to
 
 Writes deploy files from `service.json`: `flisk export render` writes a Render Blueprint (`render.yaml`), `flisk export wrangler` writes a Cloudflare `wrangler.toml` for one resource, and `flisk export compose` writes a standalone `docker-compose.yml` for bring-your-own resources that runs without Flisk.
 
-The generators live in the separate [flisk-export](https://github.com/flisk-sh/flisk-export) repository and run as `@flisk-sh/flisk-export` at the version pinned in [`src/commands/export.ts`](src/commands/export.ts), through `npx` (`bunx` when `npx` is not on `PATH`). The first run fetches the package from npm, so it needs network access; `FLISK_EXPORT_PACKAGE` overrides the package spec. Every argument after `export` is passed to `flisk-export` as given, including `--help`: `flisk export --help` prints the exporter's own help. `--dry-run` is the flag `flisk` declares itself and forwards with the rest.
+The generators live in the separate [flisk-export](https://github.com/flisk-sh/flisk-export) repository and run as `@flisk-sh/flisk-export` at the version pinned in [`src/commands/export.ts`](src/commands/export.ts), through `npx` (`bunx` when `npx` is not on `PATH`). The first run fetches the package from npm, so it needs network access; `FLISK_EXPORT_PACKAGE` overrides the package spec. Every argument after `export` is passed to `flisk-export` as given, except `--help` and `--version`: `flisk export --help` prints Flisk's own help, and `flisk export --version` (or `-V`) prints the Flisk version. `--dry-run` is the flag `flisk` declares itself and forwards with the rest.
 
 ```bash
 $ flisk export compose --dry-run

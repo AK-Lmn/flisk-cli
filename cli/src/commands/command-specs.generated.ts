@@ -654,7 +654,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       "Write render.yaml, wrangler.toml or a standalone docker-compose.yml from service.json; never deploys or calls a cloud API (runs flisk-export)",
     aliases: [],
     hidden: false,
-    helpOptionDisabled: true,
     hasAction: true,
     allowUnknown: true,
     passThrough: false,
@@ -665,6 +664,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         flags: "--dry-run",
         description: "Print the file and write nothing",
         defaultValue: false,
+      },
+      {
+        flags: "-V, --version",
+        description: "Print the flisk version",
       },
     ],
     arguments: [
@@ -685,7 +688,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     description: "Import the services in a directory's root docker-compose.yml (runs flisk-import)",
     aliases: [],
     hidden: false,
-    helpOptionDisabled: true,
     hasAction: true,
     allowUnknown: true,
     passThrough: false,
@@ -717,6 +719,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         description: "Print one JSON envelope on stdout with the importer's output; implies --yes",
         defaultValue: false,
       },
+      {
+        flags: "-V, --version",
+        description: "Print the flisk version",
+      },
     ],
     arguments: [
       {
@@ -735,7 +741,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
           "Import a directory's root docker-compose.yml, same as flisk import (runs flisk-import)",
         aliases: [],
         hidden: false,
-        helpOptionDisabled: true,
         hasAction: true,
         allowUnknown: true,
         passThrough: false,
@@ -768,6 +773,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
               "Print one JSON envelope on stdout with the importer's output; implies --yes",
             defaultValue: false,
           },
+          {
+            flags: "-V, --version",
+            description: "Print the flisk version",
+          },
         ],
         arguments: [
           {
@@ -787,7 +796,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
           "Register an existing Tiltfile so flisk up runs it unchanged (writes .flisk/project.json)",
         aliases: [],
         hidden: false,
-        helpOptionDisabled: true,
         hasAction: true,
         allowUnknown: true,
         passThrough: false,
@@ -814,6 +822,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
             description:
               "Print one JSON envelope on stdout with the importer's output; implies --yes",
             defaultValue: false,
+          },
+          {
+            flags: "-V, --version",
+            description: "Print the flisk version",
           },
         ],
         arguments: [

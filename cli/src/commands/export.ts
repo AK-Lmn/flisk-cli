@@ -9,6 +9,7 @@ import { type SpawnOptions, spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { stripVTControlCharacters } from "node:util";
 import { Command } from "commander";
+import pkg from "../../package.json" with { type: "json" };
 import {
   findPackageRunner,
   type NpxInvocation,
@@ -131,8 +132,12 @@ export const exportCommand = new Command("export")
     "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check]",
   )
   .option("--dry-run", "Print the file and write nothing", false)
+  .option("-V, --version", "Print the flisk version")
   .allowUnknownOption()
-  .helpOption(false)
-  .action(async (args: string[], options: { dryRun?: boolean }) => {
+  .action(async (args: string[], options: { dryRun?: boolean; version?: boolean }) => {
+    if (options.version) {
+      console.log(pkg.version);
+      return;
+    }
     process.exitCode = await runExport(buildForwardedExportArgs(args, options));
   });

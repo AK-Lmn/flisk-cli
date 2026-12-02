@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { Command } from "commander";
+import pkg from "../../package.json" with { type: "json" };
 import { addYesOption } from "../utils/command-helpers.js";
 import { TILTFILE_IMPORTER } from "./import/invocation.js";
 import { executeImport, resolveImportOptions } from "./import/run.js";
@@ -18,6 +19,18 @@ export { findSkippedProcfiles, importTargetDir, skippedImportSources, skippedSou
 export { customNetworkNames, formatCoverageBlock, importCoverage, importCoverageSummary, importedFiles, networksFinding, portRangeFindings, } from "./import/summary.js";
 // Version gate: the minimum core an import may write on.
 export { checkCoreVersion, isVersionAtLeast, MIN_CORE_VERSION, RECOMMENDED_CORE_VERSION, } from "./import/version-gate.js";
+const VERSION_FLAGS = "-V, --version";
+const VERSION_DESCRIPTION = "Print the flisk version";
+/**
+ * `--version` and `-V` answer with the flisk version; the importer's own version is not what the user asked about.
+ * `import` also declares the flag, so a subcommand reads it from the whole chain.
+ */
+function printVersionRequested(cmd) {
+    if (!cmd.optsWithGlobals().version)
+        return false;
+    console.log(pkg.version);
+    return true;
+}
 export const composeCommand = addYesOption(new Command("compose"))
     .description("Import a directory's root docker-compose.yml, same as flisk import (runs flisk-import)")
     .argument("[args...]", "Passed to flisk-import: [dir] --dry-run --yes --force")
@@ -25,9 +38,11 @@ export const composeCommand = addYesOption(new Command("compose"))
     .option("--dry-run", "Print the plan and write nothing", false)
     .option("--no-agent-skills", "Do not write the Flisk agent skills (.claude/skills, .agents/skills) and AGENTS.md")
     .option("--json", "Print one JSON envelope on stdout with the importer's output; implies --yes", false)
+    .option(VERSION_FLAGS, VERSION_DESCRIPTION)
     .allowUnknownOption()
-    .helpOption(false)
     .action(async (args, options, cmd) => {
+    if (printVersionRequested(cmd))
+        return;
     const resolved = resolveImportOptions(options, cmd);
     await executeImport(args, resolved, "flisk import compose");
 });
@@ -41,9 +56,11 @@ export const tiltfileCommand = addYesOption(new Command("tiltfile"))
     .option("-f, --force", "Overwrite existing orchestration configuration", false)
     .option("--dry-run", "Print the plan and write nothing", false)
     .option("--json", "Print one JSON envelope on stdout with the importer's output; implies --yes", false)
+    .option(VERSION_FLAGS, VERSION_DESCRIPTION)
     .allowUnknownOption()
-    .helpOption(false)
     .action(async (args, options, cmd) => {
+    if (printVersionRequested(cmd))
+        return;
     const resolved = resolveImportOptions(options, cmd);
     await executeImport([TILTFILE_IMPORTER, ...args], resolved, "flisk import tiltfile");
 });
@@ -54,11 +71,13 @@ export const importCommand = addYesOption(new Command("import"))
     .option("--dry-run", "Print the plan and write nothing", false)
     .option("--no-agent-skills", "Do not write the Flisk agent skills (.claude/skills, .agents/skills) and AGENTS.md")
     .option("--json", "Print one JSON envelope on stdout with the importer's output; implies --yes", false)
+    .option(VERSION_FLAGS, VERSION_DESCRIPTION)
     .allowUnknownOption()
-    .helpOption(false)
     .addCommand(composeCommand)
     .addCommand(tiltfileCommand)
     .action(async (args, options, cmd) => {
+    if (printVersionRequested(cmd))
+        return;
     const resolved = resolveImportOptions(options, cmd);
     await executeImport(args, resolved, "flisk import");
 });

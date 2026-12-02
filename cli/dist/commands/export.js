@@ -9,6 +9,7 @@ import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { stripVTControlCharacters } from "node:util";
 import { Command } from "commander";
+import pkg from "../../package.json" with { type: "json" };
 import { findPackageRunner, packageRunnerError, packageRunnerInvocation, safePackageSpec, } from "../utils/npx-invocation.js";
 /**
  * The generators live in their own repo (flisk-sh/flisk-export) so they can ship without a CLI release, and are run
@@ -92,8 +93,12 @@ export const exportCommand = new Command("export")
     .description("Write render.yaml, wrangler.toml or a standalone docker-compose.yml from service.json; never deploys or calls a cloud API (runs flisk-export)")
     .argument("[args...]", "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check]")
     .option("--dry-run", "Print the file and write nothing", false)
+    .option("-V, --version", "Print the flisk version")
     .allowUnknownOption()
-    .helpOption(false)
     .action(async (args, options) => {
+    if (options.version) {
+        console.log(pkg.version);
+        return;
+    }
     process.exitCode = await runExport(buildForwardedExportArgs(args, options));
 });

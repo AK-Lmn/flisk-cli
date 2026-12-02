@@ -82,12 +82,11 @@ describe("flisk import tiltfile", () => {
       expect(tiltfileCommand.description()).not.toBe(importCommand.description());
     });
 
-    it("registers -y/--yes, -f/--force, --dry-run and --json, and leaves --help to flisk-import", () => {
+    it("registers -y/--yes, -f/--force, --dry-run and --json", () => {
       expect(tiltfileCommand.options.find((o) => o.long === "--yes")?.short).toBe("-y");
       expect(tiltfileCommand.options.find((o) => o.long === "--force")?.short).toBe("-f");
       expect(tiltfileCommand.options.find((o) => o.long === "--dry-run")).toBeDefined();
       expect(tiltfileCommand.options.find((o) => o.long === "--json")).toBeDefined();
-      expect(tiltfileCommand.options.find((o) => o.long === "--help")).toBeUndefined();
     });
   });
 
@@ -113,7 +112,6 @@ describe("flisk import tiltfile", () => {
       { args: ["tiltfile", "-y", "."], expected: ["tiltfile", ".", "--yes"] },
       { args: ["tiltfile", ".", "--force"], expected: ["tiltfile", ".", "--force"] },
       { args: ["--dry-run", "tiltfile"], expected: ["tiltfile", "--dry-run"] },
-      { args: ["tiltfile", "--help"], expected: ["tiltfile", "--help"] },
     ])("runs npx flisk-import $expected for flisk import $args", async ({ args, expected }) => {
       const { calls, result } = await run(args, { code: 0 });
       expect(result.status).toBeUndefined();

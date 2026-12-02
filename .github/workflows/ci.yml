@@ -180,6 +180,17 @@ jobs:
           node-version: 22.23.5
       - if: ${{ !cancelled() }}
         run: bash tests/e2e/static/skills-and-docs.sh
+      - name: Check public docs for old Flisk repository links
+        shell: bash
+        run: |
+          if git grep -inE 'github\.com(/|%2f)flisk-sh(/|%2f)flisk([^[:alnum:]_-]|$)' -- \
+              ':(top,glob)*.md' ':(glob).github/**/*.md' ':(glob)docs/**/*.md' \
+              ':(exclude)docs/project/HISTORY.md'; then
+            echo 'Use the current repository in contributor-facing documentation.' >&2
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
       - if: ${{ !cancelled() }}
         run: node --test scripts/docs/tabs.test.mjs scripts/docs/fit.test.mjs scripts/docs/llms-demo-links.test.mjs scripts/sync-llms-demos.test.mjs scripts/agent-plugin.test.mjs scripts/contributor-merged.test.mjs scripts/check-adopters.test.mjs
       # Only when the table itself changed: the rows are checked against the npm registry and their links (#490).

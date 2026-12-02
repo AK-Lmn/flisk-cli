@@ -133,7 +133,7 @@ It accepts an **exact** candidate, or an **ancestor** candidate when no commit s
 | `.github/workflows-disabled/publish-cli-image.yml` | Publishes the CLI image built from the candidate |
 | `runtime/**` | Packaged engine and extension assets; most runtime paths are in the npm `files` list, excluding test and documentation folders |
 
-An ancestor candidate cannot cover a commit that changes any of these paths. That is why a starter-template-only change ([#3050](https://github.com/flisk-sh/flisk-cli/pull/3050)) made the gate refuse `main`: the template is inside `cli/**` and is packaged into the tarball, even though no CLI runtime code moved. Cut a new candidate after such a change; see the [moving-`main` troubleshooting row](#troubleshooting).
+An ancestor candidate cannot cover a commit that changes any of these paths. That is why a starter-template-only change (`flisk#3050`) made the gate refuse `main`: the template is inside `cli/**` and is packaged into the tarball, even though no CLI runtime code moved. Cut a new candidate after such a change; see the [moving-`main` troubleshooting row](#troubleshooting).
 
 ### 3. Dispatch the release
 

@@ -1553,7 +1553,9 @@ async function containerStartupPlan(run) {
         force: options.force,
         focusTargets,
     });
-    run.dryRunCommand = focusTargets ? `tilt up ${run.tiltArgs.map(shellQuote).join(" ")}` : "tilt up";
+    run.dryRunCommand = focusTargets
+        ? `tilt up ${run.tiltArgs.map(shellQuote).join(" ")}`
+        : "tilt up";
     if (options.dryRun) {
         const literalPortsCheck = checkLiteralPorts(run.projectRoot, run.resources);
         if (!literalPortsCheck.didPass) {

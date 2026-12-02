@@ -41,14 +41,17 @@ function makeRun(
 }
 
 describe("container startup dry-run command", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it.each([
     ["/tmp/my project/Tiltfile", "'/tmp/my project/Tiltfile'"],
     ["/tmp/project/Tiltfile", "/tmp/project/Tiltfile"],
   ])("displays the same pasteable command in text and JSON for %s", async (path, quoted) => {
-    const startup = containerSteps.find((step) => step.name === "startup-plan")!;
-    const dryRun = containerSteps.find((step) => step.name === "dry-run")!;
+    const startup = containerSteps.find((step) => step.name === "startup-plan");
+    const dryRun = containerSteps.find((step) => step.name === "dry-run");
+    if (!startup || !dryRun) throw new Error("Expected the startup plan and dry-run steps");
     const args = ["-f", path, "--", "--focus=app", "api"];
     const expected = `tilt up -f ${quoted} -- --focus=app api`;
     vi.spyOn(tilt, "buildTiltUpArgs").mockReturnValue(args);

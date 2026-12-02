@@ -1010,6 +1010,29 @@ describe("flisk create (the real CLI, no terminal)", () => {
     expect(existsSync(join(dirOf(), "plain", "web", "service.json"))).toBe(true);
   }, 240_000);
 
+  it("suggests extras in the requested category instead of listing unrelated options", () => {
+    const run = runFlisk(["create", "--extras", "queue", "--yes", "--dry-run", "x"], {
+      cwd: dirOf(),
+    });
+    const output = run.stdout + run.stderr;
+    expect(run.status).toBe(1);
+    expect(output).toMatch(/Did you mean .*queue:nats/);
+    expect(output).not.toContain("database:redis");
+  });
+
+  it("explains an implicit runtime switch on stderr while keeping JSON stdout valid", () => {
+    const args = ["create", "--extras", "queue:nats", "--yes", "--dry-run", "x", "--json"];
+    const implicit = runFlisk(args, { cwd: dirOf() });
+    expect(implicit.status, implicit.stdout + implicit.stderr).toBe(0);
+    expect(parseEnvelope(implicit.stdout).data).toMatchObject({ dryRun: true });
+    expect(implicit.stderr).toContain("--extras needs Docker, so the runtime is docker");
+
+    const explicit = runFlisk([...args, "--runtime", "docker"], { cwd: dirOf() });
+    expect(explicit.status, explicit.stdout + explicit.stderr).toBe(0);
+    expect(parseEnvelope(explicit.stdout).data).toEqual(parseEnvelope(implicit.stdout).data);
+    expect(explicit.stderr).not.toContain("--extras needs Docker");
+  });
+
   it("a starter the CLI writes itself is created and needs no Docker", () => {
     const starter = starterCatalog().find((s) => s.local);
     const run = runFlisk(["create", "bots", "--starter", starter?.id ?? "", "--yes"], {

@@ -37,6 +37,18 @@ Looking for an easy place to start?
 - Check [help wanted](https://github.com/flisk-sh/flisk-cli/labels/help%20wanted) issues for tasks needing community help.
 - Visit the [Start here tracking issue (#120)](https://github.com/flisk-sh/flisk-cli/issues/120) for a curated list of beginner-friendly tasks and quests.
 
+### What makes a good first issue
+
+An issue should carry the `good first issue` label only when it meets all five criteria:
+
+- **Names the file and function to edit:** Points directly to the file path and function, command, or section to change in the issue body.
+- **Fits in 1 to 2 files:** Bounded enough to finish in a few hours (1–2 source files plus tests or docs) without deep repository context.
+- **Has a clear way to verify:** Includes acceptance criteria and a local command or automated test to confirm the fix.
+- **Needs no secrets or deployed access:** Can be reproduced and verified locally without repository secrets, external accounts, or a full Docker/Tilt stack.
+- **Has a difficulty label:** Always paired with `difficulty: easy` (larger tasks use `difficulty: medium` or `difficulty: hard` with `help wanted`, not `good first issue`). Issues that do not meet these criteria lose `good first issue` (keeping `help wanted`) or gain a file pointer and difficulty label.
+
+Maintainers can audit open issues against this definition with `scripts/gfi-audit.sh` (target: keep `good first issue` under 25% of open issues, with 100% naming a file/area and carrying a `difficulty:*` label).
+
 ## Start here
 
 Browse the [documentation index](../docs/README.md) for a grouped map of every guide, reference and troubleshooting page.
@@ -459,9 +471,9 @@ each label's description.
 | `bug` | Something does not work as expected. | Bug report forms and confirmed defects. |
 | `enhancement` | A feature or improvement. | Feature request forms and accepted improvements. |
 | `documentation` | Missing, incorrect, or unclear documentation. | Documentation forms and docs work. |
-| `good first issue` | A small, self-contained task with little repo knowledge needed. | Maintainers identify a suitable first contribution. |
-| `help wanted` | A task that needs community help, often larger than a first issue. | Maintainers welcome someone taking it on. |
-| `difficulty: easy`, `difficulty: medium`, `difficulty: hard` | A few hours, a day or two, or work requiring deep repo knowledge or design. | Maintainers estimate the task's difficulty; these complement the contributor labels. |
+| `good first issue` | A small, self-contained task meeting all five rules in [What makes a good first issue](#what-makes-a-good-first-issue). | Maintainers apply alongside `difficulty: easy` (audited with `scripts/gfi-audit.sh`). |
+| `help wanted` | A task that needs community help, often larger than a first issue. | Maintainers welcome someone taking it on; stays when `good first issue` is removed. |
+| `difficulty: easy`, `difficulty: medium`, `difficulty: hard` | A few hours, a day or two, or work requiring deep repo knowledge or design. | Required on every `good first issue` (`difficulty: easy`); complements `help wanted` on larger tasks. |
 | `question` | A request for clarification. | Maintainers triage a question rather than an implementation task. |
 | `duplicate` | Another issue or PR already covers the work. | Maintainers link the original discussion. |
 | `invalid`, `wontfix` | An invalid report or work the project will not take on. | Maintainers explain why the issue does not proceed. |

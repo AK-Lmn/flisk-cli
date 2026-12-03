@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Added a 5-bullet "What makes a good first issue" definition (requiring a file/function pointer, 1–2 file scope, verification steps, no secrets/heavy infra, and a `difficulty:*` label) to `.github/CONTRIBUTING.md`, along with `scripts/gfi-audit.sh` (`scripts/gfi-audit.mjs` + unit tests) to audit open `good first issue` hygiene (#236).
+
 - Documented the real 3-minute `workflow_dispatch` cadence (20 runs/hour, ~112 runner minutes/day) and dispatch source (`workers/discord-bot-trigger`) in `.github/workflows/discord-founding-role.yml`, `workers/discord-bot-trigger/README.md`, `.github/ci-inventory.json`, and `docs/contributing/03-open-a-pr.md`, and removed the unused hourly `schedule` trigger from `discord-founding-role.yml` (#238).
 
 - Updated the `main` branch ruleset snapshot (`.github/rulesets/main.json`) for `main: require pull request` (ruleset `28231977`) to enforce `required_status_checks` (`📋 Summary` and `🧐 PR summary review`), enable `dismiss_stale_reviews_on_push`, restrict admin bypass (`RepositoryRole` 5) from `always` to `pull_request`, validate these invariants in `scripts/check-ci-inventory.mjs` and `scripts/check-ruleset-snapshots.mjs`, and document required checks and bypass policy in `README.md`, `.github/CONTRIBUTING.md`, and `.github/rulesets/README.md` (#239).

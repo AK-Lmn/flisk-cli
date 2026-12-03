@@ -177,7 +177,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ !cancelled() }}
         with:
-          node-version: 22.23.5
+          node-version: 24.22.3
       - if: ${{ !cancelled() }}
         run: bash tests/e2e/static/skills-and-docs.sh
       - if: ${{ !cancelled() }}
@@ -246,7 +246,7 @@ jobs:
       - uses: ./.github/actions/setup-bun # zizmor: ignore[self-repository] composite action resolves from this commit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.23.5
+          node-version: 24.22.3
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Build the CLI (the e2e-style tests spawn cli/bin/flisk.js, which imports dist/)
         run: bun run build
@@ -299,7 +299,7 @@ jobs:
       - uses: ./.github/actions/setup-bun # zizmor: ignore[self-repository] composite action resolves from this commit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.23.5
+          node-version: 24.22.3
       # The only install lifecycle script here installs developer git hooks; this job needs no hooks and the repo ships none.
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Shell, static and Node script checks
@@ -330,7 +330,7 @@ jobs:
         uses: ./.github/actions/setup-tilt # zizmor: ignore[self-repository] composite action resolves from this commit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.23.5
+          node-version: 24.22.3
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Free host Postgres port before project integration tests
         uses: ./.github/actions/free-postgres-port # zizmor: ignore[self-repository] composite action resolves from this commit
@@ -505,7 +505,7 @@ jobs:
       - uses: ./.github/actions/setup-bun # zizmor: ignore[self-repository] composite action resolves from this commit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.23.5
+          node-version: 24.22.3
 
       - name: Build
         run: |
@@ -613,7 +613,7 @@ jobs:
       - uses: ./.github/actions/setup-bun # zizmor: ignore[self-repository] composite action resolves from this commit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.23.5
+          node-version: 24.22.3
 
       - name: Download the packed CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

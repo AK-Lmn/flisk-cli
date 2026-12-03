@@ -8,7 +8,7 @@ repository's trusted-publishing release tooling.
 The release workflow contains an `Update npm for trusted publishing`
 step that installs a pinned npm CLI version before publishing.
 The corresponding workflow currently resides in
-`.github/workflows-disabled/release-binaries.yml`, so that step is
+`.github/workflows/release-binaries.yml`, so that step is
 not part of an active GitHub Actions workflow.
 
 The `package.json` and `package-lock.json` in this directory provide

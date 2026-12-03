@@ -1452,7 +1452,9 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         const existingAppType = effectiveManifestType(existingRegistrationManifest);
         // Compare what registration would write (a preset is a bring-your-own container whatever --type named it), not the
         // raw --type, so `--type database --framework redis` over a Redis manifest is no conflict.
-        const hasTypeConflict = existingAppType !== undefined && resourceType !== existingAppType;
+        // A --type the user did not type is only the default (backend), so it never conflicts: registering `flisk resource
+        // <name>` over an existing migrator, library or sdk adopts the manifest's type.
+        const hasTypeConflict = isTypeExplicit && existingAppType !== undefined && resourceType !== existingAppType;
         const existingRegistrationPort = typeof existingRegistrationManifest?.port === "number" &&
             Number.isInteger(existingRegistrationManifest.port) &&
             existingRegistrationManifest.port > 0

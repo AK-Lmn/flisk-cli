@@ -192,6 +192,27 @@ describe("resource scaffolding preview", () => {
     expect(snapshot(root)).toEqual(before);
   });
 
+  it.each(["migrator", "library"])(
+    "registers an existing %s without --type and keeps its appType",
+    (appType) => {
+      const root = createTempProject({
+        files: {
+          "services/shop/sample/service.json": JSON.stringify({ appName: "sample", appType }),
+        },
+      });
+      const result = runFlisk(["resource", "sample", "--stack", "shop", "--yes"], {
+        cwd: root,
+        input: "",
+      });
+      expect(result.status, result.stderr + result.stdout).toBe(0);
+      expect(result.stderr + result.stdout).not.toContain("pick another name");
+      const manifest = JSON.parse(
+        readFileSync(join(root, "services/shop/sample/service.json"), "utf8"),
+      );
+      expect(manifest.appType).toBe(appType);
+    },
+  );
+
   it.each(["backend", "sdk"])(
     "previews registration of an existing %s without overwriting its manifest",
     (type) => {

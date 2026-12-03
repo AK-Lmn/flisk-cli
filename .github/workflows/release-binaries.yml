@@ -376,7 +376,7 @@ jobs:
       - name: Publish verified binary release
         run: scripts/release-binaries.sh --publish-only
         env:
-          GH_TOKEN: ${{ secrets.BINARY_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.BINARY_RELEASE_TOKEN || secrets.RELEASE_PAT }}
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
 
       # Tell each fixed issue which release carries it. Best effort: a failure here must
@@ -464,7 +464,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TOKEN: ${{ secrets.BINARY_RELEASE_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.BINARY_RELEASE_TOKEN || secrets.RELEASE_PAT }}
           VERSION: ${{ needs.build.outputs.version }}
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
         run: |
@@ -499,7 +499,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TOKEN: ${{ secrets.BINARY_RELEASE_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.BINARY_RELEASE_TOKEN || secrets.RELEASE_PAT }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail

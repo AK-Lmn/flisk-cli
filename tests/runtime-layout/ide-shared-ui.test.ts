@@ -32,6 +32,7 @@ const UNREPLACED_PLACEHOLDERS = [
 function renderBaseTemplate(title: string, content: string): string {
   const script = `
 import importlib.util, pathlib, sys
+sys.stdout.reconfigure(encoding="utf-8")
 shared = pathlib.Path(sys.argv[1])
 spec = importlib.util.spec_from_file_location("http_utils", shared / "http_utils.py")
 mod = importlib.util.module_from_spec(spec)

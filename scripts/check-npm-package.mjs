@@ -181,7 +181,7 @@ async function checkReadmeImages(readme) {
       problems.push(`README.md image check failed: ${url} (${error.message})`);
     }
   }));
-  return problems.sort();
+  return problems.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 export function checkPackage(paths, manifest, { readFile, published = false } = {}) {

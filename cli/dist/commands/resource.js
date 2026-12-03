@@ -785,6 +785,14 @@ export function parseExistingServiceJson(content, configPath) {
     }
 }
 /**
+ * The backend frameworks `--frameworks` lists for a language. When the language is named, only the frameworks that
+ * language can scaffold are options: the rest would carry a command that builds a Bun service instead (#269).
+ */
+function backendInventory(language) {
+    const all = listBackendFrameworks(language);
+    return language === undefined ? all : all.filter((framework) => framework.compatible);
+}
+/**
  * Prints the framework inventory for the requested resource type.
  *
  * The default is backend, matching the resource type default. Explicit types keep their
@@ -807,7 +815,7 @@ function printFrameworkInventory(options, isTypeExplicit) {
     }
     if (listing.type !== "backend")
         return;
-    const frameworks = listBackendFrameworks(options.language);
+    const frameworks = backendInventory(options.language);
     for (const f of frameworks) {
         // The compatibility cell names the language it is judged against, so it is never a bare
         // "compatible" that could be read against a different language.
@@ -816,9 +824,7 @@ function printFrameworkInventory(options, isTypeExplicit) {
             : `incompatible with --language ${listing.language}`;
         console.log(`${f.id}\t${f.label}\t${f.languages.join(", ")}\t${compatibility}\t${f.command}`);
     }
-    if (listing.language &&
-        frameworks.length > 0 &&
-        !frameworks.some((framework) => framework.compatible)) {
+    if (options.language !== undefined && frameworks.length === 0) {
         console.error(`No listed backend framework is compatible with --language ${listing.language}; scaffold it without --framework.`);
     }
 }
@@ -883,7 +889,7 @@ export function frameworkInventoryReport(options) {
         : {
             type: "backend",
             language: listing.language ?? null,
-            frameworks: listBackendFrameworks(options.language),
+            frameworks: backendInventory(options.language),
         };
 }
 /** Registration keeps runtime fields, even when the creation flags would select another scaffold. */

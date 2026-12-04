@@ -35,25 +35,48 @@ function unavailableHint(pkg, exitCode, runner) {
 }
 const NPM_FETCH_ERROR = /^npm (?:ERR!|error) code (?:E401|E403|E404|ETARGET|ENOTCACHED|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT)$/i;
 const NPM_HTTP_ERROR_CODE = /^npm (?:ERR!|error) code E(429|5\d\d)$/i;
-const NPM_HTTP_FETCH_ERROR = /^npm (?:ERR!|error) (\d{3}) .+ - GET https?:\/\/\S+$/i;
+const NPM_HTTP_FETCH_ERROR = /^npm (?:ERR!|error) (\d{3}) .+? - GET (https?:\/\/\S+)(?: - .*)?$/i;
 const NPM_BIN_ERROR = /^npm (?:ERR!|error) could not determine executable to run$/i;
 const CMD_NPX_ERROR = /^'npx\.cmd' is not recognized as an internal or external command,?$/i;
+function isPackageRequest(address, pkg, packageName) {
+    try {
+        const url = new URL(address);
+        if (!packageName)
+            return URL.parse(pkg)?.href === url.href;
+        const path = decodeURIComponent(url.pathname).replace(/\/-\/[^/]+\.tgz$/, "");
+        return (path.endsWith(`/${packageName}`) &&
+            (packageName.startsWith("@") || !path.split("/").at(-2)?.startsWith("@")));
+    }
+    catch {
+        return false;
+    }
+}
 /** Match package runner diagnostics. A generic error or exit code can come from the exporter itself. */
-function reportsPackageUnavailable(stderr, pkg, runner) {
+function reportsPackageUnavailable(stderr, { pkg, windowsVerbatimArguments }, runner) {
     const lines = stripVTControlCharacters(stderr)
         .split(/\r?\n/)
         .map((line) => line.trim());
+    const packageName = /^((?:@[\w.-]+\/)?[\w.-]+)(?:@.+)?$/.exec(pkg)?.[1];
     if (runner === "bunx") {
-        const packageName = /^((?:@[\w.-]+\/)?[\w.-]+)(?:@.+)?$/.exec(pkg)?.[1] ?? pkg;
         return (lines.includes(`error: ${pkg} failed to resolve`) ||
-            lines.includes(`error: could not determine executable to run for package ${packageName}`));
+            lines.includes(`error: could not determine executable to run for package ${packageName ?? pkg}`));
     }
     return lines.some((line) => {
-        if (NPM_FETCH_ERROR.test(line) || NPM_BIN_ERROR.test(line) || CMD_NPX_ERROR.test(line)) {
+        if (NPM_FETCH_ERROR.test(line) ||
+            NPM_BIN_ERROR.test(line) ||
+            (windowsVerbatimArguments && CMD_NPX_ERROR.test(line))) {
             return true;
         }
         const status = NPM_HTTP_ERROR_CODE.exec(line)?.[1];
-        return (status !== undefined && lines.some((line) => NPM_HTTP_FETCH_ERROR.exec(line)?.[1] === status));
+        if (!status)
+            return false;
+        return lines.some((line) => {
+            const request = NPM_HTTP_FETCH_ERROR.exec(line);
+            const address = request?.[2];
+            return (address !== undefined &&
+                request?.[1] === status &&
+                isPackageRequest(address, pkg, packageName));
+        });
     });
 }
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */
@@ -86,7 +109,7 @@ export function runExport(args, spawnFn = spawn, env = process.env) {
                 return;
             stderr += stderrDecoder.end();
             const exitCode = code ?? 1;
-            if (exitCode !== 0 && reportsPackageUnavailable(stderr, invocation.pkg, runner)) {
+            if (exitCode !== 0 && reportsPackageUnavailable(stderr, invocation, runner)) {
                 console.error(unavailableHint(invocation.pkg, exitCode, runner));
             }
             resolve(exitCode);

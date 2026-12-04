@@ -302,6 +302,30 @@ describe("flisk export", () => {
       showsNetworkHint: true,
     })),
     {
+      name: "an npm JSON response suffix after an encoded scoped package under a registry subpath",
+      chunks: [
+        "npm error code E429\n",
+        "npm error 429 Too Many Requests - GET https://registry.example/npm/%40flisk-sh%2Fflisk-export - Try again later\n",
+      ],
+      showsNetworkHint: true,
+    },
+    {
+      name: "an npm registry failure while downloading the export package tarball",
+      chunks: [
+        "npm error code E503\n",
+        "npm error 503 Service Unavailable - GET https://registry.example/npm/@flisk-sh/flisk-export/-/flisk-export-0.10.0.tgz\n",
+      ],
+      showsNetworkHint: true,
+    },
+    {
+      name: "an npm registry failure for a different scoped package",
+      chunks: [
+        "npm error code E503\n",
+        "npm error 503 Service Unavailable - GET https://registry.example/npm/@other-scope/flisk-export\n",
+      ],
+      showsNetworkHint: false,
+    },
+    {
       name: "an HTTP error reported by the exporter despite an npm code line",
       chunks: [
         "npm error code E503\n",
@@ -339,9 +363,9 @@ describe("flisk export", () => {
       showsNetworkHint: false,
     },
     {
-      name: "cmd could not start npx on Windows",
+      name: "a cmd launcher diagnostic under a direct npx invocation",
       chunks: ["'npx.cmd' is not recognized as an internal or external command,\r\n"],
-      showsNetworkHint: true,
+      showsNetworkHint: false,
     },
     {
       name: "an ambiguous bare fetch error",

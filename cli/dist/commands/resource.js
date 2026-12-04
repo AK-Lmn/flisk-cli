@@ -1466,17 +1466,55 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             existingRegistrationManifest.port > 0
             ? existingRegistrationManifest.port
             : undefined;
-        // Re-registration must not silently ignore a flag that disagrees with the existing manifest (#5416).
-        // Fail before reserving a port or writing a plan when the requested type, stack or port differs.
+        // Re-registration must not silently ignore a flag that disagrees with the existing manifest (#5416, #178).
+        // Fail before reserving a port or writing a plan when the requested type, stack, port, framework or language differs.
         const existingStackName = existingRegistrationManifest?.stack;
         const requestedPort = options.port === undefined ? undefined : Number(options.port);
         const stackConflict = typeof existingStackName === "string" && stackName !== existingStackName;
         const portConflict = existingRegistrationPort !== undefined &&
             requestedPort !== undefined &&
             requestedPort !== existingRegistrationPort;
+        // The framework the manifest stands for: the one it records, or the historical default
+        // when it records none (Hono for a Bun backend, React for a frontend) — the same
+        // derivation the registration report shows, so a --framework the report would not show
+        // is a conflict. Only a framework the caller asked for (flag or prompt pick) is judged.
+        const existingFramework = typeof existingRegistrationManifest?.framework === "string"
+            ? existingRegistrationManifest.framework.toLowerCase()
+            : existingAppType === "backend" &&
+                (typeof existingRegistrationManifest?.language !== "string" ||
+                    existingRegistrationManifest.language.toLowerCase() === DEFAULT_BACKEND_LANGUAGE)
+                ? DEFAULT_BACKEND_FRAMEWORK
+                : existingAppType === "frontend"
+                    ? DEFAULT_FRONTEND_FRAMEWORK
+                    : undefined;
+        // Only a framework or language the caller typed is judged. Without the flag the command
+        // resolves the scaffold's default (React for a frontend, Hono for a Bun backend); that
+        // default is not a user choice and must not conflict with what the manifest records.
+        const requestedFramework = frameworkOption === undefined
+            ? undefined
+            : (scaffoldFrameworkId ?? frameworkOption).toLowerCase();
+        // A folder explicitly adopted with --path/--resource-path/--register-existing keeps the
+        // runtime its service.json records (see resource-dry-run.test.ts "reports the preserved
+        // runtime"); only re-registering the resource by name must refuse a flag it would drop (#178).
+        const adoptsExistingFolder = options.path !== undefined ||
+            options.resourcePath !== undefined ||
+            options.registerExisting === true;
+        const frameworkConflict = !adoptsExistingFolder &&
+            requestedFramework !== undefined &&
+            (existingFramework === undefined || requestedFramework !== existingFramework);
+        // Likewise a missing backend language has always meant Bun.
+        const existingLanguage = typeof existingRegistrationManifest?.language === "string"
+            ? existingRegistrationManifest.language.toLowerCase()
+            : existingAppType === "backend"
+                ? DEFAULT_BACKEND_LANGUAGE
+                : undefined;
+        const requestedLanguage = options.language === undefined ? undefined : backendLanguage?.id.toLowerCase();
+        const languageConflict = !adoptsExistingFolder &&
+            requestedLanguage !== undefined &&
+            (existingLanguage === undefined || requestedLanguage !== existingLanguage);
         if (shouldRegisterExisting &&
             hasServiceJson &&
-            (hasTypeConflict || stackConflict || portConflict)) {
+            (hasTypeConflict || stackConflict || portConflict || frameworkConflict || languageConflict)) {
             const details = [];
             if (hasTypeConflict && existingAppType)
                 details.push(`as a ${existingAppType}`);
@@ -1485,8 +1523,14 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             }
             if (portConflict)
                 details.push(`on port ${existingRegistrationPort}`);
+            if (frameworkConflict) {
+                details.push(existingFramework ? `with framework ${existingFramework}` : "with no framework");
+            }
+            if (languageConflict) {
+                details.push(existingLanguage ? `with language ${existingLanguage}` : "with no language");
+            }
             throw new FliskError(`${resourceName} already exists${details.length > 0 ? ` ${details.join(" ")}` : ""}; remove it or pick another name.`, [
-                "Re-run with the same type, stack and port to re-register it unchanged",
+                "Re-run with the same type, stack, port, framework and language to re-register it unchanged",
                 `Existing resource: ${finalResourcePath}`,
             ]);
         }

@@ -70,8 +70,8 @@ function reportsPackageUnavailable(stderr, { pkg, windowsVerbatimArguments }, ru
         const status = NPM_HTTP_ERROR_CODE.exec(line)?.[1];
         if (!status)
             return false;
-        return lines.some((line) => {
-            const request = NPM_HTTP_FETCH_ERROR.exec(line);
+        return lines.some((entry) => {
+            const request = NPM_HTTP_FETCH_ERROR.exec(entry);
             const address = request?.[2];
             return (address !== undefined &&
                 request?.[1] === status &&
@@ -80,9 +80,11 @@ function reportsPackageUnavailable(stderr, { pkg, windowsVerbatimArguments }, ru
     });
 }
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */
-export function runExport(args, spawnFn = spawn, env = process.env) {
-    const invocation = exportInvocation(args, env);
-    const runner = findPackageRunner(env.PATH ?? env.Path);
+export function runExport(args, spawnFn = spawn, env = process.env, runtime = {}) {
+    const pathEnv = runtime.pathEnv ?? env.PATH ?? env.Path;
+    const platform = runtime.platform ?? process.platform;
+    const invocation = exportInvocation(args, env, platform, { ...runtime, pathEnv });
+    const runner = findPackageRunner(pathEnv, platform);
     return new Promise((resolve) => {
         let spawnFailed = false;
         let stderr = "";

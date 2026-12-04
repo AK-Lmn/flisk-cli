@@ -103,8 +103,8 @@ function reportsPackageUnavailable(
     }
     const status = NPM_HTTP_ERROR_CODE.exec(line)?.[1];
     if (!status) return false;
-    return lines.some((line) => {
-      const request = NPM_HTTP_FETCH_ERROR.exec(line);
+    return lines.some((entry) => {
+      const request = NPM_HTTP_FETCH_ERROR.exec(entry);
       const address = request?.[2];
       return (
         address !== undefined &&
@@ -120,9 +120,12 @@ export function runExport(
   args: string[],
   spawnFn: SpawnFn = spawn,
   env: NodeJS.ProcessEnv = process.env,
+  runtime: PackageRunnerRuntime = {},
 ): Promise<number> {
-  const invocation = exportInvocation(args, env);
-  const runner = findPackageRunner(env.PATH ?? env.Path);
+  const pathEnv = runtime.pathEnv ?? env.PATH ?? env.Path;
+  const platform = runtime.platform ?? process.platform;
+  const invocation = exportInvocation(args, env, platform, { ...runtime, pathEnv });
+  const runner = findPackageRunner(pathEnv, platform);
   return new Promise((resolve) => {
     let spawnFailed = false;
     let stderr = "";

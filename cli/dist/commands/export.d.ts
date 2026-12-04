@@ -17,7 +17,7 @@ export declare function exportInvocation(args: string[], env?: NodeJS.ProcessEnv
     pkg: string;
 };
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */
-export declare function runExport(args: string[], spawnFn?: SpawnFn, env?: NodeJS.ProcessEnv): Promise<number>;
+export declare function runExport(args: string[], spawnFn?: SpawnFn, env?: NodeJS.ProcessEnv, runtime?: PackageRunnerRuntime): Promise<number>;
 /** Every argument goes to flisk-export as given; --dry-run is declared here so it shows in help and is put back. */
 export declare function buildForwardedExportArgs(args: string[], options?: {
     dryRun?: boolean;

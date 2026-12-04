@@ -17,6 +17,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
 
 import { createTempProject, npxArgs, runCommandInProcess } from "../../test-support/index.js";
 import { itSelectsPackageRunner } from "../../test-support/runner-selection.js";
+import type { PackageRunnerRuntime } from "../../utils/npx-invocation.js";
 import { findProjectRoot } from "../../utils/paths.js";
 import {
   buildForwardedExportArgs,
@@ -179,7 +180,13 @@ describe("flisk export", () => {
     expect(npxArgs(ok.calls[0][1] as string[])).toEqual(["--yes", EXPORT_PACKAGE, "render"]);
   });
 
-  it.each([
+  it.each<{
+    name: string;
+    chunks: Array<string | Buffer>;
+    runner?: string;
+    runtime?: PackageRunnerRuntime;
+    showsNetworkHint: boolean;
+  }>([
     {
       name: "exporter input errors, including a split UTF-8 character",
       chunks: (() => {
@@ -365,7 +372,14 @@ describe("flisk export", () => {
     {
       name: "a cmd launcher diagnostic under a direct npx invocation",
       chunks: ["'npx.cmd' is not recognized as an internal or external command,\r\n"],
+      runtime: { platform: "linux" as const },
       showsNetworkHint: false,
+    },
+    {
+      name: "a cmd launcher diagnostic when npx.cmd runs through cmd.exe",
+      chunks: ["'npx.cmd' is not recognized as an internal or external command,\r\n"],
+      runtime: { platform: "win32" as const, execPath: "C:\\tools\\flisk.exe", comSpec: "cmd.exe" },
+      showsNetworkHint: true,
     },
     {
       name: "an ambiguous bare fetch error",
@@ -384,7 +398,7 @@ describe("flisk export", () => {
     },
   ])(
     "classifies $name while forwarding stderr chunks unchanged",
-    async ({ chunks, runner, showsNetworkHint }) => {
+    async ({ chunks, runner, runtime, showsNetworkHint }) => {
       const runnerPath = runner === "bunx" ? createTempProject() : "";
       if (runnerPath) {
         writeFileSync(join(runnerPath, process.platform === "win32" ? "bunx.exe" : "bunx"), "");
@@ -393,7 +407,7 @@ describe("flisk export", () => {
       const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
       try {
         const failed = fakeSpawn({ code: 1, stderr: chunks });
-        expect(await runExport(["render"], failed.spawnFn, { PATH: runnerPath })).toBe(1);
+        expect(await runExport(["render"], failed.spawnFn, { PATH: runnerPath }, runtime)).toBe(1);
         const printed = error.mock.calls.map((call) => String(call[0])).join("\n");
         expect(printed.includes("FLISK_EXPORT_PACKAGE")).toBe(showsNetworkHint);
         expect(stderr.mock.calls.map(([chunk]) => chunk)).toEqual(

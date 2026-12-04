@@ -73,12 +73,33 @@ test("asserts report lists only the file with TODO when clean file is also prese
 	}
 });
 
+test("ignores DEBUG and counts a real BUG marker", () => {
+	const tempDir = mkdtempSync(path.join(tmpdir(), "audit-test-"));
+	try {
+		const cliDir = path.join(tempDir, "cli", "src");
+		mkdirSync(cliDir, { recursive: true });
+		writeFileSync(
+			path.join(cliDir, "markers.ts"),
+			"// DEBUG debugger debug_log TODO_LIST FIXME_LATER XXX_VALUE HACK_FLAG\n// BUG: handle edge case\n",
+		);
+
+		const { stdout, reportContent } = runAudit(tempDir);
+
+		assert.match(reportContent, /- \*\*Total markers found:\*\* 1\b/);
+		assert.match(reportContent, /2:\/\/ BUG: handle edge case/);
+		assert.doesNotMatch(reportContent, /DEBUG|TODO_LIST/);
+		assert.match(stdout, /Total markers found: 1\b/);
+	} finally {
+		rmSync(tempDir, { recursive: true, force: true });
+	}
+});
+
 test("reports zero findings in a clean workspace", () => {
 	const tempDir = mkdtempSync(path.join(tmpdir(), "audit-test-"));
 	try {
 		const cliDir = path.join(tempDir, "cli", "src");
-		const discoveryDir = path.join(tempDir, "discovery");
-		const engineDir = path.join(tempDir, "engine");
+		const discoveryDir = path.join(tempDir, "runtime", "discovery");
+		const engineDir = path.join(tempDir, "runtime", "engine");
 		mkdirSync(cliDir, { recursive: true });
 		mkdirSync(discoveryDir, { recursive: true });
 		mkdirSync(engineDir, { recursive: true });
@@ -97,6 +118,7 @@ test("reports zero findings in a clean workspace", () => {
 		assert.match(reportContent, /No findings/);
 
 		assert.match(stdout, /Total markers found: 0\b/);
+		assert.doesNotMatch(stdout, /Directory not found/);
 		assert.match(stdout, /No technical debt markers found!/);
 	} finally {
 		rmSync(tempDir, { recursive: true, force: true });
@@ -125,8 +147,8 @@ test("categorizes markers across CLI, discovery, and engine", () => {
 	const tempDir = mkdtempSync(path.join(tmpdir(), "audit-test-"));
 	try {
 		const cliDir = path.join(tempDir, "cli", "src");
-		const discoveryDir = path.join(tempDir, "discovery");
-		const engineDir = path.join(tempDir, "engine");
+		const discoveryDir = path.join(tempDir, "runtime", "discovery");
+		const engineDir = path.join(tempDir, "runtime", "engine");
 		mkdirSync(cliDir, { recursive: true });
 		mkdirSync(discoveryDir, { recursive: true });
 		mkdirSync(engineDir, { recursive: true });
@@ -145,8 +167,8 @@ test("categorizes markers across CLI, discovery, and engine", () => {
 		assert.match(reportContent, /- \*\*Engine:\*\* 1\b/);
 
 		assert.match(reportContent, /cli\/src\/feature\.tsx/);
-		assert.match(reportContent, /discovery\/scanner\.py/);
-		assert.match(reportContent, /engine\/pipeline\.star/);
+		assert.match(reportContent, /runtime\/discovery\/scanner\.py/);
+		assert.match(reportContent, /runtime\/engine\/pipeline\.star/);
 		assert.doesNotMatch(reportContent, /clean\.py/);
 
 		assert.match(stdout, /Total markers found: 3\b/);

@@ -122,7 +122,8 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   {
     name: "projects",
     path: ["projects"],
-    description: "Show project information and configuration status",
+    description:
+      "Show project information and configuration status. Outside a project it lists the Flisk projects running on this machine and exits 0. --check exits 1 when there is no project or it is incomplete; with --stale it exits 0 when no stale projects are found",
     aliases: ["info"],
     hidden: false,
     hasAction: true,

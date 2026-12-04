@@ -160,11 +160,37 @@ function warnAboutReadmeSize(readme) {
   if (bytes >= README_WARN_AT) console.warn(`check-npm-package: README.md is ${bytes} bytes, approaching the npm limit of ${README_LIMIT}`);
 }
 
+// CommonMark link destinations may contain balanced parentheses, and badge URLs use them in query
+// values (e.g. Shields "suffix=%20(online%2C%20total)"). Scan from the URL start until whitespace or
+// the first unbalanced ")", so the parenthesized part is kept and the link's own closing ")" is not.
+function readUrl(text, start) {
+  let depth = 0;
+  let end = start;
+  for (; end < text.length; end += 1) {
+    const char = text[end];
+    if (/\s/.test(char)) break;
+    if (char === "(") depth += 1;
+    else if (char === ")") {
+      if (depth === 0) break;
+      depth -= 1;
+    }
+  }
+  return text.slice(start, end);
+}
+
+// Every http(s) URL an image in the README points at, from both HTML <img src> and Markdown image syntax.
+export function extractImageUrls(readme) {
+  const urls = new Set(
+    Array.from(readme.matchAll(/<img\b[^>]*?\bsrc=["'](https?:\/\/[^"']+)["']/gi), ([, url]) => url),
+  );
+  for (const match of readme.matchAll(/!\[[^\]]*\]\((https?:\/\/)/g)) {
+    urls.add(readUrl(readme, match.index + match[0].length - match[1].length));
+  }
+  return urls;
+}
+
 async function checkReadmeImages(readme) {
-  const urls = new Set([
-    ...Array.from(readme.matchAll(/<img\b[^>]*?\bsrc=["'](https?:\/\/[^"']+)["']/gi), ([, url]) => url),
-    ...Array.from(readme.matchAll(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)/g), ([, url]) => url),
-  ]);
+  const urls = extractImageUrls(readme);
   const problems = [];
   await Promise.all(Array.from(urls, async (url) => {
     try {

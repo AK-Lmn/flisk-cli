@@ -10,6 +10,7 @@ import {
   checkManifest,
   checkPackage,
   checkReadme,
+  extractImageUrls,
   findMissingImports,
   findMissingPaths,
   findTestFiles,
@@ -163,6 +164,19 @@ test("reads paths, package.json and file contents from a tarball", () => {
     '1 file(s) imported by "main" (cli/dist/types/index.js) missing:',
     "  cli/dist/utils/constants.js",
   ]);
+});
+
+test("keeps balanced parentheses in Markdown image URLs", () => {
+  // The Discord badge puts "(online, total)" percent-encoded inside a query value; stopping at the
+  // first ")" would check a truncated URL instead of the real one.
+  const url = "https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FqMu5Xn8Kaq%3Fwith_counts%3Dtrue&query=%24%5B%27approximate_presence_count%27%2C%27approximate_member_count%27%5D&label=Discord&suffix=%20(online%2C%20total)&logo=discord&logoColor=white&color=5865F2";
+  const readme = `[![Discord](${url})](https://discord.gg/qMu5Xn8Kaq)`;
+  assert.deepEqual([...extractImageUrls(readme)], [url]);
+  // A ")" that closes the image link is not part of the URL, and whitespace ends it too.
+  assert.deepEqual(
+    [...extractImageUrls("![logo](https://example.com/a.png) ![](https://example.com/b(1).png \"title\")")],
+    ["https://example.com/a.png", "https://example.com/b(1).png"],
+  );
 });
 
 test("accepts README text below npm's byte limit", () => {

@@ -179,19 +179,6 @@ describe("flisk export", () => {
     expect(npxArgs(ok.calls[0][1] as string[])).toEqual(["--yes", EXPORT_PACKAGE, "render"]);
   });
 
-  it("says the package may be unavailable when the exporter exits non-zero", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const failed = fakeSpawn({ code: 1 });
-      expect(await runExport(["render"], failed.spawnFn, {})).toBe(1);
-      const printed = error.mock.calls.map((call) => String(call[0])).join("\n");
-      expect(printed).toContain(`${EXPORT_PACKAGE} exited with code 1`);
-      expect(printed).toContain("could not download it");
-    } finally {
-      error.mockRestore();
-    }
-  });
-
   it.each([
     {
       name: "exporter input errors, including a split UTF-8 character",
@@ -276,24 +263,59 @@ describe("flisk export", () => {
       showsNetworkHint: false,
     },
     {
-      name: "network errors",
-      chunks: ["Error: getaddrinfo ENOTFOUND registry.npmjs.org\n"],
-      showsNetworkHint: true,
+      name: "an exporter validation message mentioning a network",
+      chunks: ["Error: unknown network 'private'\n"],
+      showsNetworkHint: false,
     },
     {
-      name: "lowercase error line that is still a network failure",
-      chunks: ["error: fetch failed\n"],
-      showsNetworkHint: true,
+      name: "an exporter error without a standard prefix",
+      chunks: ['No resource named "nope" was found\nResources found: db\n'],
+      showsNetworkHint: false,
     },
     {
-      name: "npm-style errors without an Error line",
+      name: "legacy npm package lookup failures",
       chunks: ["npm ERR! code E404\n"],
       showsNetworkHint: true,
     },
     {
-      name: "empty stderr after a non-zero exit (likely a failed download)",
-      chunks: [],
+      name: "modern npm network failure split across chunks with ANSI and CRLF",
+      chunks: ["npm \u001b[31merror\u001b[39m code ECONN", "REFUSED\r\n"],
       showsNetworkHint: true,
+    },
+    {
+      name: "npm could not find the package executable",
+      chunks: ["npm error could not determine executable to run\n"],
+      showsNetworkHint: true,
+    },
+    {
+      name: "Bun could not resolve the export package",
+      chunks: [`error: ${EXPORT_PACKAGE} failed to resolve\n`],
+      showsNetworkHint: true,
+    },
+    {
+      name: "Bun could not find the package executable",
+      chunks: ["error: could not determine executable to run for package @flisk-sh/flisk-export\n"],
+      showsNetworkHint: true,
+    },
+    {
+      name: "cmd could not start npx on Windows",
+      chunks: ["'npx.cmd' is not recognized as an internal or external command,\r\n"],
+      showsNetworkHint: true,
+    },
+    {
+      name: "an ambiguous bare fetch error",
+      chunks: ["error: fetch failed\n"],
+      showsNetworkHint: false,
+    },
+    {
+      name: "an npm error unrelated to fetching or starting the export package",
+      chunks: ["npm error code ELIFECYCLE\n"],
+      showsNetworkHint: false,
+    },
+    {
+      name: "a silent non-zero exit",
+      chunks: [],
+      showsNetworkHint: false,
     },
   ])(
     "classifies $name while forwarding stderr chunks unchanged",
@@ -304,7 +326,7 @@ describe("flisk export", () => {
         const failed = fakeSpawn({ code: 1, stderr: chunks });
         expect(await runExport(["render"], failed.spawnFn, {})).toBe(1);
         const printed = error.mock.calls.map((call) => String(call[0])).join("\n");
-        expect(printed.includes("could not download it")).toBe(showsNetworkHint);
+        expect(printed.includes("FLISK_EXPORT_PACKAGE")).toBe(showsNetworkHint);
         expect(stderr.mock.calls.map(([chunk]) => chunk)).toEqual(
           chunks.map((chunk) => (Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))),
         );

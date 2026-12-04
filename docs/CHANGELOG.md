@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Synced `docs/assets/ecosystem.svg` and the `README.md` ecosystem alt text with the live CLI registries (91 building blocks: 5 languages, 10 web frameworks, 10 API frameworks, 13 resource types including `storage`/`mail`/`payment`, 11 data and AI services including `MySQL`/`MongoDB`/`ClickHouse`, 25 MCP tools including `wait`/`tool_add`, and 17 starter projects) and added `scripts/docs/ecosystem.mjs` (`--check` wired into `tests/e2e/static/skills-and-docs.sh`) plus unit tests (#268).
+
 ## 1.4.79 (2026-12-04)
 
 - Added a 5-bullet "What makes a good first issue" definition (requiring a file/function pointer, 1–2 file scope, verification steps, no secrets/heavy infra, and a `difficulty:*` label) to `.github/CONTRIBUTING.md`, along with `scripts/gfi-audit.sh` (`scripts/gfi-audit.mjs` + unit tests) to audit open `good first issue` hygiene (#236).

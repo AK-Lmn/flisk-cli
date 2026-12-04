@@ -196,6 +196,64 @@ describe("flisk up --dry-run preflight (native runtime)", () => {
   });
 });
 
+describe("flisk up --dry-run --json with profiles (#355)", () => {
+  it("includes skipped services with their profiles when --profile is omitted", async () => {
+    const apiPort = await freePort();
+    const workerPort = await freePort();
+    const root = createTempProject({
+      resources: {
+        api: {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node server.js",
+          port: apiPort,
+        },
+        "debug-worker": {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node worker.js",
+          port: workerPort,
+          profiles: ["debug"],
+        },
+      },
+    });
+    const run = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
+    expect(run.status).toBe(0);
+    const envelope = parseEnvelope(run.stdout);
+    expect(envelope.data.services).toEqual(["api"]);
+    expect(envelope.data.skipped).toEqual([{ name: "debug-worker", profiles: ["debug"] }]);
+    expect(envelope.data.profiles).toBeUndefined();
+  });
+
+  it("includes active profiles and starts matching services when --profile is given", async () => {
+    const apiPort = await freePort();
+    const workerPort = await freePort();
+    const root = createTempProject({
+      resources: {
+        api: {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node server.js",
+          port: apiPort,
+        },
+        "debug-worker": {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node worker.js",
+          port: workerPort,
+          profiles: ["debug"],
+        },
+      },
+    });
+    const run = runFlisk(["up", "--dry-run", "--json", "--profile", "debug"], { cwd: root });
+    expect(run.status).toBe(0);
+    const envelope = parseEnvelope(run.stdout);
+    expect(envelope.data.profiles).toEqual(["debug"]);
+    expect(envelope.data.services).toEqual(["api", "debug-worker"]);
+    expect(envelope.data.skipped).toBeUndefined();
+  });
+});
+
 describe("flisk up --wait --dry-run (#3696)", () => {
   it("prints the plan, never a healthy stack, and starts nothing", async () => {
     const port = await freePort();
@@ -228,5 +286,63 @@ describe("flisk up --wait --dry-run (#3696)", () => {
     });
     expect(envelope.errors).toEqual([]);
     expect(hashTree(root)).toBe(before);
+  });
+});
+
+describe("flisk up --dry-run --json with profiles (#355)", () => {
+  it("includes skipped services with their profiles when --profile is omitted", async () => {
+    const apiPort = await freePort();
+    const workerPort = await freePort();
+    const root = createTempProject({
+      resources: {
+        api: {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node server.js",
+          port: apiPort,
+        },
+        "debug-worker": {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node worker.js",
+          port: workerPort,
+          profiles: ["debug"],
+        },
+      },
+    });
+    const run = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
+    expect(run.status).toBe(0);
+    const envelope = parseEnvelope(run.stdout);
+    expect(envelope.data.services).toEqual(["api"]);
+    expect(envelope.data.skipped).toEqual([{ name: "debug-worker", profiles: ["debug"] }]);
+    expect(envelope.data.profiles).toBeUndefined();
+  });
+
+  it("includes active profiles and starts matching services when --profile is given", async () => {
+    const apiPort = await freePort();
+    const workerPort = await freePort();
+    const root = createTempProject({
+      resources: {
+        api: {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node server.js",
+          port: apiPort,
+        },
+        "debug-worker": {
+          appType: "backend",
+          schemaVersion: 1,
+          command: "node worker.js",
+          port: workerPort,
+          profiles: ["debug"],
+        },
+      },
+    });
+    const run = runFlisk(["up", "--dry-run", "--json", "--profile", "debug"], { cwd: root });
+    expect(run.status).toBe(0);
+    const envelope = parseEnvelope(run.stdout);
+    expect(envelope.data.profiles).toEqual(["debug"]);
+    expect(envelope.data.services).toEqual(["api", "debug-worker"]);
+    expect(envelope.data.skipped).toBeUndefined();
   });
 });

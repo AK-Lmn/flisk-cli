@@ -61,7 +61,6 @@
     "release:binaries:publish": "bash scripts/release-binaries.sh --publish",
     "prepack": "node cli/scripts/bundle.mjs",
     "postpack": "node scripts/rm.mjs cli/dist-bundle",
-    "prepare": "node scripts/install-git-hooks.mjs",
     "cli": "cd cli && node bin/flisk.js",
     "flisk": "cd cli && node bin/flisk.js"
   },

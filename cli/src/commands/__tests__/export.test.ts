@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -287,15 +287,56 @@ describe("flisk export", () => {
       chunks: ["npm error could not determine executable to run\n"],
       showsNetworkHint: true,
     },
+    ...[
+      [429, "Too Many Requests"],
+      [500, "Internal Server Error"],
+      [502, "Bad Gateway"],
+      [503, "Service Unavailable"],
+      [504, "Gateway Timeout"],
+    ].map(([status, reason]) => ({
+      name: `npm registry HTTP ${status}`,
+      chunks: [
+        `npm error code E${status}\n`,
+        `npm error ${status} ${reason} - GET https://registry.npmjs.org/@flisk-sh%2fflisk-export\n`,
+      ],
+      showsNetworkHint: true,
+    })),
+    {
+      name: "an HTTP error reported by the exporter despite an npm code line",
+      chunks: [
+        "npm error code E503\n",
+        "Error: 503 Service Unavailable - GET https://example.com\n",
+      ],
+      showsNetworkHint: false,
+    },
     {
       name: "Bun could not resolve the export package",
       chunks: [`error: ${EXPORT_PACKAGE} failed to resolve\n`],
+      runner: "bunx",
       showsNetworkHint: true,
     },
     {
       name: "Bun could not find the package executable",
       chunks: ["error: could not determine executable to run for package @flisk-sh/flisk-export\n"],
+      runner: "bunx",
       showsNetworkHint: true,
+    },
+    {
+      name: "an executable error for another package under Bun",
+      chunks: ["error: could not determine executable to run for package something-else\n"],
+      runner: "bunx",
+      showsNetworkHint: false,
+    },
+    {
+      name: "a Bun diagnostic under npx",
+      chunks: [`error: ${EXPORT_PACKAGE} failed to resolve\n`],
+      showsNetworkHint: false,
+    },
+    {
+      name: "an npm diagnostic under Bun",
+      chunks: ["npm error code E404\n"],
+      runner: "bunx",
+      showsNetworkHint: false,
     },
     {
       name: "cmd could not start npx on Windows",
@@ -319,12 +360,16 @@ describe("flisk export", () => {
     },
   ])(
     "classifies $name while forwarding stderr chunks unchanged",
-    async ({ chunks, showsNetworkHint }) => {
+    async ({ chunks, runner, showsNetworkHint }) => {
+      const runnerPath = runner === "bunx" ? createTempProject() : "";
+      if (runnerPath) {
+        writeFileSync(join(runnerPath, process.platform === "win32" ? "bunx.exe" : "bunx"), "");
+      }
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
       const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
       try {
         const failed = fakeSpawn({ code: 1, stderr: chunks });
-        expect(await runExport(["render"], failed.spawnFn, {})).toBe(1);
+        expect(await runExport(["render"], failed.spawnFn, { PATH: runnerPath })).toBe(1);
         const printed = error.mock.calls.map((call) => String(call[0])).join("\n");
         expect(printed.includes("FLISK_EXPORT_PACKAGE")).toBe(showsNetworkHint);
         expect(stderr.mock.calls.map(([chunk]) => chunk)).toEqual(

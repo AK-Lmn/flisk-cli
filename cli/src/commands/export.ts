@@ -54,23 +54,33 @@ function unavailableHint(pkg: string, exitCode: number, runner: PackageRunner): 
 
 const NPM_FETCH_ERROR =
   /^npm (?:ERR!|error) code (?:E401|E403|E404|ETARGET|ENOTCACHED|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT)$/i;
+const NPM_HTTP_ERROR_CODE = /^npm (?:ERR!|error) code E(429|5\d\d)$/i;
+const NPM_HTTP_FETCH_ERROR = /^npm (?:ERR!|error) (\d{3}) .+ - GET https?:\/\/\S+$/i;
 const NPM_BIN_ERROR = /^npm (?:ERR!|error) could not determine executable to run$/i;
 const CMD_NPX_ERROR = /^'npx\.cmd' is not recognized as an internal or external command,?$/i;
 
 /** Match package runner diagnostics. A generic error or exit code can come from the exporter itself. */
-function reportsPackageUnavailable(stderr: string, pkg: string): boolean {
-  return stripVTControlCharacters(stderr)
+function reportsPackageUnavailable(stderr: string, pkg: string, runner: PackageRunner): boolean {
+  const lines = stripVTControlCharacters(stderr)
     .split(/\r?\n/)
-    .some((line) => {
-      const text = line.trim();
-      return (
-        NPM_FETCH_ERROR.test(text) ||
-        NPM_BIN_ERROR.test(text) ||
-        CMD_NPX_ERROR.test(text) ||
-        text === `error: ${pkg} failed to resolve` ||
-        text.startsWith("error: could not determine executable to run for package ")
-      );
-    });
+    .map((line) => line.trim());
+  if (runner === "bunx") {
+    const packageName = /^((?:@[\w.-]+\/)?[\w.-]+)(?:@.+)?$/.exec(pkg)?.[1] ?? pkg;
+    return (
+      lines.includes(`error: ${pkg} failed to resolve`) ||
+      lines.includes(`error: could not determine executable to run for package ${packageName}`)
+    );
+  }
+
+  return lines.some((line) => {
+    if (NPM_FETCH_ERROR.test(line) || NPM_BIN_ERROR.test(line) || CMD_NPX_ERROR.test(line)) {
+      return true;
+    }
+    const status = NPM_HTTP_ERROR_CODE.exec(line)?.[1];
+    return (
+      status !== undefined && lines.some((line) => NPM_HTTP_FETCH_ERROR.exec(line)?.[1] === status)
+    );
+  });
 }
 
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */
@@ -80,6 +90,7 @@ export function runExport(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
   const invocation = exportInvocation(args, env);
+  const runner = findPackageRunner(env.PATH ?? env.Path);
   return new Promise((resolve) => {
     let spawnFailed = false;
     let stderr = "";
@@ -105,10 +116,8 @@ export function runExport(
       if (spawnFailed) return;
       stderr += stderrDecoder.end();
       const exitCode = code ?? 1;
-      if (exitCode !== 0 && reportsPackageUnavailable(stderr, invocation.pkg)) {
-        console.error(
-          unavailableHint(invocation.pkg, exitCode, findPackageRunner(env.PATH ?? env.Path)),
-        );
+      if (exitCode !== 0 && reportsPackageUnavailable(stderr, invocation.pkg, runner)) {
+        console.error(unavailableHint(invocation.pkg, exitCode, runner));
       }
       resolve(exitCode);
     });

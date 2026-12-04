@@ -1213,10 +1213,10 @@ export function frameworkInventoryReport(options: {
 
 /**
  * What `flisk resource <name> --json` reports. `action` is `registered` for a directory that already had a
- * service.json. `port` is null for an SDK. `discovered` is whether discovery.paths covers `path`, so `flisk up` starts it.
+ * service.json, and `would-create` is a `--dry-run` that wrote nothing. `port` is null for an SDK. `discovered` is whether discovery.paths covers `path`, so `flisk up` starts it.
  */
 export interface ResourceReport {
-  action: "created" | "registered";
+  action: "created" | "registered" | "would-create";
   name: string;
   type: string;
   stack: string;
@@ -1225,6 +1225,8 @@ export interface ResourceReport {
   framework: string | null;
   language: string | null;
   discovered: boolean;
+  /** The route prefix a frontend is served on (--base-path), normalized with a leading slash. */
+  basePath?: string;
   /** Non-fatal notes, such as a stack name that looks like a typo of an existing one (#4378). */
   warnings?: string[];
 }
@@ -1249,12 +1251,19 @@ function registrationReport(
         : type === "frontend"
           ? DEFAULT_FRONTEND_FRAMEWORK
           : null;
+  const { basePath: _requestedBasePath, ...rest } = report;
+  // The manifest holds the effective prefix: a preserved one, an override, or none after --base-path "".
+  const basePath =
+    type === "frontend" && typeof manifest.basePath === "string" && manifest.basePath
+      ? manifest.basePath
+      : undefined;
   return {
-    ...report,
+    ...rest,
     type,
     language,
     framework,
     port: typeof manifest.port === "number" && manifest.port > 0 ? manifest.port : null,
+    ...(basePath ? { basePath } : {}),
   };
 }
 
@@ -2152,6 +2161,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             finalResourcePath,
             readDiscoveryPaths(projectRoot),
           ),
+          ...(basePath ? { basePath } : {}),
           ...(stackNote ? { warnings: [stackNote] } : {}),
         };
         return {
@@ -2170,6 +2180,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         ),
       );
       console.log(chalk.gray(`  Path:  ${finalResourcePath}`));
+      if (resource.basePath) console.log(chalk.gray(`  Route: ${resource.basePath}`));
 
       if (stackNote) console.log(chalk.yellow(`\n⚠️  ${stackNote}`));
 
@@ -2240,7 +2251,10 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         console.log(
           "\nNo files were written or ports reserved. Run again without --dry-run to apply.",
         );
-        return { data: { dryRun: true, resource, files, directories } };
+        // A preview writes nothing, so a resource it would create is not reported as created.
+        const planned: ResourceReport =
+          resource.action === "created" ? { ...resource, action: "would-create" } : resource;
+        return { data: { dryRun: true, resource: planned, files, directories } };
       };
 
       // Handle existing resource registration

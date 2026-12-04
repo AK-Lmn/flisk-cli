@@ -907,12 +907,18 @@ function registrationReport(report, manifest) {
             : type === "frontend"
                 ? DEFAULT_FRONTEND_FRAMEWORK
                 : null;
+    const { basePath: _requestedBasePath, ...rest } = report;
+    // The manifest holds the effective prefix: a preserved one, an override, or none after --base-path "".
+    const basePath = type === "frontend" && typeof manifest.basePath === "string" && manifest.basePath
+        ? manifest.basePath
+        : undefined;
     return {
-        ...report,
+        ...rest,
         type,
         language,
         framework,
         port: typeof manifest.port === "number" && manifest.port > 0 ? manifest.port : null,
+        ...(basePath ? { basePath } : {}),
     };
 }
 /** The historical frontend listing: id, display name, kind, verification, command. */
@@ -1625,6 +1631,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
                             : null)),
                 language: backendLanguage?.id ?? null,
                 discovered: isPathDiscovered(projectRoot, finalResourcePath, readDiscoveryPaths(projectRoot)),
+                ...(basePath ? { basePath } : {}),
                 ...(stackNote ? { warnings: [stackNote] } : {}),
             };
             return {
@@ -1638,6 +1645,8 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         console.log(chalk.gray(`  Stack: ${stackName}`));
         console.log(chalk.gray(`  Port: ${resource.port || (resource.type === DATABASE_RESOURCE_TYPE ? "N/A (database)" : resource.type === "sdk" ? "N/A (SDK)" : "N/A")}`));
         console.log(chalk.gray(`  Path:  ${finalResourcePath}`));
+        if (resource.basePath)
+            console.log(chalk.gray(`  Route: ${resource.basePath}`));
         if (stackNote)
             console.log(chalk.yellow(`\n⚠️  ${stackNote}`));
         if (options.port !== undefined &&
@@ -1690,7 +1699,9 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             for (const file of files)
                 console.log(`  ${file.action}  ${file.path}`);
             console.log("\nNo files were written or ports reserved. Run again without --dry-run to apply.");
-            return { data: { dryRun: true, resource, files, directories } };
+            // A preview writes nothing, so a resource it would create is not reported as created.
+            const planned = resource.action === "created" ? { ...resource, action: "would-create" } : resource;
+            return { data: { dryRun: true, resource: planned, files, directories } };
         };
         // Handle existing resource registration
         if (updatedServiceJson) {

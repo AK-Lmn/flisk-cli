@@ -33,7 +33,7 @@ describe("plan cluster interface", () => {
     const root = createTempDir();
     const mkWorker = (name: string, healthCheckPath?: string) =>
       makeResource(name, "worker", { command: "node worker.js", port: 6000, healthCheckPath });
-    const result = planNativeRun([mkWorker("jobs"), mkWorker("monitored", "/health")], root);
+    const result = planNativeRun([mkWorker("jobs"), mkWorker("monitored", "/health")], {}, root);
     expect(result.errors).toEqual([]);
     expect(result.services[0]).toMatchObject({
       port: undefined,

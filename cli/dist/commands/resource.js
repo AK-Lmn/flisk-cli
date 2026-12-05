@@ -482,6 +482,9 @@ export function createPackageJson(name, type, frameworkId, prismaEnabled = false
             typecheck: "tsc -p tsconfig.test.json --noEmit",
             lint: "biome check .",
             "lint:fix": "biome check . --write",
+            ...(drizzleEnabled
+                ? { "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate" }
+                : {}),
         },
         dependencies: {
             ...(isFrontend ? {} : (backendFramework?.dependencies ?? { hono: "^4.0.0" })),
@@ -1938,6 +1941,9 @@ This file contains the resource configuration for Flisk.
         if (prismaEnabled && resourceType === "backend") {
             serviceJson.dependsOn = [`${resourceName}-migrator`];
         }
+        else if (drizzleEnabled && !options.local) {
+            serviceJson.dependsOn = ["postgres"];
+        }
         // A frontend is wired to the first backend already in its stack, so its starter can call that API out of the box.
         const frontendBackendName = resourceType === "frontend"
             ? allResources.find((resource) => resource.stack === stackName && resource.type === "backend")?.name
@@ -2290,6 +2296,10 @@ This file contains the resource configuration for Flisk.
         console.log(chalk.gray(`  ${installHint}`));
         if (!needsLocalScaffold)
             console.log(chalk.gray(`  flisk up ${stackName}`));
+        if (drizzleEnabled) {
+            console.log(chalk.gray("  Define tables in src/schema.ts, then run `bun run db:generate`."));
+            console.log(chalk.gray("  Once PostgreSQL is reachable, set DATABASE_URL and run `bun run db:migrate` from this resource directory."));
+        }
         return report("created");
     };
     // Which platform services a project starts follows its resources (#2963), so a new resource can change the generated

@@ -269,9 +269,22 @@ export function assertInfraPresetOptions(
       ["Drop --port; other services reach it on the Docker network by its name"],
     );
   }
-  if (options.image !== undefined && !/^[A-Za-z0-9._/:@-]+$/.test(options.image)) {
+  assertResourceImage(options.image);
+}
+
+// Docker repository paths are lowercase. Registry hosts and tags may contain uppercase letters.
+const IMAGE_PATH_COMPONENT = "[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*";
+const REGISTRY_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?";
+const IMAGE_REGISTRY = `(?:${REGISTRY_LABEL}(?:\\.${REGISTRY_LABEL})*|\\[[A-Fa-f0-9:]+\\])(?::[0-9]+)?`;
+const IMAGE_REFERENCE = new RegExp(
+  `^(?:${IMAGE_REGISTRY}/)?${IMAGE_PATH_COMPONENT}(?:/${IMAGE_PATH_COMPONENT})*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(?:@[A-Za-z][A-Za-z0-9]*(?:[+._-][A-Za-z][A-Za-z0-9]*)*:[A-Fa-f0-9]{32,})?$`,
+);
+
+function assertResourceImage(image: string | undefined): void {
+  // A terminal newline can satisfy JavaScript's $ anchor.
+  if (image !== undefined && (image.trim() !== image || !IMAGE_REFERENCE.test(image))) {
     throw new FliskError("--image must be an image reference such as ghcr.io/acme/app:1.0.", [
-      "Pass one image reference without spaces or line breaks",
+      "Use a lowercase repository name and provide a tag or digest only when it is complete",
     ]);
   }
 }
@@ -2402,6 +2415,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
 
       // Handle bring-your-own type
       if (resourceType === BRING_YOUR_OWN_TYPE) {
+        assertResourceImage(options.image);
         if (!options.dryRun) console.log(chalk.blue("\n📁 Creating bring-your-own resource..."));
 
         // Parse port option

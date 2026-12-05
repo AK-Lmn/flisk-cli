@@ -498,6 +498,15 @@ describe("argument building", () => {
     });
   });
 
+  it("enforces the published resource name length limit at runtime", () => {
+    const name = "a".repeat(MAX_NAME_LENGTH);
+    expect(resourceCreateArgs.build({ name })).toContain(name);
+    const tooLong = "a".repeat(MAX_NAME_LENGTH + 1);
+    expect(() => resourceCreateArgs.build({ name: tooLong })).toThrow(
+      validateResourceName(tooLong).error,
+    );
+  });
+
   it("builds stack_assign arguments with one --resources= per name", () => {
     expect(stackAssignArgs.build({ stack: "shop", resources: ["api", "web"] })).toEqual([
       "stack",

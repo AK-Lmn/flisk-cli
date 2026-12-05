@@ -11,7 +11,11 @@ beforeEach(() => {
 
 import { FliskError } from "../../../utils/errors.js";
 import { PROJECT_TEMPLATES } from "../../../utils/project-templates.js";
-import { KEBAB_CASE_REGEX, validateResourceName } from "../../../utils/validation.js";
+import {
+  KEBAB_CASE_REGEX,
+  MAX_NAME_LENGTH,
+  validateResourceName,
+} from "../../../utils/validation.js";
 
 import {
   buildLogsArgs,
@@ -483,12 +487,15 @@ describe("argument building", () => {
     }
   });
 
-  it("publishes the CLI's kebab-case rule as the name schema's pattern", () => {
+  it("publishes the CLI's kebab-case pattern and name length limit", () => {
     const tool = createFliskTools(async () => ({ exitCode: 0, stdout: "", stderr: "" })).find(
       (t) => t.name === "resource_create",
     );
-    const schema = tool?.inputSchema as { properties: { name: { pattern?: string } } };
-    expect(schema.properties.name.pattern).toBe(KEBAB_CASE_REGEX.source);
+    expect(tool?.inputSchema).toMatchObject({
+      properties: {
+        name: { pattern: KEBAB_CASE_REGEX.source, maxLength: MAX_NAME_LENGTH },
+      },
+    });
   });
 
   it("builds stack_assign arguments with one --resources= per name", () => {

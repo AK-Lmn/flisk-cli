@@ -77,9 +77,10 @@ async function resolveResourceUrl(name: string): Promise<string> {
       "Run `flisk resources` to list all resources",
     ]);
   }
-  if (resource.type !== "mcp" && resource.type !== "agent") {
+  const type = resource.config?.appType ?? resource.type;
+  if (type !== "mcp" && type !== "agent") {
     throw new FliskError(
-      `Resource "${name}" is of type "${resource.type}", not an MCP server`,
+      `Resource "${name}" is of type "${type ?? "unknown"}", not an MCP server`,
       ["Pass an MCP or agent resource name, or use the server's full URL"],
       2,
     );

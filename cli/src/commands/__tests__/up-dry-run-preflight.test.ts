@@ -197,61 +197,28 @@ describe("flisk up --dry-run preflight (native runtime)", () => {
 });
 
 describe("flisk up --dry-run --json with profiles (#355)", () => {
-  it("includes skipped services with their profiles when --profile is omitted", async () => {
-    const apiPort = await freePort();
-    const workerPort = await freePort();
-    const root = createTempProject({
-      resources: {
-        api: {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node server.js",
-          port: apiPort,
+  it.each([{ active: false }, { active: true }])(
+    "reports profile selection (active: $active)",
+    async ({ active }) => {
+      const service = { appType: "backend", schemaVersion: 1, command: "node server.js" };
+      const root = createTempProject({
+        resources: {
+          api: { ...service, port: await freePort() },
+          "debug-worker": { ...service, port: await freePort(), profiles: ["debug"] },
         },
-        "debug-worker": {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node worker.js",
-          port: workerPort,
-          profiles: ["debug"],
-        },
-      },
-    });
-    const run = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
-    expect(run.status).toBe(0);
-    const envelope = parseEnvelope(run.stdout);
-    expect(envelope.data.services).toEqual(["api"]);
-    expect(envelope.data.skipped).toEqual([{ name: "debug-worker", profiles: ["debug"] }]);
-    expect(envelope.data.profiles).toBeUndefined();
-  });
-
-  it("includes active profiles and starts matching services when --profile is given", async () => {
-    const apiPort = await freePort();
-    const workerPort = await freePort();
-    const root = createTempProject({
-      resources: {
-        api: {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node server.js",
-          port: apiPort,
-        },
-        "debug-worker": {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node worker.js",
-          port: workerPort,
-          profiles: ["debug"],
-        },
-      },
-    });
-    const run = runFlisk(["up", "--dry-run", "--json", "--profile", "debug"], { cwd: root });
-    expect(run.status).toBe(0);
-    const envelope = parseEnvelope(run.stdout);
-    expect(envelope.data.profiles).toEqual(["debug"]);
-    expect(envelope.data.services).toEqual(["api", "debug-worker"]);
-    expect(envelope.data.skipped).toBeUndefined();
-  });
+      });
+      const args = ["up", "--dry-run", "--json"];
+      if (active) args.push("--profile", "debug");
+      const run = runFlisk(args, { cwd: root });
+      expect(run.status).toBe(0);
+      const { data } = parseEnvelope(run.stdout);
+      expect(data.services).toEqual(active ? ["api", "debug-worker"] : ["api"]);
+      expect(data.profiles).toEqual(active ? ["debug"] : undefined);
+      expect(data.skipped).toEqual(
+        active ? undefined : [{ name: "debug-worker", profiles: ["debug"] }],
+      );
+    },
+  );
 });
 
 describe("flisk up --wait --dry-run (#3696)", () => {
@@ -286,63 +253,5 @@ describe("flisk up --wait --dry-run (#3696)", () => {
     });
     expect(envelope.errors).toEqual([]);
     expect(hashTree(root)).toBe(before);
-  });
-});
-
-describe("flisk up --dry-run --json with profiles (#355)", () => {
-  it("includes skipped services with their profiles when --profile is omitted", async () => {
-    const apiPort = await freePort();
-    const workerPort = await freePort();
-    const root = createTempProject({
-      resources: {
-        api: {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node server.js",
-          port: apiPort,
-        },
-        "debug-worker": {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node worker.js",
-          port: workerPort,
-          profiles: ["debug"],
-        },
-      },
-    });
-    const run = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
-    expect(run.status).toBe(0);
-    const envelope = parseEnvelope(run.stdout);
-    expect(envelope.data.services).toEqual(["api"]);
-    expect(envelope.data.skipped).toEqual([{ name: "debug-worker", profiles: ["debug"] }]);
-    expect(envelope.data.profiles).toBeUndefined();
-  });
-
-  it("includes active profiles and starts matching services when --profile is given", async () => {
-    const apiPort = await freePort();
-    const workerPort = await freePort();
-    const root = createTempProject({
-      resources: {
-        api: {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node server.js",
-          port: apiPort,
-        },
-        "debug-worker": {
-          appType: "backend",
-          schemaVersion: 1,
-          command: "node worker.js",
-          port: workerPort,
-          profiles: ["debug"],
-        },
-      },
-    });
-    const run = runFlisk(["up", "--dry-run", "--json", "--profile", "debug"], { cwd: root });
-    expect(run.status).toBe(0);
-    const envelope = parseEnvelope(run.stdout);
-    expect(envelope.data.profiles).toEqual(["debug"]);
-    expect(envelope.data.services).toEqual(["api", "debug-worker"]);
-    expect(envelope.data.skipped).toBeUndefined();
   });
 });

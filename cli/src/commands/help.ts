@@ -251,6 +251,9 @@ export function showHelp(): void {
   printOptions([
     ["-v, --version", "Show the version number"],
     ["--verbose", "Show the error details that commands hide"],
+    ["--template <name>", "Create a project from a starter template"],
+    ["--project <dir>", "Directory to create the project in (default: the template name)"],
+    ["--reset", "Remove demo folders and their host dependencies, then exit"],
     ["-h, --help", "Show help"],
   ]);
   console.log();

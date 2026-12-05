@@ -60,11 +60,7 @@ describe("flisk config verify with service.local.json", () => {
 
     const jsonResult = runFlisk(["config", "verify", "--json"], { cwd: projectRoot });
     expect(jsonResult.status).toBe(1);
-    const envelope = parseEnvelope<{
-      valid: boolean;
-      errors: string[];
-      overrideErrors: string[];
-    }>(jsonResult.stdout);
+    const envelope = parseEnvelope(jsonResult.stdout);
     expect(envelope.data?.valid).toBe(false);
     expect(envelope.data?.overrideErrors).toEqual(
       expect.arrayContaining([
@@ -92,7 +88,7 @@ describe("flisk config verify with service.local.json", () => {
 
     const jsonResult = runFlisk(["config", "verify", "--json"], { cwd: projectRoot });
     expect(jsonResult.status).toBe(0);
-    const envelope = parseEnvelope<{ valid: boolean; overrideErrors: string[] }>(jsonResult.stdout);
+    const envelope = parseEnvelope(jsonResult.stdout);
     expect(envelope.data?.valid).toBe(true);
     expect(envelope.data?.overrideErrors).toEqual([]);
   }, 120_000);

@@ -65,14 +65,19 @@ export function checkNetworkPorts(
   const ports = resources.flatMap((resource) =>
     extraPortsOf(resource, lookup).map((port) => ({ resource, port })),
   );
-  const open = ports
-    .filter(({ port }) => !port.problem && !isLoopbackAddress(port.bind))
-    .map(({ resource, port }) => {
-      const via = port.publish
-        ? ` (${port.publish.variables.join(", ")}, ${port.publish.source === "environment" ? "set in the environment or .env" : "default in service.json"})`
-        : "";
-      return `${resource.name} ${port.address}${via}`;
-    });
+  const exposed = ports.filter(({ port }) => !port.problem && !isLoopbackAddress(port.bind));
+  const open = exposed.map(({ resource, port }) => {
+    const prefix = `${resource.name} ${port.address}`;
+    if (!port.publish) return prefix;
+    if (port.publish.variables.length === 0) {
+      return `${prefix} (extraPorts publish ${JSON.stringify(port.publish.template)} in ${filePath(projectRoot, resource)})`;
+    }
+    const source =
+      port.publish.source === "environment"
+        ? "set in the environment or .env"
+        : "default in service.json";
+    return `${prefix} (${port.publish.variables.join(", ")}, ${source})`;
+  });
   const bad = ports
     .filter(({ port }) => port.problem)
     .map(({ resource, port }) => `${resource.name} ${port.problem}`);
@@ -114,9 +119,18 @@ export function checkNetworkPorts(
     isWarning: true,
     message: sections.join("\n  "),
     fix: [
-      open.length > 0
-        ? 'Remove "bind": "0.0.0.0" from extraPorts, or start a "publish" default or .env value with 127.0.0.1:, to publish on this machine only'
+      exposed.some(({ port }) => !port.publish)
+        ? 'Remove "bind": "0.0.0.0" from extraPorts to publish on this machine only'
         : "",
+      exposed.some(({ port }) => port.publish && port.publish.variables.length > 0)
+        ? 'Use a loopback address such as 127.0.0.1:8080 in the "publish" default or environment value'
+        : "",
+      ...exposed
+        .filter(({ port }) => port.publish?.variables.length === 0)
+        .map(
+          ({ resource, port }) =>
+            `Set extraPorts "publish" to "127.0.0.1:${port.hostPort}" in ${filePath(projectRoot, resource)} for the ${port.protocol} port ${port.containerPort}`,
+        ),
       stale.length > 0
         ? "Recreate the container (flisk restart <resource>) so it picks up the declared bind"
         : "",

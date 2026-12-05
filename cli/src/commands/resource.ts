@@ -1351,7 +1351,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
   .argument("[name]", "Resource name (kebab-case)")
   .option(
     "-t, --type <type>",
-    "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk",
+    "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)",
     "backend",
   )
   .option(
@@ -1854,9 +1854,12 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         ]);
       }
       if (resourceType === "sdk" && !hasServiceJson) {
-        throw new FliskError(`No service.json in ${finalResourcePath}`, [
-          'Add one with "appType": "sdk", then run this again to register it',
-        ]);
+        throw new FliskError(
+          `--type sdk registers an existing package. Add a service.json in ${finalResourcePath} first.`,
+          [
+            'Create the package and give its service.json an "appType" of "sdk", then run this command again',
+          ],
+        );
       }
 
       const shouldRegisterExisting =

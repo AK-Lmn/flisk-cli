@@ -1290,8 +1290,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       },
       {
         flags: "--runtime <runtime>",
-        description:
-          "local (plain processes on your computer; default) or docker (Docker and Tilt)",
+        description: "Local processes (default: local) or Docker and Tilt (docker)",
       },
       {
         flags: "--frontend <id>",

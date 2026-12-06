@@ -1567,6 +1567,8 @@ async function upNativeRun(run: UpRun): Promise<void> {
       dependencies: nativeRun.dependencies,
       stackName: run.stackName ?? dryRunStack,
       only: run.options.only,
+      profiles: run.options.profile,
+      skipped: nativeProfiles.skipped,
       envFilePath,
       dryRun: run.options.dryRun,
       quiet: run.options.quiet,
@@ -2225,6 +2227,12 @@ function containerDryRun(run: UpRun): void {
       services: run.serviceNames,
       ...(run.options.only
         ? { requested: run.options.only, declaredDependencies: run.dependencyNames }
+        : {}),
+      ...(run.options.profile && run.options.profile.length > 0
+        ? { profiles: run.options.profile }
+        : {}),
+      ...(run.profileSelection && run.profileSelection.skipped.length > 0
+        ? { skipped: run.profileSelection.skipped }
         : {}),
       ...(run.unknownDependsOn.length > 0 ? { unknownDependsOn: run.unknownDependsOn } : {}),
       ...(run.unknownBackends.length > 0 ? { unknownBackendNames: run.unknownBackends } : {}),

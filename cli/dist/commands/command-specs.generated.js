@@ -686,7 +686,11 @@ export const COMMAND_SPECS = [
                 variadic: true,
             },
         ],
-        helpTexts: {},
+        helpTexts: {
+            after: [
+                "\nExamples:\n  flisk import --dry-run\n  flisk import ./my-app --yes\n  flisk import tiltfile --dry-run",
+            ],
+        },
         subcommands: [
             {
                 name: "compose",

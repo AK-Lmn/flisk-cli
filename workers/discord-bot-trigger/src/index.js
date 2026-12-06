@@ -1,17 +1,17 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 
-// Starts the Discord badge bot every 3 minutes. GitHub's own schedule can go hours
-// without firing, and contributors are told the bot answers within minutes.
+// Starts the Discord badge bot every 15 minutes. GitHub's own schedule can go hours
+// without firing, and contributors expect a reply the same quarter hour.
 // Once an hour it also starts the Cilytics collect (https://cilytics.flisk.si/), whose
 // hourly schedule in flisk-sh/cilytics went a whole afternoon without one run.
 
 const WORKFLOW = "https://api.github.com/repos/flisk-sh/flisk-cli/actions/workflows/discord-founding-role.yml/dispatches";
 
 // The hourly level sync is slow, so every other run only handles new claims. The timer fires on
-// minutes divisible by 3, so exactly one run in the window from minute 17 on does the sync.
+// minutes divisible by 15, so exactly one run in the window from minute 17 on does the sync.
 export const SYNC_MINUTE = 17;
-export const RUN_EVERY_MINUTES = 3;
+export const RUN_EVERY_MINUTES = 15;
 
 export const CILYTICS = "https://api.github.com/repos/flisk-sh/cilytics/actions/workflows/cilytics.yml/dispatches";
 

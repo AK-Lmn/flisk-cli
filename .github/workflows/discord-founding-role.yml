@@ -5,14 +5,14 @@ name: 🤖 BOT | Community | Discord founding role
 # Discord has no webhook for new messages, so this workflow polls.
 #
 # Cadence & dispatch source (#238):
-# - Triggered every 3 minutes via workflow_dispatch (20 runs/hour, 480 runs/day)
+# - Triggered every 15 minutes via workflow_dispatch (4 runs/hour, 96 runs/day)
 #   by the Cloudflare Worker in workers/discord-bot-trigger/
-#   (flisk-discord-bot-trigger, crons = ["*/3 * * * *"] in wrangler.toml,
+#   (flisk-discord-bot-trigger, crons = ["*/15 * * * *"] in wrangler.toml,
 #   maintained by the repository maintainers).
-# - 19 runs/hour pass claims_only=true (new seat claims only); 1 run/hour
-#   (the minute :18 UTC run) passes claims_only=false to also sync each seat
+# - 3 runs/hour pass claims_only=true (new seat claims only); 1 run/hour
+#   (the minute :30 UTC run) passes claims_only=false to also sync each seat
 #   holder's tier and belt roles.
-# - Runner usage: ~14 s median per run (~4.7 minutes/hour, ~112 runner minutes/day).
+# - Runner usage: GitHub rounds each job up to a whole minute, so 96 billed minutes/day.
 # - GitHub's own schedule trigger (cron: "17 * * * *") was removed because it
 #   did not fire reliably (0 scheduled runs observed) and is superseded by the
 #   Cloudflare Worker's hourly claims_only=false dispatch.

@@ -126,7 +126,7 @@
 			"job": "test-macos",
 			"tier": "test",
 			"required": false,
-			"reason": "The TypeScript unit suite on a clean macOS runner, so a test that only passes on Linux is caught when added (#2898)",
+			"reason": "The TypeScript unit suite on a clean macOS runner, weekly and on manual runs, so a test that only passes on Linux is caught within a week (#2898)",
 			"owner": "maintainers"
 		},
 		{
@@ -310,7 +310,7 @@
 			"job": "grant",
 			"tier": "bot",
 			"required": false,
-			"reason": "Dispatched every 3 minutes (20 runs/hour, ~112 runner minutes/day) by workers/discord-bot-trigger to grant Discord Founding Contributor roles for merged PR links in #start-here, with hourly tier/belt level sync at minute :18 UTC (#238)",
+			"reason": "Dispatched every 15 minutes (4 runs/hour, 96 billed minutes/day) by workers/discord-bot-trigger to grant Discord Founding Contributor roles for merged PR links in #start-here, with hourly tier/belt level sync at minute :30 UTC (#238)",
 			"owner": "maintainers"
 		},
 		{

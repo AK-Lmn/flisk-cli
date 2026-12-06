@@ -64,6 +64,24 @@
   "report_reasons": {
     "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove"
   },
+  "checks_green": {
+    "ignore": [
+      "🔎 Detect Changes",
+      "🛡️ Lint, typecheck, fuzz and schema",
+      "⚡ Quick checks",
+      "🍎 Test (macOS)",
+      "🧰 Repo script checks",
+      "🧪 Test",
+      "📝 PR test summary",
+      "📦 Pack CLI and published package smoke test",
+      "📦 Package Smoke Test",
+      "🔎 Published npm Package Audit",
+      "🔒 Dependency Audit",
+      "🛠️ Workflow Audit",
+      "🧐 PR summary review",
+      "📋 Summary"
+    ]
+  },
   "queue": {
     "main_duplicates": {
       "e2e-journeys.yml": "the push run checks main with the quickstart leg after a merge; the selector runs only suites with the main trigger and only when a path changed",

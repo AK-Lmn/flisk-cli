@@ -16,22 +16,22 @@ function recorder(status = 204, text = "") {
 
 test("most minutes only handle claims, on main", async () => {
   const { calls, fetchImpl } = recorder();
-  await startBot(at(3), "tok", fetchImpl);
+  await startBot(at(15), "tok", fetchImpl);
   assert.match(calls[0].url, /repos\/flisk-sh\/flisk-cli\/actions\/workflows\/discord-founding-role\.yml\/dispatches$/);
   assert.equal(calls[0].init.method, "POST");
   assert.equal(calls[0].init.headers.Authorization, "Bearer tok");
   assert.deepEqual(calls[0].body, { ref: "main", inputs: { claims_only: "true" } });
 });
 
-test("the run at minute 18 (the first on the 3-minute timer from 17) also runs the level sync", async () => {
+test("the run at minute 30 (the first on the 15-minute timer from 17) also runs the level sync", async () => {
   const { calls, fetchImpl } = recorder();
-  await startBot(at(18), "tok", fetchImpl);
+  await startBot(at(30), "tok", fetchImpl);
   assert.deepEqual(calls[0].body.inputs, { claims_only: "false" });
 });
 
 test("exactly one run an hour runs the level sync", async () => {
   let syncs = 0;
-  for (let minute = 0; minute < 60; minute += 3) {
+  for (let minute = 0; minute < 60; minute += 15) {
     const { calls, fetchImpl } = recorder();
     await startBot(at(minute), "tok", fetchImpl);
     if (calls[0].body.inputs.claims_only === "false") syncs++;
@@ -41,34 +41,34 @@ test("exactly one run an hour runs the level sync", async () => {
 
 test("a missing token fails loudly without calling GitHub", async () => {
   const { calls, fetchImpl } = recorder();
-  await assert.rejects(startBot(at(3), undefined, fetchImpl), /GITHUB_DISPATCH_TOKEN is not set/);
+  await assert.rejects(startBot(at(15), undefined, fetchImpl), /GITHUB_DISPATCH_TOKEN is not set/);
   assert.equal(calls.length, 0);
 });
 
 test("a GitHub error fails the run with its status", async () => {
   const { fetchImpl } = recorder(403, "nope");
-  await assert.rejects(startBot(at(3), "tok", fetchImpl), /GitHub answered 403: nope/);
+  await assert.rejects(startBot(at(15), "tok", fetchImpl), /GitHub answered 403: nope/);
 });
 
 test("Cilytics starts exactly once an hour, on its main branch", async () => {
   const starts = [];
-  for (let minute = 0; minute < 60; minute += 3) {
+  for (let minute = 0; minute < 60; minute += 15) {
     const { calls, fetchImpl } = recorder();
     if (await startCilytics(at(minute), "tok", fetchImpl)) starts.push({ minute, call: calls[0] });
     else assert.equal(calls.length, 0);
   }
   assert.equal(starts.length, 1);
-  assert.equal(starts[0].minute, 18);
+  assert.equal(starts[0].minute, 30);
   assert.match(starts[0].call.url, /repos\/flisk-sh\/cilytics\/actions\/workflows\/cilytics\.yml\/dispatches$/);
   assert.deepEqual(starts[0].call.body, { ref: "main" });
 });
 
 test("a Cilytics error fails its own promise with the status", async () => {
   const { fetchImpl } = recorder(404, "Not Found");
-  await assert.rejects(startCilytics(at(18), "tok", fetchImpl), /GitHub answered 404: Not Found/);
+  await assert.rejects(startCilytics(at(30), "tok", fetchImpl), /GitHub answered 404: Not Found/);
 });
 
-for (const [minute, expected] of [[3, 1], [18, 2]]) {
+for (const [minute, expected] of [[15, 1], [30, 2]]) {
   test(`the scheduled handler waits for every start at minute ${minute}`, async () => {
     const waited = [];
     const urls = [];
@@ -98,7 +98,7 @@ test("a failing Cilytics start does not stop the bot", async () => {
     return url.includes("cilytics") ? new Response("Not Found", { status: 404 }) : new Response(null, { status: 204 });
   };
   try {
-    worker.scheduled({ scheduledTime: at(18) }, { GITHUB_DISPATCH_TOKEN: "tok" }, { waitUntil: (p) => waited.push(p) });
+    worker.scheduled({ scheduledTime: at(30) }, { GITHUB_DISPATCH_TOKEN: "tok" }, { waitUntil: (p) => waited.push(p) });
     const results = await Promise.allSettled(waited);
     assert.deepEqual(results.map((r) => r.status), ["fulfilled", "rejected"]);
     assert.equal(urls.filter((u) => u.includes("discord-founding-role")).length, 1);
@@ -119,8 +119,8 @@ test("discord-founding-role.yml documents the worker cadence, runner budget, and
   assert.doesNotMatch(workflow, /^\s*schedule:/m);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /workers\/discord-bot-trigger/);
-  assert.match(workflow, /20 runs\/hour/);
-  assert.match(workflow, /112 runner minutes\/day/);
+  assert.match(workflow, /4 runs\/hour/);
+  assert.match(workflow, /96 billed minutes\/day/);
   assert.doesNotMatch(readme, /It is not in use/i);
-  assert.match(readme, /112 GitHub Actions runner minutes\/day/);
+  assert.match(readme, /96 billed GitHub Actions minutes\/day/);
 });

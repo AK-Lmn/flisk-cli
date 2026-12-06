@@ -6,7 +6,7 @@ on:
   merge_group:
   workflow_dispatch:
   schedule:
-    - cron: "0 6 * * 1" # weekly coverage badge refresh
+    - cron: "0 6 * * 1" # weekly: the macOS tests and the coverage badge
 
 permissions:
   contents: read
@@ -228,13 +228,14 @@ jobs:
           extra_args: --only-verified
 
   # The same unit suite on a clean macOS runner (#2898): a test that only passes on Linux (a real ~/.flisk cache, a tool on PATH,
-  # a fixed port) is caught when it is added, not on a contributor's laptop. No Tilt (the Linux-only setup action), so the
+  # a fixed port) is caught within a week, not on a contributor's laptop. Weekly and manual runs only: on every pull request it
+  # was about 10 macOS minutes a run. No Tilt (the Linux-only setup action), so the
   # Tilt-gated tests skip here and still run in the Linux job. Not required until it has been green for a while.
   test-macos:
     name: 🍎 Test (macOS)
     runs-on: macos-latest
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -245,7 +246,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 2 # a queue entry is diffed against its first parent
       - uses: ./.github/actions/setup-bun # zizmor: ignore[self-repository] composite action resolves from this commit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -253,37 +253,8 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Build the CLI (the e2e-style tests spawn cli/bin/flisk.js, which imports dist/)
         run: bun run build
-      # A pull request or queue entry runs the unit tests its change can affect, not the whole suite (scripts/ci/select-unit-tests.sh decides, and
-      # falls back to everything for any change outside cli/src and cli/dist); manual and scheduled runs run everything.
-      - name: Choose the unit tests for this event
-        id: select
-        working-directory: .
-        env:
-          EVENT: ${{ github.event_name }}
-        run: scripts/ci/select-unit-tests.sh "$RUNNER_TEMP/unit-select"
       - name: Run TypeScript unit tests
-        if: ${{ steps.select.outputs.mode != 'selected' }}
         run: bun run test
-      - name: Run the unit tests this queue entry affects
-        if: ${{ steps.select.outputs.mode == 'selected' }}
-        shell: bash
-        env:
-          SELECT_DIR: ${{ runner.temp }}/unit-select
-        run: |
-          related=()
-          while IFS= read -r line || [ -n "$line" ]; do
-            if [ -n "$line" ]; then related+=("$line"); fi
-          done < "$SELECT_DIR/related.txt"
-          files=()
-          while IFS= read -r line || [ -n "$line" ]; do
-            if [ -n "$line" ]; then files+=("$line"); fi
-          done < "$SELECT_DIR/files.txt"
-          status=0
-          # The tests that import a changed file, then the test files picked by name: the ones that start the built CLI (they run
-          # cli/dist as a child process, which the import graph cannot see) and the ones that read a changed docs, workflow or script file.
-          if [ "${#related[@]}" -gt 0 ]; then bun run test:related "${related[@]}" || status=$?; fi
-          if [ "${#files[@]}" -gt 0 ]; then bun run test:files "${files[@]}" || status=$?; fi
-          exit "$status"
 
   # The repo's shell, static and Node script checks do not need the CLI build, coverage output or Docker. Running them here
   # keeps the 38 to 45 s `make test-shell` step off the Test job's critical path (#3836).

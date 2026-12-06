@@ -1224,7 +1224,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--runtime <runtime>",
-                description: "local (plain processes on your computer; default) or docker (Docker and Tilt)",
+                description: "Local processes (default: local) or Docker and Tilt (docker)",
             },
             {
                 flags: "--frontend <id>",

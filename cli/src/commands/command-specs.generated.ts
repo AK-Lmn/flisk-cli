@@ -1051,7 +1051,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "-t, --type <type>",
         description:
-          "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk",
+          "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)",
         defaultValue: "backend",
       },
       {

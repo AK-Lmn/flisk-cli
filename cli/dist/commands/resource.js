@@ -1000,7 +1000,7 @@ export function resourceNoInputError(cause, typed, prompt = "stack") {
 export const resourceCommand = addResourceListHint(addYesOption(new Command("resource")))
     .description("Create a new resource (service) from scratch, or register an existing one")
     .argument("[name]", "Resource name (kebab-case)")
-    .option("-t, --type <type>", "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk", DEFAULT_RESOURCE_TYPE)
+    .option("-t, --type <type>", "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)", DEFAULT_RESOURCE_TYPE)
     .option("--framework <id>", "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3 (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq; storage minio (default); mail mailpit (default); payment stripe-mock (default)")
     .option("--frameworks", "List registered frameworks for the resource type and exit (--type frontend, --type backend, --type database, --type queue, --type storage, --type mail, --type payment)")
     .option("--language <id>", "Backend language: bun (default), python, go, rust, node")
@@ -1403,8 +1403,8 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             ]);
         }
         if (resourceType === "sdk" && !hasServiceJson) {
-            throw new FliskError(`No service.json in ${finalResourcePath}`, [
-                'Add one with "appType": "sdk", then run this again to register it',
+            throw new FliskError(`--type sdk registers an existing package. Add a service.json in ${finalResourcePath} first.`, [
+                'Create the package and give its service.json an "appType" of "sdk", then run this command again',
             ]);
         }
         const shouldRegisterExisting = options.registerExisting ||

@@ -66,7 +66,15 @@ export function checkNativeCommands(
     };
   }
   const fromScripts = missing.filter((finding) => finding.script !== undefined);
-  const guidance = [...new Set(fromScripts.map((finding) => installGuidance(finding.program)))];
+  const guidance = [
+    ...new Set(
+      fromScripts.map((finding) =>
+        finding.install
+          ? `Run \`${finding.install}\` in the ${finding.name} folder.`
+          : installGuidance(finding.program),
+      ),
+    ),
+  ];
   return {
     name: "Service commands",
     didPass: false,

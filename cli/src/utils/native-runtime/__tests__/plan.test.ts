@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { delimiter } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, makeResource } from "../../../test-support/index.js";
 import {
@@ -286,6 +286,41 @@ describe("findMissingPrograms", () => {
         () => JSON.stringify({ scripts: { dev: "bun run --watch src/index.ts" } }),
       ),
     ).toEqual([{ name: "shop-api", program: "bun", script: "dev" }]);
+  });
+});
+
+describe("findMissingPrograms and node_modules/.bin (#474)", () => {
+  const bunOnly = (program: string) => (program === "bun" ? "/usr/bin/bun" : null);
+  const plan = basePlan({ name: "web", cwd: "/p/web", command: "bun run dev" });
+  const pkg = () => JSON.stringify({ scripts: { dev: "vite" }, devDependencies: { vite: "1" } });
+  const having = (...paths: string[]) => {
+    const present = new Set(paths.map((path) => join(path)));
+    return (path: string) => present.has(path);
+  };
+
+  it("finds a script program installed in the service directory or a parent", () => {
+    for (const bin of ["/p/web/node_modules/.bin/vite", "/p/node_modules/.bin/vite"]) {
+      expect(findMissingPrograms([plan], bunOnly, having(bin), pkg)).toEqual([]);
+    }
+  });
+
+  it("says to install dependencies when the service has none installed", () => {
+    expect(findMissingPrograms([plan], bunOnly, having(), pkg)).toEqual([
+      { name: "web", program: "vite", script: "dev", install: "bun install" },
+    ]);
+  });
+
+  it("still reports a program that is neither local nor on PATH", () => {
+    expect(findMissingPrograms([plan], bunOnly, having("/p/web/node_modules"), pkg)).toEqual([
+      { name: "web", program: "vite", script: "dev" },
+    ]);
+  });
+
+  it("does not look in node_modules for the service command itself", () => {
+    const direct = basePlan({ name: "web", cwd: "/p/web", command: "vite" });
+    expect(
+      findMissingPrograms([direct], bunOnly, having("/p/web/node_modules/.bin/vite"), pkg),
+    ).toEqual([{ name: "web", program: "vite" }]);
   });
 });
 

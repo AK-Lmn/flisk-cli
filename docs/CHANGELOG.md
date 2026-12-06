@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk up` and `flisk doctor` find a program a package script starts (such as `vite`) in `node_modules/.bin`, so a new `flisk create` project starts after its install steps. When dependencies are missing they say which install to run (#474).
+
 ## 1.4.80 (2026-12-06)
 
 - `flisk project --config-file` reports malformed or invalid input as `CONFIG_INVALID` with the source filename and saves no new project files before validation. Valid legacy phase settings are normalized and extra input fields are retained (#299, #300).

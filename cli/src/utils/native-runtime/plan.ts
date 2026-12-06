@@ -21,7 +21,11 @@ import {
   nativeContainerName,
 } from "../native-container.js";
 import { paramsOf } from "../native-service.js";
-import { programsForServiceCommand } from "../package-script-programs.js";
+import {
+  hasLocalBin,
+  pendingInstall,
+  programsForServiceCommand,
+} from "../package-script-programs.js";
 import { findProjectRoot } from "../paths.js";
 import {
   healthCheckPathOf,
@@ -449,15 +453,16 @@ export function resolvePlanLateValues(
 /**
  * Services whose command starts a program that is not on PATH, including programs started by a package-manager
  * script one level into the service's own package.json (#4680). A relative path such as ./bin/api is checked in the
- * service directory. `script` is set when the program came from a `scripts.<name>` entry.
+ * service directory. `script` is set when the program came from a `scripts.<name>` entry; such a program may also
+ * come from node_modules/.bin, and `install` is set when the service's dependencies are not installed yet (#474).
  */
 export function findMissingPrograms(
   plans: readonly NativeServicePlan[],
   find: (program: string) => string | null = findOnPath,
   exists: (path: string) => boolean = existsSync,
   readFile?: (path: string) => string,
-): Array<{ name: string; program: string; script?: string }> {
-  const missing: Array<{ name: string; program: string; script?: string }> = [];
+): Array<{ name: string; program: string; script?: string; install?: string }> {
+  const missing: Array<{ name: string; program: string; script?: string; install?: string }> = [];
   const isMissing = (program: string, cwd: string): boolean =>
     !(program.includes("/")
       ? exists(isAbsolute(program) ? program : join(cwd, program))
@@ -480,9 +485,15 @@ export function findMissingPrograms(
       plan.command,
       readFile,
     )) {
-      if (script !== undefined && isMissing(scriptProgram, plan.cwd)) {
-        missing.push({ name: plan.name, program: scriptProgram, script });
-      }
+      if (script === undefined || !isMissing(scriptProgram, plan.cwd)) continue;
+      if (hasLocalBin(plan.cwd, scriptProgram, exists)) continue;
+      const install = pendingInstall(plan.cwd, plan.command, exists, readFile);
+      missing.push({
+        name: plan.name,
+        program: scriptProgram,
+        script,
+        ...(install ? { install } : {}),
+      });
     }
   }
   return missing;

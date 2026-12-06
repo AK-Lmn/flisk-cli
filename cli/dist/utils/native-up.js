@@ -172,14 +172,17 @@ export function nativeUpPreflight(selected, plan) {
             message: `${toolchainMismatches.map(describeToolchainFinding).join("\n")}\nSwitch to that version with your version manager, or change "toolchain" in the service.json.`,
         });
     }
-    for (const { name, program, script } of findMissingPrograms(plan.services)) {
+    const cwds = new Map(plan.services.map((service) => [service.name, service.cwd]));
+    for (const { name, program, script, install } of findMissingPrograms(plan.services)) {
         problems.push({
             code: "NATIVE_COMMAND_NOT_FOUND",
             // Nothing was started, so there is no exit code to report.
             failure: { name, exitCode: null, program },
             message: script === undefined
                 ? `service "${name}" runs ${program}, which is not installed (not found on PATH). Install it, or change "command" in its service.json.`
-                : `${name}: script "${script}" starts ${program}, which is not installed. ${installGuidance(program)}, or change the script in its package.json.`,
+                : install
+                    ? `${name}: script "${script}" starts ${program}, and the dependencies are not installed. Run \`${install}\` in ${cwds.get(name)}.`
+                    : `${name}: script "${script}" starts ${program}, which is not installed. ${installGuidance(program)}, or change the script in its package.json.`,
         });
     }
     return problems;

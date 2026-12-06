@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.81 (2026-12-06)
+
 - `flisk up` and `flisk doctor` find a program a package script starts (such as `vite`) in `node_modules/.bin`, so a new `flisk create` project starts after its install steps. When dependencies are missing they say which install to run (#474).
 
 ## 1.4.80 (2026-12-06)

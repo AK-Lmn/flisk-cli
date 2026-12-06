@@ -42,6 +42,7 @@ while IFS= read -r path; do
       source_changed=1
       [[ -f "$path" ]] && related+=("${path#cli/}") ;;
     cli/dist/*) source_changed=1 ;;
+    cli/README.md) mentions+=("$path" README.md) ;; # no test builds on it; only the ones that name it run
     cli/* | runtime/* | examples/* | tests/generated/* | tests/runtime-layout/* | package.json | bun.lock)
       full "the unit tests build on $path" ;;
     *)

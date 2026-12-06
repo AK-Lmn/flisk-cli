@@ -155,3 +155,15 @@ test("a commit with no parent to diff against runs the full suite", () => {
   });
   assert.equal(readFileSync(out, "utf8").trim(), "mode=full");
 });
+
+test("a change to the CLI README runs only the test files that name it, not the full suite", () => {
+  const { run, mode, related, files } = queueEntry(
+    (d) => write(d, "cli/README.md", "changed\n"),
+    { EVENT: "pull_request" },
+    (d) => write(d, "cli/src/utils/__tests__/readme.test.ts", "readFileSync('cli/README.md');\n"),
+  );
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(mode, "mode=selected");
+  assert.deepEqual(related, []);
+  assert.deepEqual(files, ["src/utils/__tests__/readme.test.ts"]);
+});

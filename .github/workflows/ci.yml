@@ -323,10 +323,8 @@ jobs:
       - name: Run TypeScript unit tests with coverage
         if: ${{ steps.select.outputs.mode != 'selected' }}
         working-directory: cli
-        # Vitest reserves a CPU by default, leaving one worker on private two-CPU Linux runners.
-        # Pinned-Tilt full-coverage benchmark: 806s with that default, 340s with two workers (same 773 files).
-        # Keep every test, coverage report/floor and the ten-minute hang guard; use both runner CPUs instead.
-        run: bun run test:coverage --maxWorkers=2
+        # No --maxWorkers: public repo runners have 4 CPUs, so the old pin of 2 (made for private runners) left half idle.
+        run: bun run test:coverage
         env:
           FLISK_REQUIRE_TILT: '1'
       - name: Run the unit tests this queue entry affects
@@ -344,12 +342,12 @@ jobs:
           while IFS= read -r line || [ -n "$line" ]; do
             if [ -n "$line" ]; then files+=("$line"); fi
           done < "$SELECT_DIR/files.txt"
-          status=0
-          # The tests that import a changed file, then the test files picked by name: the ones that start the built CLI (they run
-          # cli/dist as a child process, which the import graph cannot see) and the ones that read a changed docs, workflow or script file.
-          if [ "${#related[@]}" -gt 0 ]; then bun run test:related "${related[@]}" || status=$?; fi
-          if [ "${#files[@]}" -gt 0 ]; then bun run test:files "${files[@]}" || status=$?; fi
-          exit "$status"
+          # One Vitest run for both lists, so a file in both runs once. `related` takes the tests that import a changed file,
+          # and a test file passed to it selects itself: the picked-by-name ones start the built CLI (cli/dist as a child
+          # process, which the import graph cannot see) or read a changed docs, workflow or script file.
+          all=(${related[@]+"${related[@]}"} ${files[@]+"${files[@]}"})
+          if [ "${#all[@]}" -gt 0 ]; then bun run test:related "${all[@]}"; fi
+
       # The shell, static and Node script checks run in the parallel 🧰 Repo script checks job (#3836).
       # Fails when a high-risk area drops below its baseline in cli/coverage-baseline.json (the ratchet).
       - name: Coverage ratchet for high-risk areas

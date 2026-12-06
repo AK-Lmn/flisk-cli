@@ -30,9 +30,11 @@ export function checkRootOptionGates(rootOptions: DemoRootOptions): number | und
     console.error(chalk.red(`error: unknown option '${unknownOption}'`));
     return 1;
   }
-  if (reset && unexpectedOperand !== undefined) {
+  if (unexpectedOperand !== undefined) {
     console.error(
-      chalk.red(`error: too many arguments for --reset (unexpected '${unexpectedOperand}')`),
+      chalk.red(
+        `error: too many arguments for ${reset ? "--reset" : "demo"} (unexpected '${unexpectedOperand}')`,
+      ),
     );
     return 1;
   }

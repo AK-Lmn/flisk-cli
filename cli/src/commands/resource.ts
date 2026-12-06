@@ -127,7 +127,7 @@ import {
   SERVICE_MANIFEST_SCHEMA_URL,
   SERVICE_MANIFEST_SCHEMA_VERSION,
 } from "../utils/service-manifest.js";
-import { discoverResources } from "../utils/services.js";
+import { discoverResources, discoverServiceManifestPaths } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import { trimChars, trimEndChars, trimStartChars } from "../utils/trim-chars.js";
 import {
@@ -2992,7 +2992,15 @@ This file contains the resource configuration for Flisk.
           ),
         );
         console.log(chalk.gray("   Use --path to choose another folder."));
-      } else if (!isPathDiscovered(projectRoot, finalResourcePath, discoveryPaths)) {
+      } else if (
+        options.local
+          ? // A --local resource runs as a local process that `flisk up` finds by walking the project for
+            // service.json, so ask that same walk rather than matching discovery.paths (#114).
+            !discoverServiceManifestPaths(projectRoot).some(
+              (manifestPath) => resolve(manifestPath) === resolve(fullPath, "service.json"),
+            )
+          : !isPathDiscovered(projectRoot, finalResourcePath, discoveryPaths)
+      ) {
         console.log(
           chalk.yellow(
             `\n⚠️  ${finalResourcePath} is outside discovery.paths ${JSON.stringify(discoveryPaths)}, ` +

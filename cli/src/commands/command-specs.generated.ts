@@ -680,7 +680,11 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         variadic: true,
       },
     ],
-    helpTexts: {},
+    helpTexts: {
+      after: [
+        "\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
+      ],
+    },
     subcommands: [],
   },
   {

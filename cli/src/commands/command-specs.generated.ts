@@ -2346,7 +2346,9 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
           },
         ],
         arguments: [],
-        helpTexts: {},
+        helpTexts: {
+          after: ["\nExamples:\n  flisk distribute board\n  flisk distribute board --json"],
+        },
         subcommands: [],
       },
       {

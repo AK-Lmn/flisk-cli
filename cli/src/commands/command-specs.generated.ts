@@ -1466,7 +1466,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         name: "regenerate",
         path: ["config", "regenerate"],
-        description: "Regenerate all 4 master config files from .flisk/project.json",
+        description: "Regenerate the master config files from .flisk/project.json",
         aliases: [],
         hidden: false,
         hasAction: true,

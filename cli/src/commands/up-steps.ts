@@ -1423,7 +1423,11 @@ function upVersionFloor(run: UpRun): void {
       onFail: (message, status) =>
         run.emit?.({ ok: false }, [
           upError(
-            status === "mismatch" ? "FLISK_VERSION_MISMATCH" : "FLISK_VERSION_TOO_OLD",
+            status === "malformed"
+              ? "FLISK_VERSION_INVALID"
+              : status === "mismatch"
+                ? "FLISK_VERSION_MISMATCH"
+                : "FLISK_VERSION_TOO_OLD",
             message,
           ),
         ]),

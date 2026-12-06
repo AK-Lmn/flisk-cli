@@ -137,6 +137,7 @@ export const waitCommand = new Command("wait")
         };
         const result = await waitForServices(resources, services, timeoutSeconds, {
             snapshot,
+            mayBeStopped: deferred,
             fetchLogTails: async (names) => {
                 const report = await fetchUnhealthyReport(cliInvocation, projectRoot ?? process.cwd());
                 const wanted = new Set(names);

@@ -1570,7 +1570,11 @@ export const COMMAND_SPECS = [
                         variadic: false,
                     },
                 ],
-                helpTexts: {},
+                helpTexts: {
+                    after: [
+                        "\nExamples:\n  flisk config enable-infra monitoring --dry-run\n  flisk config enable-infra monitoring",
+                    ],
+                },
                 subcommands: [],
             },
             {
@@ -1609,7 +1613,11 @@ export const COMMAND_SPECS = [
                         variadic: false,
                     },
                 ],
-                helpTexts: {},
+                helpTexts: {
+                    after: [
+                        "\nExamples:\n  flisk config disable-infra monitoring --dry-run\n  flisk config disable-infra monitoring",
+                    ],
+                },
                 subcommands: [],
             },
         ],

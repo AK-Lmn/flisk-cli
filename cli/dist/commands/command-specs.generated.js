@@ -1751,7 +1751,11 @@ export const COMMAND_SPECS = [
                         defaultValue: "MAINTAINERS.md",
                     },
                 ],
-                helpTexts: {},
+                helpTexts: {
+                    after: [
+                        "\nExamples:\n  flisk maintainers check\n  flisk maintainers check docs/project/MAINTAINERS.md",
+                    ],
+                },
                 subcommands: [],
             },
         ],

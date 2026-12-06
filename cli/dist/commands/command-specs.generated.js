@@ -2375,7 +2375,9 @@ export const COMMAND_SPECS = [
                     },
                 ],
                 arguments: [],
-                helpTexts: {},
+                helpTexts: {
+                    after: ["\nExamples:\n  flisk repos list\n  flisk repos list --json"],
+                },
                 subcommands: [],
             },
             {

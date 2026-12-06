@@ -38,6 +38,8 @@ Every command and flag: [mega cheat sheet](../docs/cheat-sheet.md).
 
 `flisk agent sessions <resource> --watch` refreshes every two seconds. In a terminal it redraws the display and retries failed requests so it can recover after an agent restart. When stdout is piped or redirected, it appends snapshots without clear-screen escape codes and exits with status 1 on a failed request. `--watch` cannot be combined with `--json`.
 
+Choose only one output mode for `flisk networks`: `--raw`, `--json` or `--json-legacy`. Combining them exits with status 2. If `--json` is present, the error uses the versioned JSON envelope; otherwise it is printed on stderr.
+
 `flisk agent sessions <resource> --session-id <id>` accepts 1-128 ASCII letters, digits, hyphens or underscores. Invalid IDs are rejected before contacting the agent. Omit `--session-id` to list all sessions.
 
 `flisk networks --stack <name>` requires an existing stack name. An empty value, including `--stack "$STACK"` when `STACK` is unset, reports an error and exits with status 1. Omit `--stack` to list all stacks.

@@ -16,6 +16,7 @@ import { ProcessExitError } from "../../utils/errors.js";
 import { getHostPortPlan } from "../../utils/host-port-config.js";
 import { isProcessAlive, readNativeRunState } from "../../utils/native-runtime.js";
 import { discoverResourcesWithProblems } from "../../utils/services.js";
+import { tiltGetUiResources } from "../../utils/up-readiness/format.js";
 import { openUrl } from "../../utils/url-actions.js";
 import { findReadyFrontend, isFrontendReady, openCommand, openFirstFrontend } from "../open.js";
 
@@ -40,6 +41,10 @@ vi.mock("../../utils/colima.js", async (importOriginal) => ({
 vi.mock("../../utils/url-actions.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/url-actions.js")>()),
   openUrl: vi.fn(),
+}));
+vi.mock("../../utils/up-readiness/format.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/up-readiness/format.js")>()),
+  tiltGetUiResources: vi.fn(),
 }));
 vi.mock("../../utils/native-runtime.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/native-runtime.js")>()),
@@ -121,6 +126,8 @@ beforeEach(() => {
   vi.mocked(getHostPortPlan).mockClear().mockResolvedValue(PLAN);
   vi.mocked(readNativeRunState).mockReturnValue(null);
   vi.mocked(isProcessAlive).mockReturnValue(false);
+  // A started container stack answers on Tilt's port, so these cases wait for the frontend as a booting stack.
+  vi.mocked(tiltGetUiResources).mockResolvedValue('{"items":[]}');
 });
 
 afterEach(() => {

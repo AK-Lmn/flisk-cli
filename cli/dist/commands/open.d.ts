@@ -4,6 +4,12 @@ export interface FrontendTarget {
     name: string;
     url: string;
 }
+/**
+ * Container projects wait out the startup grace period once `flisk up` has started Tilt, which it
+ * records in the saved host-port plan, or while a Tilt answers. Native projects wait only while their
+ * supervisor is alive. Without either, nothing is coming up to wait for.
+ */
+export declare function shouldWaitForFrontend(projectRoot: string): Promise<boolean>;
 /** The frontends of the current project, with the URL each one is published under. */
 export declare function listFrontendTargets(projectRoot: string): Promise<FrontendTarget[]>;
 /** The frontends to act on: the named one, or every frontend when no name is given. */

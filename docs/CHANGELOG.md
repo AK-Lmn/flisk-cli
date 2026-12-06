@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.80 (2026-12-06)
+
 - `flisk project --config-file` reports malformed or invalid input as `CONFIG_INVALID` with the source filename and saves no new project files before validation. Valid legacy phase settings are normalized and extra input fields are retained (#299, #300).
 
 - Use forward slashes in service manifest and Dockerfile paths reported by configuration diagnostics on Windows.

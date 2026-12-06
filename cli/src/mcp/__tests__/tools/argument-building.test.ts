@@ -91,7 +91,7 @@ describe("argument building", () => {
     expect(() => upArgs.build({ profile: "heavy" })).toThrow("profile must be an array");
     expect(() => upArgs.build({ envFile: "" })).toThrow("envFile must be a non-empty path");
     expect(() => upArgs.build({ envFile: "-rf" })).toThrow("envFile must be a non-empty path");
-    expect(() => logsArgs.build({ tail: "5" })).toThrow("tail must be a positive integer");
+    expect(() => logsArgs.build({ tail: "5" })).toThrow("tail must be an integer from 1 to 10000");
     expect(() => logsArgs.build({ since: 5 })).toThrow("since must be a duration");
   });
   it("builds and validates logs arguments", () => {

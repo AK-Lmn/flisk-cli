@@ -26,6 +26,7 @@ import {
   DEFAULT_READY_TIMEOUT_MS,
   isChildRunning,
   missingProgramNote,
+  notReadyReason,
   probeServiceReady,
   reprobeFailureReason,
   sleep,
@@ -208,6 +209,7 @@ export class NativeSupervisor {
         }
         return false;
       }
+      service.lastFailedStatus = undefined;
       const ready = await waitForServiceReady(service.plan, {
         // Capture this process: a quick restart must not be mistaken for the one that survived the grace period.
         isAlive: () =>
@@ -219,6 +221,14 @@ export class NativeSupervisor {
         timeoutMs: Math.max(1, deadline - Date.now()),
         onStatus: (status) => {
           service.readyStatus = status;
+        },
+        onFailedStatus: (status) => {
+          if (service.child !== child || status === service.lastFailedStatus) return;
+          service.lastFailedStatus = status;
+          this.events.onNote?.(
+            service.plan.name,
+            `waiting for readiness: ${notReadyReason(service.plan, status)}`,
+          );
         },
         isFinished: () => service.isReady,
       });
@@ -307,6 +317,7 @@ export class NativeSupervisor {
                       service.gaveUp,
                       service.lastExitCode,
                       this.options.readyTimeoutMs,
+                      service.lastFailedStatus,
                     )
             ).replace("; see its output above", "");
             // Only a process that is still running with a failing probe is accepted; one that exited and waits for its restart blocks.

@@ -13,7 +13,7 @@ import { explainConfigFile } from "../utils/config-explain.js";
 import { applyMigrationPlan, buildMigrationPlan } from "../utils/config-migrate.js";
 import { PROJECT_JSON } from "../utils/constants.js";
 import { clearDiscoveryCache } from "../utils/discovery-context.js";
-import { checkDuplicateResourceNames, checkDuplicateResourcePorts, checkPrismaConsistency, } from "../utils/doctor-wiring.js";
+import { catchAllBasePathWarning, checkDuplicateBasePaths, checkDuplicateResourceNames, checkDuplicateResourcePorts, checkPrismaConsistency, } from "../utils/doctor-wiring.js";
 import { errorFactories, FliskError, requireProjectRoot, runCommand, showError, } from "../utils/errors.js";
 import { enforceFliskVersionGate } from "../utils/flisk-version-gate.js";
 import { runJsonCommand } from "../utils/json-command.js";
@@ -170,6 +170,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
         // starts broken with the cause only in its log (#3104); it is listed, never its would-be value.
         const duplicatePorts = checkDuplicateResourcePorts(projectRoot, resources);
         const unsetEnvRefs = unsetEnvReferences(projectRoot, resources);
+        const catchAllWarning = catchAllBasePathWarning(resources);
         const result = {
             ...verified,
             warnings: [
@@ -179,6 +180,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
                     ? []
                     : [`${duplicatePorts.message}\n    Fix: ${duplicatePorts.fix}`]),
                 ...unsetEnvRefs.map(unsetEnvWarning),
+                ...(catchAllWarning ? [catchAllWarning] : []),
                 ...(claudeGuardHookIsOrphaned(projectRoot)
                     ? [
                         ".claude/hooks/flisk-generated-guard.mjs exists but .claude/settings.json does not run it; add the hooks.PreToolUse entry from `flisk project` or delete the orphan script",
@@ -195,6 +197,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
         // so verify says the same.
         const graphErrors = [
             checkDuplicateResourceNames(projectRoot, resources),
+            checkDuplicateBasePaths(projectRoot, resources),
             checkDependsOnShape(projectRoot, resources),
             checkCircularDependencies(projectRoot, resources),
             checkServicePorts(projectRoot, resources),

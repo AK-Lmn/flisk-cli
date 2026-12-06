@@ -73,6 +73,15 @@ export function checkPublishedBindAddress(env = process.env, strict = false) {
 }
 export function checkEnvironmentVariables() {
     const projectRoot = findProjectRoot() ?? process.cwd();
+    // A container `flisk up` generates a missing .env with working defaults (completeEnvFile) before it starts containers.
+    // Native-only projects never get one, so an absent file is reported as not-yet-created rather than as a failure.
+    if (!existsSync(join(projectRoot, ".env"))) {
+        return {
+            name: "Environment Variables",
+            didPass: true,
+            message: ".env not created yet; a container flisk up writes it with generated defaults",
+        };
+    }
     const validation = validateEnvFile(projectRoot, {
         databaseKeys: projectNeedsDatabaseKeys(projectRoot),
         verdaccio: projectConfigEnablesVerdaccio(projectRoot),
@@ -82,9 +91,7 @@ export function checkEnvironmentVariables() {
             name: "Environment Variables",
             didPass: false,
             message: `Missing required env variables: ${validation.missing.join(", ")}`,
-            fix: existsSync(join(projectRoot, ".env"))
-                ? `Edit .env and set these values:\n    ${validation.missing.map((v) => `${v}=<value>`).join("\n    ")}`
-                : "No .env file yet. Run `flisk project` to create one with working defaults.",
+            fix: `Edit .env and set these values:\n    ${validation.missing.map((v) => `${v}=<value>`).join("\n    ")}`,
         };
     }
     if (validation.invalid.length > 0) {

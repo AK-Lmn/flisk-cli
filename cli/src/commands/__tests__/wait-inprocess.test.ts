@@ -145,6 +145,24 @@ describe("flisk wait (in-process)", () => {
     expect(run.stderr).toContain("TypeError: missing DATABASE_URL");
   });
 
+  it("reports a text timeout and each log hint once", async () => {
+    native.nativeServiceStates.mockReturnValue({
+      api: { status: "pending" },
+      web: { status: "pending" },
+    });
+    waitLogs.fetchUnhealthyReport.mockResolvedValue({
+      lines: [{ resource: "api", text: "still starting" }],
+      unhealthy: [],
+    });
+    const run = await runWait(["--timeout=1"]);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr.match(/Timed out after 1s/g)).toHaveLength(1);
+    expect(run.stderr.match(/flisk logs --service web/g)).toHaveLength(1);
+    expect(run.stderr).toContain("still starting");
+  });
+
   it("reports a timeout, naming the still-starting service and its last log lines", async () => {
     native.nativeServiceStates.mockReturnValue({
       api: { status: "pending", reason: "starting" },

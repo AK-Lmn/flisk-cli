@@ -110,7 +110,15 @@
 			"job": "quick-checks",
 			"tier": "gate",
 			"required": false,
-			"reason": "Spell check, docs checks (docs-only PRs included), the DCO sign-off check and the secret scan on pull requests, in one job (#3892)",
+			"reason": "Spell check, docs checks (docs-only PRs included) and the secret scan on pull requests, in one job (#3892)",
+			"owner": "maintainers"
+		},
+		{
+			"workflow": "ci.yml",
+			"job": "dco",
+			"tier": "gate",
+			"required": false,
+			"reason": "Checks commit sign-offs on pull requests and gates the CI Summary",
 			"owner": "maintainers"
 		},
 		{

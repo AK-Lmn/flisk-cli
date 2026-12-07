@@ -31,7 +31,7 @@ describe("networks output modes", () => {
         expect(envelope.data).toBeNull();
         expect(envelope.errors[0]?.code).toBe("USAGE");
         expect(envelope.errors[0]?.message).toContain("cannot be used with");
-        expect(result.stderr).toBe("");
+        expect(result.stderr).toContain("cannot be used with");
       } else {
         expect(result.stdout).toBe("");
         expect(result.stderr).toContain("cannot be used with");

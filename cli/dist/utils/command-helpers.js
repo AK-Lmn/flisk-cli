@@ -115,23 +115,22 @@ export function routeUsageErrorsToJson(command, hint) {
         // Every parse error is a usage error: an unknown command or option, a missing
         // argument or option value, extra arguments. The commands report their own value
         // errors with exit code 2, so a parser error must not exit 1 next to them (#4523).
-        let exitCode = err.exitCode && err.exitCode !== 1 ? err.exitCode : 2;
-        if (json && err.code === "commander.unknownCommand") {
-            // An unknown command is the conventional command failure, so its JSON envelope
-            // keeps exit 1; only the other parser errors were aligned with value errors (#4533).
-            exitCode = 1;
-        }
+        const exitCode = err.exitCode && err.exitCode !== 1 ? err.exitCode : 2;
         if (json) {
-            const { message, didYouMean } = splitDidYouMean(rewriteMessage(err.message));
+            const parsed = splitDidYouMean(rewriteMessage(err.message));
+            const raw = parsed.message.replace(/^error: /, "");
+            const message = raw.charAt(0).toUpperCase() + raw.slice(1);
             const suggestions = [
-                ...(didYouMean ? [didYouMean] : []),
+                ...(parsed.didYouMean ? [parsed.didYouMean] : []),
                 ...(err.code === "commander.excessArguments" && hint ? [hint] : []),
+                "Run flisk --help to see available commands.",
             ];
             const envelope = createMachineEnvelope(null, [
                 { code: "USAGE", message, ...(suggestions.length > 0 ? { suggestions } : {}) },
             ]);
             // Synchronous: a queued pipe write would be lost to process.exit() below.
             writeSync(1, `${JSON.stringify(envelope)}\n`);
+            writeSync(2, `${message}\n`);
         }
         process.exit(exitCode);
     });

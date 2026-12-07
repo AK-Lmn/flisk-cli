@@ -184,7 +184,7 @@ describe("flisk --help", () => {
     try {
       const res = runFlisk(["unknown-command-xyz"], { cwd: dir });
       expect(res.status).toBe(2);
-      expect(res.stderr).toContain("error: unknown command 'unknown-command-xyz'");
+      expect(res.stderr).toContain("Unknown command 'unknown-command-xyz'");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -195,7 +195,7 @@ describe("flisk --help", () => {
     try {
       const res = runFlisk(["help", "unknown-target-xyz"], { cwd: dir });
       expect(res.status).toBe(2);
-      expect(res.stderr).toContain("error: unknown command 'unknown-target-xyz'");
+      expect(res.stderr).toContain("Unknown command 'unknown-target-xyz'");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

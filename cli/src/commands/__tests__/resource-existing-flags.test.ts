@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommandInProcess } from "../../test-support/run-in-process.js";
@@ -33,6 +33,20 @@ function projectWithService(
 function readManifest(projectRoot: string, stack: string, name: string) {
   return readFileSync(join(projectRoot, "services", stack, name, "service.json"));
 }
+
+it.each([
+  { args: ["--health-path", "/ready"] },
+  { args: ["--no-proxy"] },
+  { args: ["--image", "nginx"] },
+  { args: ["--dockerfile", "./Dockerfile"] },
+  { args: ["--base-path", "/x"] },
+])("refuses ignored backend flags $args before writing", async ({ args }) => {
+  const root = createTempProject({ projectJson: projectJsonFixture("test") });
+  const result = await runResource(["api", "--type", "backend", ...args, "--json"], root);
+  expect(result.status).toBe(1);
+  expect(JSON.parse(result.stdout).errors[0].message).toContain(`${args[0]} can only be used`);
+  expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
+});
 
 describe("re-running resource on an existing resource (#178)", () => {
   beforeEach(() => {

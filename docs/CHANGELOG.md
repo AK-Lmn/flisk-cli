@@ -8,6 +8,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk agent sessions <resource> --session-id <id>` (and the `agent_sessions` MCP tool) now exit non-zero with `SESSION_NOT_FOUND` and suggest `flisk agent sessions <resource>` when the session id does not exist, and report `SESSION_LOOKUP_AMBIGUOUS` with recovery hints when a legacy agent returns an unverified empty 0-turn response alongside a truncated or unavailable `GET /sessions` list; generated `custom` agent templates now answer `GET /session` with `404` (`session_not_found`) for unknown ids and set `x-session-exists: true` on `200` responses so existing zero-turn sessions are always shown even past the 500-session list cap (#485).
 - `flisk open` now fails immediately when the target frontend is not part of the running stack (for example after `flisk up --only <other>`), naming the frontend and how to start it instead of waiting 120 s (#484).
 - `flisk wait` no longer reports ready while a service is stopped, for example after `flisk up --only`. It names the stopped services, and the success line counts only healthy ones (#481).
+- In local-process projects, `flisk wait` fails immediately if there is no running supervisor or active startup. Start `flisk up` first (#476).
 
 ## 1.4.81 (2026-12-06)
 

@@ -235,3 +235,42 @@ test("the landing page leaves room above the heading for the shared Flisk bar", 
   assert.match(html, /header\{position:absolute/);
   assert.match(html, /<main>\s*<div class="hero">\s*<h1>/);
 });
+
+// Runs the page's own inline script against a small fake DOM.
+async function pageScript() {
+  const html = await (await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} })).text();
+  const el = (extra) => ({ on: {}, addEventListener(type, fn) { this.on[type] = fn; }, ...extra });
+  const form = el({});
+  const textarea = el({ value: "", style: {}, scrollHeight: 40, form, setCustomValidity(m) { this.error = m; } });
+  const select = el({ value: "" });
+  const note = el({ textContent: "" });
+  const document = { querySelector: (q) => ({ textarea, select, ".note": note })[q] };
+  const script = html.slice(html.lastIndexOf("<script>") + 8, html.lastIndexOf("</script>"));
+  new Function("document", "addEventListener", "setInterval", script)(document, () => {}, () => {});
+  const submit = () => {
+    const sent = new Map();
+    form.on.formdata({ formData: sent });
+    return sent.get("q");
+  };
+  return { textarea, select, note, submit };
+}
+
+test("Plan, Back, then Build sends only what was typed", async () => {
+  const { textarea, select, submit } = await pageScript();
+  textarea.value = "A stopwatch app";
+  select.value = "Plan only, do not build yet: ";
+  assert.equal(submit(), "Plan only, do not build yet: A stopwatch app");
+  assert.equal(textarea.value, "A stopwatch app");
+  select.value = "";
+  assert.equal(submit(), "A stopwatch app");
+});
+
+test("a Plan request is limited so that chat receives all of it", async () => {
+  const { textarea, select, note } = await pageScript();
+  select.value = "Plan only, do not build yet: ";
+  textarea.value = "x".repeat(2000);
+  textarea.on.input();
+  assert.equal(textarea.maxLength + select.value.length, 2000);
+  assert.match(textarea.error, /Shorten your request/);
+  assert.match(note.textContent, /Limit: \d+ characters/);
+});

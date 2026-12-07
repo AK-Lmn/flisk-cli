@@ -50,9 +50,10 @@ linear-gradient(180deg,#fcfbf8 22%,#f7f7f7 30%,#cedbf9 38%,#93b2fb 46%,#6093ff 5
 h1{position:absolute;left:0;right:0;top:258px;font-size:52px;line-height:52px;font-weight:600;letter-spacing:-.04em;white-space:nowrap}
 .sub{position:absolute;left:16px;right:16px;top:322px;line-height:20px;color:#63635f}
 form{position:absolute;left:50%;transform:translateX(-50%);top:382px;width:659px;max-width:calc(100% - 24px);background:#fff;border-radius:28px;padding:12px;box-shadow:0 10px 30px #1c1c1c1a;text-align:left}
-textarea{display:block;width:100%;height:40px;border:0;outline:0;resize:none;background:none;color:inherit;font:16px/24px Figtree,ui-sans-serif,system-ui,sans-serif;padding:8px 8px 0}
+textarea{display:block;width:100%;height:40px;max-height:176px;overflow-y:auto;margin-bottom:4px;border:0;outline:0;resize:none;background:none;color:inherit;font:16px/24px Figtree,ui-sans-serif,system-ui,sans-serif;padding:8px 8px 0}
 textarea::placeholder{color:#6f6f6b}
 form:focus-within{box-shadow:0 10px 30px #1c1c1c33}
+.note{font-size:12px;color:#a33;padding:0 8px}
 .row{display:flex;align-items:center;gap:8px;height:32px}
 .ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;cursor:pointer;color:#77776f}
 .plus{box-shadow:0 0 0 1px #0000000f;margin-right:auto}
@@ -90,6 +91,7 @@ code{font:13px ui-monospace,Menlo,monospace;word-break:break-all}
 <a class="ic mic" href="https://chat.flisk.si/?voice=1" aria-label="Talk"><svg viewBox="0 0 16 16"><rect x="6" y="1.8" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.3"/></svg></a>
 <button class="ic send" aria-label="Build it"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
 </div>
+<p class="note" role="status"></p>
 </form>
 </div>
 <section id="mcp">
@@ -103,7 +105,10 @@ code{font:13px ui-monospace,Menlo,monospace;word-break:break-all}
 </main>
 <script>
 const t=document.querySelector("textarea");
-t.form.addEventListener("submit",()=>{const m=document.querySelector("select").value;if(m&&!t.value.startsWith(m))t.value=m+t.value});
+const s=document.querySelector("select"),n=document.querySelector(".note");
+const fit=()=>{const max=2000-s.value.length;t.maxLength=max;t.setCustomValidity(t.value.length>max?"Shorten your request to "+max+" characters.":"");n.textContent=t.value.length>=max?"Limit: "+max+" characters":"";t.style.height="40px";t.style.height=Math.max(40,t.scrollHeight)+"px"};
+t.addEventListener("input",fit);s.addEventListener("change",fit);addEventListener("pageshow",fit);
+t.form.addEventListener("formdata",e=>{e.formData.set("q",s.value+t.value)});
 t.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();t.form.requestSubmit()}});
 const w=["a landing page for my...","an online shop that sells...","a dashboard to track..."];let i=0;
 setInterval(()=>{t.placeholder="Ask Flisk to create "+w[++i%w.length]},2800);

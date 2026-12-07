@@ -218,6 +218,14 @@
 			"owner": "maintainers"
 		},
 		{
+			"workflow": "gel.yml",
+			"job": "source-integrity",
+			"tier": "gate",
+			"required": false,
+			"reason": "Detects placeholder replacements and near-total source deletions on pull requests",
+			"owner": "maintainers"
+		},
+		{
 			"workflow": "security-alert-issues.yml",
 			"job": "sync",
 			"tier": "bot",

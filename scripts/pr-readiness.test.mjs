@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluate, evidenceOf, render, SUMMARY_CHECK, testsReasonOf } from "./pr-readiness.mjs";
+import { evaluate, evidenceOf, render, SUMMARY_CHECK, testsReasonOf, uncheckedDod } from "./pr-readiness.mjs";
 
 const run = (name, conclusion = "SUCCESS", status = "COMPLETED") => ({ name, conclusion, status });
 const ready = () => ({
+	mergeable: "MERGEABLE",
 	isDraft: false,
 	body: "## Evidence\n\n`node --test` 3 passed\n",
 	files: ["scripts/a.test.mjs"],
@@ -15,6 +16,7 @@ const ready = () => ({
 	changesRequested: false,
 	approvals: 1,
 	closingIssues: [1],
+	openDod: [],
 	duplicates: [],
 	truncated: [],
 });
@@ -43,6 +45,18 @@ test("checks: red, cancelled, running and missing are not ready", () => {
 		assert.deepEqual(failing({ checks }), ["CI checks on this commit:fail"]);
 	for (const checks of [[], [run(SUMMARY_CHECK), run("🧪 Test", null, "IN_PROGRESS")]])
 		assert.deepEqual(failing({ checks }), ["CI checks on this commit:pending"]);
+});
+
+test("conflicts and unknown mergeability are not ready", () => {
+	assert.deepEqual(failing({ mergeable: "CONFLICTING" }), ["No merge conflicts:fail"]);
+	assert.deepEqual(failing({ mergeable: "UNKNOWN" }), ["No merge conflicts:pending"]);
+});
+
+test("closing an issue with unticked definition of done is not ready", () => {
+	assert.deepEqual(failing({ openDod: [{ number: 464, count: 7 }] }), ["Definition of done:fail"]);
+	const body = "## Acceptance criteria\n- [ ] ac\n## Definition of done (DoD)\n- [x] a\n- [ ] b\n### Later\n- [ ] c\n## Test plan\n- [ ] d\n";
+	assert.equal(uncheckedDod(body), 2);
+	assert.equal(uncheckedDod("no section"), 0);
 });
 
 test("a skipped test job and a cancelled non-required check do not block", () => {

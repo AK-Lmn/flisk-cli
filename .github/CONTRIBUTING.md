@@ -179,8 +179,10 @@ Do not bump the version in `package.json` or `cli/package.json`. CI opens a `Rel
 A pull request is merged only when all of these hold. Maintainers, bots and AI merge passes use the same rules.
 
 - **Not a draft.** A draft means "not ready", even one opened as a draft by habit: its author marks it ready before anyone merges it.
+- **No merge conflicts** with the base branch. A push to the base branch does not refresh the comment; run the command or the workflow again before merging.
 - **CI is green on the current head commit.** `📋 Summary` passed, and `🧪 Test`, `🧰 Repo script checks` and `📦 Pack CLI` are not running or red (skipped is fine). A cancelled check that is not required, such as SonarCloud, does not count.
 - **No unresolved review threads or change requests**, and at least one approval.
+- **Definition of done:** every box under that heading in each issue the PR closes is ticked. If work remains, tick only what is done and write `Related to #n` instead of `Fixes #n`. Editing the issue does not refresh the comment; re-run it.
 - **Tests added, or a reason** on the `Tests added or why not:` line. For documentation write `Not needed: docs only`; for another exception, `Not needed: <reason>`.
 - **Evidence** section filled in with the command you ran and its output.
 - **DCO:** every commit is [signed off](#sign-your-commits).

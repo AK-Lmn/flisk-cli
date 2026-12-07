@@ -31,6 +31,20 @@ export function testsReasonOf(body) {
 	return /^(|-|n\/?a|none|no|tbd|todo)\.?$/i.test(reason) ? "" : reason;
 }
 
+// Unticked boxes under a "Definition of done" heading of an issue, up to the next heading of the same or a higher level.
+export function uncheckedDod(body) {
+	let level = 0;
+	let count = 0;
+	for (const line of String(body ?? "").replace(/<!--[\s\S]*?(-->|$)/g, "").split(/\r?\n/)) {
+		const heading = line.match(/^(#{1,6})\s+(.*)/);
+		if (heading) {
+			if (/^definition of done\b/i.test(heading[2])) level = heading[1].length;
+			else if (heading[1].length <= level) level = 0;
+		} else if (level && /^\s*[-*+] \[ \]/.test(line)) count += 1;
+	}
+	return count;
+}
+
 function checkState(checks) {
 	const bad = [];
 	const waiting = [];
@@ -48,14 +62,18 @@ function checkState(checks) {
 	return ["pass", "finished and passing"];
 }
 
-// pr: { isDraft, body, files: [path], commits: [{ oid, message, author, parents }], checks: [{ name, status, conclusion }],
-//       unresolvedThreads, changesRequested, approvals, closingIssues: [number], duplicates: [number], truncated: [what] }
+// pr: { mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN", isDraft, body, files: [path], commits: [{ oid, message, author, parents }], checks: [{ name, status, conclusion }],
+//       unresolvedThreads, changesRequested, approvals, closingIssues: [number], openDod: [{ number, count }], duplicates: [number], truncated: [what] }
 export function evaluate(pr) {
 	const items = [];
 	const add = (rule, state, detail) => items.push({ rule, state, detail });
 	const yes = (rule, ok, good, bad) => add(rule, ok ? "pass" : "fail", ok ? good : bad);
 
 	yes("Not a draft", !pr.isDraft, "marked ready for review", "still a draft; the author marks it ready");
+	// GitHub works this out in the background and says UNKNOWN until it has.
+	if (pr.mergeable === "MERGEABLE") add("No merge conflicts", "pass", "merges cleanly");
+	else if (pr.mergeable === "CONFLICTING") add("No merge conflicts", "fail", "conflicts with the base branch");
+	else add("No merge conflicts", "pending", "GitHub has not worked it out yet; re-run");
 	add("CI checks on this commit", ...checkState(pr.checks));
 	yes("Review threads", pr.unresolvedThreads === 0, "all resolved", `${pr.unresolvedThreads} unresolved`);
 	yes("Change requests", !pr.changesRequested, "none open", "a reviewer requested changes");
@@ -66,6 +84,7 @@ export function evaluate(pr) {
 	const unsigned = pr.commits.filter((c) => c.parents < 2 && !c.author.endsWith("[bot]") && !/^Signed-off-by: .+ <.+>\r?$/m.test(c.message));
 	yes("DCO sign-off", unsigned.length === 0, "every commit is signed off", `unsigned: ${unsigned.map((c) => c.oid.slice(0, 7)).join(", ")}`);
 	yes("Linked issue", pr.closingIssues.length > 0 || /^(Related to|Refs) #\d+|\btrivial\b/im.test(cleanBody(pr.body)), "linked", "no `Fixes #n`, `Related to #n` or `trivial` note");
+	yes("Definition of done", pr.openDod.length === 0, pr.closingIssues.length ? "no unticked box in the closed issues" : "this PR closes no issue", pr.openDod.map((i) => `#${i.number}: ${i.count} unticked`).join(", "));
 	yes("No duplicate PR", pr.duplicates.length === 0, "no other open PR closes the same issue", `also closed by ${pr.duplicates.map((n) => `#${n}`).join(", ")}`);
 	if (pr.truncated.length) add("Complete data", "fail", `more than 100 ${pr.truncated.join(" and ")}; check by hand`);
 
@@ -91,11 +110,11 @@ export function render({ ready, items }, sha) {
 const QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      isDraft body headRefOid
+      isDraft body headRefOid mergeable
       files(first: 100) { pageInfo { hasNextPage } nodes { path } }
       reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
       latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { state } }
-      closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } closedByPullRequestsReferences(first: 20) { nodes { number state } } } }
+      closingIssuesReferences(first: 20) { nodes { number body repository { nameWithOwner } closedByPullRequestsReferences(first: 20) { nodes { number state } } } }
       commits(first: 100) { pageInfo { hasNextPage } nodes { commit { oid message author { name } parents { totalCount } } } }
       head: commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { pageInfo { hasNextPage } nodes {
         ... on CheckRun { name status conclusion }
@@ -113,6 +132,7 @@ export function fromGraphql(data, number) {
 	return {
 		sha: p.headRefOid,
 		isDraft: p.isDraft,
+		mergeable: p.mergeable,
 		body: p.body,
 		files: p.files.nodes.map((f) => f.path),
 		commits: p.commits.nodes.map(({ commit: c }) => ({ oid: c.oid, message: c.message, author: c.author?.name ?? "", parents: c.parents.totalCount })),
@@ -121,6 +141,7 @@ export function fromGraphql(data, number) {
 		changesRequested: reviews.some((r) => r.state === "CHANGES_REQUESTED"),
 		approvals: reviews.filter((r) => r.state === "APPROVED").length,
 		closingIssues: issues.map((i) => i.number),
+		openDod: issues.map((i) => ({ number: i.number, count: uncheckedDod(i.body) })).filter((i) => i.count > 0),
 		duplicates: [...new Set(issues.flatMap((i) => i.closedByPullRequestsReferences.nodes.filter((o) => o.state === "OPEN" && o.number !== number).map((o) => o.number)))],
 		truncated: Object.entries(lists).filter(([, list]) => list?.pageInfo.hasNextPage).map(([what]) => what),
 	};
@@ -139,7 +160,13 @@ function main(argv) {
 	if (!number) throw new Error("usage: node scripts/pr-readiness.mjs <pr number> [--comment]");
 	const repo = process.env.GITHUB_REPOSITORY ?? "flisk-sh/flisk-cli";
 	const [owner, name] = repo.split("/");
-	const pr = fromGraphql(JSON.parse(gh(["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `number=${number}`])), number);
+	const read = () => fromGraphql(JSON.parse(gh(["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `number=${number}`])), number);
+	let pr = read();
+	// Asking makes GitHub compute mergeability, so ask again shortly.
+	for (let tries = 0; tries < 3 && pr.mergeable === "UNKNOWN"; tries += 1) {
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+		pr = read();
+	}
 	const result = evaluate(pr);
 	const report = render(result, pr.sha);
 	console.log(report);

@@ -47,7 +47,12 @@ import {
   startProject,
   writeProjectReadme,
 } from "./create/install-plan.js";
-import { generatedServices, nextSteps } from "./create/recovery.js";
+import {
+  generatedServices,
+  localInstallPlan,
+  nextSteps,
+  registerLocalWorkspaces,
+} from "./create/recovery.js";
 import { confirmCreate } from "./create/review.js";
 
 // Re-exported so every import that reached the single create.ts file still works unchanged.
@@ -226,6 +231,7 @@ async function runCreate(
     };
   }
 
+  if (answers.runtime === "local") registerLocalWorkspaces(projectDir, services);
   writeProjectReadme(projectDir, answers, services);
 
   const start = await resolveStartIntent(answers, interactive, Boolean(options.start));
@@ -245,8 +251,8 @@ async function runCreate(
       [
         ...installHelp(missing).map((line) => line.trim()),
         `Then, in ${JSON.stringify(projectDir)}: ${[
-          ...services.flatMap((service) =>
-            service.install ? [`(cd ${service.dir} && ${service.install})`] : [],
+          ...localInstallPlan(services).map(({ dir, install }) =>
+            dir === "." ? install : `(cd ${dir} && ${install})`,
           ),
           "flisk up",
         ].join(" ; ")}`,

@@ -27,7 +27,7 @@ import { runJsonCommand } from "../utils/json-command.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { collectAnswers, installHelp, isInteractive, } from "./create/answers.js";
 import { assertFolderIsFree, claimFolder, createdResources, createJsonData, dryRunResult, installServices, resolveStartIntent, runPlanSteps, startBlockers, startProject, writeProjectReadme, } from "./create/install-plan.js";
-import { generatedServices, nextSteps } from "./create/recovery.js";
+import { generatedServices, localInstallPlan, nextSteps, registerLocalWorkspaces, } from "./create/recovery.js";
 import { confirmCreate } from "./create/review.js";
 // Re-exported so every import that reached the single create.ts file still works unchanged.
 export { collectAnswers, installHelp, isInteractive, } from "./create/answers.js";
@@ -137,6 +137,8 @@ async function runCreate(nameArg, options) {
             data: createJsonData(answers, projectDir, steps, createdResources(projectDir), next, false),
         };
     }
+    if (answers.runtime === "local")
+        registerLocalWorkspaces(projectDir, services);
     writeProjectReadme(projectDir, answers, services);
     const start = await resolveStartIntent(answers, interactive, Boolean(options.start));
     const next = nextSteps(projectDir, answers, services);
@@ -152,7 +154,7 @@ async function runCreate(nameArg, options) {
         throw new FliskError(`The project is created, but it cannot start yet: ${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} not installed.`, [
             ...installHelp(missing).map((line) => line.trim()),
             `Then, in ${JSON.stringify(projectDir)}: ${[
-                ...services.flatMap((service) => service.install ? [`(cd ${service.dir} && ${service.install})`] : []),
+                ...localInstallPlan(services).map(({ dir, install }) => dir === "." ? install : `(cd ${dir} && ${install})`),
                 "flisk up",
             ].join(" ; ")}`,
         ]);

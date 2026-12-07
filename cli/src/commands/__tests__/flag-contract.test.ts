@@ -752,7 +752,7 @@ describe("flag contract: unknown flag handling", () => {
     try {
       const res = runFlisk(["status", "--nonexistent-flag-test"], { cwd: dir });
       expect(res.status).toBe(2);
-      expect(res.stderr).toContain("error: unknown option");
+      expect(res.stderr).toContain("Unknown option");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

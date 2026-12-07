@@ -5,6 +5,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - `flisk wait` no longer reports ready while a service is stopped, for example after `flisk up --only`. It names the stopped services, and the success line counts only healthy ones (#481).
+- In local-process projects, `flisk wait` fails immediately if there is no running supervisor or active startup. Start `flisk up` first (#476).
 
 ## 1.4.81 (2026-12-06)
 

@@ -81,6 +81,7 @@ declare const native: {
         errors: string[];
     }): nativeUp.UpPreflightProblem[];
     nativeUpPortPreflight(services: readonly runtime.NativeServicePlan[]): Promise<nativeUp.UpPreflightProblem[]>;
+    isNativeUpStarting(projectRoot: string): boolean;
     createNativeUpRun(input: nativeUp.NativeUpInput): nativeUp.NativeUpRun;
     nativeUpSecrets(run: nativeUp.NativeUpRun): void;
     nativeUpEnv(run: nativeUp.NativeUpRun): void;

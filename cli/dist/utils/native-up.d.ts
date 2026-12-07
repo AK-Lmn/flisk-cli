@@ -116,6 +116,8 @@ interface UpLock {
     busyPid?: number;
     release(): void;
 }
+/** The supervisor may still be starting before it has written run state. */
+export declare function isNativeUpStarting(projectRoot: string): boolean;
 /**
  * The state a native `flisk up` run builds up while `nativeUpSteps` runs: the input and the report/exit plumbing
  * every step needs, then each earlier step's product (`vars` from env, `plan` from plan, `supervisor` from

@@ -15,7 +15,12 @@ vi.mock("node:child_process", async (importOriginal) => ({
   spawn: (...args: unknown[]) => mocks.spawn(...args),
 }));
 
-import { createTempProject, npxArgs, runCommandInProcess } from "../../test-support/index.js";
+import {
+  createTempProject,
+  npxArgs,
+  parseEnvelope,
+  runCommandInProcess,
+} from "../../test-support/index.js";
 import { itSelectsPackageRunner } from "../../test-support/runner-selection.js";
 import type { PackageRunnerRuntime } from "../../utils/npx-invocation.js";
 import { findProjectRoot } from "../../utils/paths.js";
@@ -33,11 +38,15 @@ function fakeSpawn(outcome: {
   code?: number | null;
   error?: Error;
   stderr?: string | Buffer | Array<string | Buffer>;
+  stdout?: string;
 }) {
   const calls: unknown[][] = [];
   const spawnFn = ((command: string, args: string[], options: unknown) => {
     calls.push([command, args, options]);
-    const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter() });
+    const child = Object.assign(new EventEmitter(), {
+      stderr: new EventEmitter(),
+      stdout: new EventEmitter(),
+    });
     queueMicrotask(() => {
       if (outcome.error) {
         child.emit("error", outcome.error);
@@ -47,6 +56,7 @@ function fakeSpawn(outcome: {
       for (const chunk of [outcome.stderr ?? []].flat()) {
         child.stderr.emit("data", Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       }
+      if (outcome.stdout) child.stdout.emit("data", Buffer.from(outcome.stdout));
       child.emit("close", outcome.code);
     });
     return child;
@@ -55,6 +65,41 @@ function fakeSpawn(outcome: {
 }
 
 describe("flisk export", () => {
+  it.each(["render", "wrangler", "compose"])(
+    "wraps %s output in one JSON envelope",
+    async (target) => {
+      mocks.spawn.mockImplementation(fakeSpawn({ code: 0, stdout: "generated config\n" }).spawnFn);
+      const result = await runCommandInProcess(
+        exportCommand,
+        [target, "--json"],
+        createTempProject(),
+      );
+      expect(parseEnvelope(result.stdout)).toEqual({
+        schemaVersion: 1,
+        data: { target, output: "generated config\n" },
+        errors: [],
+      });
+      expect(mocks.spawn.mock.calls.at(-1)?.[1]).not.toContain("--json");
+    },
+  );
+
+  it("reports missing export resources and invocation errors in JSON", async () => {
+    for (const [stderr, code, status] of [
+      [
+        'Error: No resource named "nosuch" was found\n-> Resources found: api\n',
+        "EXPORT_FAILED",
+        1,
+      ],
+      ["error: unknown option '--bogus'\n", "USAGE", 2],
+    ] as const) {
+      mocks.spawn.mockImplementation(fakeSpawn({ code: 1, stderr }).spawnFn);
+      const root = createTempProject();
+      const result = await runCommandInProcess(exportCommand, ["wrangler", "--json"], root);
+      expect(result.status).toBe(status);
+      expect(parseEnvelope(result.stdout)).toMatchObject({ data: null, errors: [{ code }] });
+    }
+  });
+
   it("runs the exporter from npm at an exact version, not from a git branch", () => {
     expect(EXPORT_PACKAGE).toMatch(/^@flisk-sh\/flisk-export@\d+\.\d+\.\d+$/);
   });

@@ -667,6 +667,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         defaultValue: false,
       },
       {
+        flags: "--json",
+        description: "Print one JSON envelope with the exporter output",
+      },
+      {
         flags: "-V, --version",
         description: "Print the flisk version",
       },

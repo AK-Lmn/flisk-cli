@@ -12,7 +12,8 @@ import { StringDecoder } from "node:string_decoder";
 import { stripVTControlCharacters } from "node:util";
 import { Command } from "commander";
 import pkg from "../../package.json" with { type: "json" };
-import { errorFactories } from "../utils/errors.js";
+import { errorFactories, runCommand } from "../utils/errors.js";
+import { failureFromStderr, JsonCommandError, runJsonCommand } from "../utils/json-command.js";
 import {
   findPackageRunner,
   type NpxInvocation,
@@ -32,6 +33,12 @@ import { findProjectRoot } from "../utils/paths.js";
 export const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.10.0";
 
 type SpawnFn = (command: string, args: string[], options: SpawnOptions) => ReturnType<typeof spawn>;
+
+interface ExportCapture {
+  stdout: string;
+  stderr: string;
+  json: boolean;
+}
 
 export function exportInvocation(
   args: string[],
@@ -121,6 +128,7 @@ export function runExport(
   spawnFn: SpawnFn = spawn,
   env: NodeJS.ProcessEnv = process.env,
   runtime: PackageRunnerRuntime = {},
+  capture?: ExportCapture,
 ): Promise<number> {
   const pathEnv = runtime.pathEnv ?? env.PATH ?? env.Path;
   const platform = runtime.platform ?? process.platform;
@@ -130,29 +138,43 @@ export function runExport(
     let spawnFailed = false;
     let stderr = "";
     const stderrDecoder = new StringDecoder("utf8");
+    const stdoutDecoder = new StringDecoder("utf8");
+    const diagnostic = (message: string) => {
+      if (capture) capture.stderr += `${message}\n`;
+      else console.error(message);
+    };
     const child = spawnFn(invocation.command, invocation.args, {
-      stdio: ["inherit", "inherit", "pipe"],
+      stdio: capture?.json ? ["ignore", "pipe", "pipe"] : ["inherit", "inherit", "pipe"],
       shell: false,
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
       // A pipe is not a TTY, so ask colour-aware tools to keep their colour on stderr.
-      ...(process.stderr.isTTY ? { env: { ...process.env, FORCE_COLOR: "1" } } : {}),
+      ...(!capture?.json && process.stderr.isTTY
+        ? { env: { ...process.env, FORCE_COLOR: "1" } }
+        : {}),
+    });
+    child.stdout?.on("data", (chunk: Buffer) => {
+      if (capture) capture.stdout += stdoutDecoder.write(chunk);
     });
     // Relay stderr live while keeping diagnostics that may be split across chunks.
     child.stderr?.on("data", (chunk: Buffer | string) => {
       stderr += typeof chunk === "string" ? chunk : stderrDecoder.write(chunk);
-      process.stderr.write(chunk);
+      if (!capture) process.stderr.write(chunk);
     });
     child.on("error", (err) => {
       spawnFailed = true;
-      console.error(packageRunnerError("flisk export", err.message));
+      diagnostic(packageRunnerError("flisk export", err.message));
       resolve(127);
     });
     child.on("close", (code) => {
       if (spawnFailed) return;
       stderr += stderrDecoder.end();
       const exitCode = code ?? 1;
+      if (capture) {
+        capture.stdout += stdoutDecoder.end();
+        capture.stderr += stderr;
+      }
       if (exitCode !== 0 && reportsPackageUnavailable(stderr, invocation, runner)) {
-        console.error(unavailableHint(invocation.pkg, exitCode, runner));
+        diagnostic(unavailableHint(invocation.pkg, exitCode, runner));
       }
       resolve(exitCode);
     });
@@ -213,6 +235,29 @@ export function canonicalDir(dir: string): string {
   }
 }
 
+function exportFailure(stderr: string, status: number): JsonCommandError {
+  const failure = failureFromStderr(stderr, `flisk export exited with code ${status}`);
+  const usage =
+    /^error: (?:unknown|missing required|too many arguments|option .* argument missing)/i.test(
+      failure.message,
+    );
+  const lines = failure.message.split("\n").map((line) => line.trim());
+  const message = lines
+    .filter((line) => !line.startsWith("-> "))
+    .join("\n")
+    .replace(/^Error: /i, "");
+  const suggestions = [
+    ...(failure.suggestions ?? []),
+    ...lines.filter((line) => line.startsWith("-> ")).map((line) => line.slice(3)),
+  ];
+  return new JsonCommandError(
+    usage ? "USAGE" : "EXPORT_FAILED",
+    message,
+    suggestions,
+    usage ? 2 : status,
+  );
+}
+
 export const exportCommand = new Command("export")
   .description(
     "Write render.yaml, wrangler.toml or a standalone docker-compose.yml from service.json; never deploys or calls a cloud API (runs flisk-export)",
@@ -222,20 +267,37 @@ export const exportCommand = new Command("export")
     "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check]",
   )
   .option("--dry-run", "Print the file and write nothing", false)
+  .option("--json", "Print one JSON envelope with the exporter output")
   .option("-V, --version", "Print the flisk version")
   .allowUnknownOption()
   .addHelpText(
     "after",
     "\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
   )
-  .action(async (args: string[], options: { dryRun?: boolean; version?: boolean }) => {
-    if (options.version) {
-      console.log(pkg.version);
-      return;
-    }
-    // Check for a project first, so an empty directory gets the same message as every other command instead of an
-    // exporter error (or its network hint, #179).
-    const dir = exportProjectDir(args);
-    if (dir && !findProjectRoot(canonicalDir(dir))) errorFactories.notInProject().exit();
-    process.exitCode = await runExport(buildForwardedExportArgs(args, options));
-  });
+  .action(
+    async (args: string[], options: { dryRun?: boolean; version?: boolean; json?: boolean }) => {
+      if (options.version) {
+        console.log(pkg.version);
+        return;
+      }
+      // Check for a project first, so an empty directory gets the same message as every other command instead of an
+      // exporter error (or its network hint, #179).
+      const dir = exportProjectDir(args);
+      const action = async () => {
+        if (dir && !findProjectRoot(canonicalDir(dir))) throw errorFactories.notInProject();
+        const capture = { stdout: "", stderr: "", json: Boolean(options.json) };
+        const status = await runExport(
+          buildForwardedExportArgs(args, options),
+          spawn,
+          process.env,
+          {},
+          capture,
+        );
+        if (status !== 0) throw exportFailure(capture.stderr, status);
+        if (capture.stderr.trim()) console.error(capture.stderr.trimEnd());
+        return { data: { target: args[0] ?? null, output: capture.stdout } };
+      };
+      if (options.json) await runJsonCommand("EXPORT_FAILED", "flisk export", action);
+      else await runCommand(action);
+    },
+  );

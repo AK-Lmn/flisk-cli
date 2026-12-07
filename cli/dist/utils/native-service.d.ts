@@ -58,5 +58,12 @@ export declare function formatImageOnlyRuntimeRefusal(imageNames: string[], nati
  * empty project is not native.
  */
 export declare function isNativeProject(resources: readonly DiscoveredResource[]): boolean;
+/**
+ * True when a project runs its services as local processes: every service declares a `command` or is a
+ * ready-made image container, with no service built from a Dockerfile and no Tilt orchestration. Vacuously
+ * true when there are no services, so a blank project is local-runtime too. A local-runtime project needs
+ * only the `version`, `project` and `discovery` blocks of `.flisk/project.json` (#119).
+ */
+export declare function isLocalRuntime(resources: readonly DiscoveredResource[]): boolean;
 /** The program a shell command runs first (`node` for `PORT=1 node server.js`), or null when it cannot be told. */
 export declare function commandProgram(command: string): string | null;

@@ -153,7 +153,7 @@ export const downCommand = addProjectOption(attachNoPositionalHint(addYesOption(
     const preflight = !options.dryRun && !hasCleanup
         ? await probeIdleBeforePrerequisites(projectRoot, shouldPruneNetworks)
         : undefined;
-    const skipRuntimeCheck = preflight?.idle === true && !hasCleanup;
+    const skipRuntimeCheck = options.dryRun || (preflight?.idle === true && !hasCleanup);
     // An empty project with Docker off has nothing to stop. Asking for Docker makes teardown look failed (#5029).
     // Check once and reuse the result: withTiltCheck below would otherwise ask a second time. When the idle probe
     // already got an answer from Docker there is nothing to ask.

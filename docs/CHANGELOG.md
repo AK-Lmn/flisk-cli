@@ -8,6 +8,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk agent sessions <resource> --session-id <id>` (and the `agent_sessions` MCP tool) now exit non-zero with `SESSION_NOT_FOUND` and suggest `flisk agent sessions <resource>` when the session id does not exist, and report `SESSION_LOOKUP_AMBIGUOUS` with recovery hints when a legacy agent returns an unverified empty 0-turn response alongside a truncated or unavailable `GET /sessions` list; generated `custom` agent templates now answer `GET /session` with `404` (`session_not_found`) for unknown ids and set `x-session-exists: true` on `200` responses so existing zero-turn sessions are always shown even past the 500-session list cap (#485).
 - `flisk open` now fails immediately when the target frontend is not part of the running stack (for example after `flisk up --only <other>`), naming the frontend and how to start it instead of waiting 120 s (#484).
 - `flisk wait` no longer reports ready while a service is stopped, for example after `flisk up --only`. It names the stopped services, and the success line counts only healthy ones (#481).
+- In local-process projects, `flisk wait` fails immediately if there is no running supervisor or active startup. Start `flisk up` first (#476).
 
 ## 1.4.81 (2026-12-06)
 
@@ -16,18 +17,15 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## 1.4.80 (2026-12-06)
 
 - `flisk project --config-file` reports malformed or invalid input as `CONFIG_INVALID` with the source filename and saves no new project files before validation. Valid legacy phase settings are normalized and extra input fields are retained (#299, #300).
-
 - Use forward slashes in service manifest and Dockerfile paths reported by configuration diagnostics on Windows.
 - `flisk config regenerate` no longer silently overwrites git-tracked files under `shared-platform-engineering/docker-templates/` that differ from the engine copy: it leaves them untouched and prints `kept <path> (differs from the engine copy; use --force to update)`, adds `--force` to update tracked runtime assets explicitly, reports per-file `Created`/`Updated`/`kept` runtime asset lines instead of a blanket `Copied ... → project root`, and lists runtime asset changes in `--dry-run` and `--json` (`data.runtimeAssets`) (#354).
 - A native `flisk up --dry-run` leaves the user project registry untouched.
 - Synced `docs/assets/ecosystem.svg` and the `README.md` ecosystem alt text with the live CLI registries (91 building blocks: 5 languages, 10 web frameworks, 10 API frameworks, 13 resource types including `storage`/`mail`/`payment`, 11 data and AI services including `MySQL`/`MongoDB`/`ClickHouse`, 25 MCP tools including `wait`/`tool_add`, and 17 starter projects) and added `scripts/docs/ecosystem.mjs` (`--check` wired into `tests/e2e/static/skills-and-docs.sh`) plus unit tests (#268).
-
 - `flisk status`, `flisk stacks`, and `flisk resources` now report a malformed project.json as `CONFIG_INVALID` instead of showing results based on fallback settings (#288). `flisk project --check` also checks the manifest before reporting that generated configuration is valid. `flisk config verify` and `flisk up --dry-run` report the same configuration error before verifying files or selecting a runtime.
 
 ## 1.4.79 (2026-12-04)
 
 - Added a 5-bullet "What makes a good first issue" definition (requiring a file/function pointer, 1–2 file scope, verification steps, no secrets/heavy infra, and a `difficulty:*` label) to `.github/CONTRIBUTING.md`, along with `scripts/gfi-audit.sh` (`scripts/gfi-audit.mjs` + unit tests) to audit open `good first issue` hygiene (#236).
-
 - Documented the real 3-minute `workflow_dispatch` cadence (20 runs/hour, ~112 runner minutes/day) and dispatch source (`workers/discord-bot-trigger`) in `.github/workflows/discord-founding-role.yml`, `workers/discord-bot-trigger/README.md`, `.github/ci-inventory.json`, and `docs/contributing/03-open-a-pr.md`, and removed the unused hourly `schedule` trigger from `discord-founding-role.yml` (#238).
 
 - Updated the `main` branch ruleset snapshot (`.github/rulesets/main.json`) for `main: require pull request` (ruleset `28231977`) to enforce `required_status_checks` (`📋 Summary` and `🧐 PR summary review`), enable `dismiss_stale_reviews_on_push`, restrict admin bypass (`RepositoryRole` 5) from `always` to `pull_request`, validate these invariants in `scripts/check-ci-inventory.mjs` and `scripts/check-ruleset-snapshots.mjs`, and document required checks and bypass policy in `README.md`, `.github/CONTRIBUTING.md`, and `.github/rulesets/README.md` (#239).

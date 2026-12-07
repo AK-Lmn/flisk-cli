@@ -433,6 +433,19 @@ Every job costs a runner slot, and on a busy day a job waits for one much longer
 - Keep a required check's name stable: a skipped job still reports its name, a job that is never created does not.
 - Measure the wait with `started_at - created_at` from `gh api repos/flisk-sh/flisk/actions/runs/<id>/jobs`, and paste the before and after in the pull request.
 
+### Source integrity check
+
+The GEL workflow checks added and modified JavaScript and TypeScript files under
+`cli/src/`. It rejects `[FILE_CONTENT]` anywhere in the file and a file whose only
+content is a bracketed uppercase placeholder. It also flags files of at least
+100 lines that lose more than 90% of their lines with at most four additions.
+Deleted files and generated files are excluded.
+
+For an intentional near-total rewrite, a maintainer can add the
+`allow-large-source-deletion` PR label before the next branch update triggers the
+check. Placeholder checks still apply. To preview findings locally, pass
+`--report` to `node scripts/ci/source-integrity.mjs <base-sha> <head-sha>`.
+
 ## Find bugs
 
 You do not need to write code to help. Run a command, compare what it prints with what Flisk promises (its `--help`, the docs, or another command), and report any difference. That is a bug.

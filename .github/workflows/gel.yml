@@ -16,3 +16,23 @@ jobs:
     permissions: { contents: read, checks: read, pull-requests: read }
     uses: flisk-sh/gel/.github/workflows/gel.yml@10e5c1dd29836473a40f9d07cd3cd767e607bc6a # v1.17.0 (+10e5c1d)
     with: { gel_ref: 10e5c1dd29836473a40f9d07cd3cd767e607bc6a }
+  source-integrity:
+    name: Source integrity
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check source replacements
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ALLOW_LARGE_DELETION: ${{ contains(github.event.pull_request.labels.*.name, 'allow-large-source-deletion') }}
+        run: |
+          args=()
+          if [[ "$ALLOW_LARGE_DELETION" == true ]]; then args+=(--allow-large-deletion); fi
+          node --test scripts/ci/source-integrity.test.mjs
+          node scripts/ci/source-integrity.mjs "$BASE_SHA" "$HEAD_SHA" "${args[@]}"

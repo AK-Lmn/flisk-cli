@@ -7,7 +7,11 @@ import type { Command } from "commander";
 import { installAgentSkills } from "../../utils/agent-skills.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
 import { ensureGitignore } from "../../utils/file-helpers.js";
-import { tightenEnvFileMode } from "../../utils/generated-secrets.js";
+import {
+  discardEmptyEnvFile,
+  secureEnvFileForImport,
+  tightenEnvFileMode,
+} from "../../utils/generated-secrets.js";
 import { JsonCommandError, runJsonCommand } from "../../utils/json-command.js";
 import { nativeWindowsImportNotice } from "../../utils/native-windows.js";
 import { packageRunnerError } from "../../utils/npx-invocation.js";
@@ -25,6 +29,27 @@ import { formatCoverageBlock, importCoverageSummary, importedFiles } from "./sum
 import { checkCoreVersion } from "./version-gate.js";
 
 type SpawnFn = (command: string, args: string[], options: SpawnOptions) => ReturnType<typeof spawn>;
+
+/**
+ * Secures the `.env` the importer is about to write (#120) before the child starts: an existing
+ * file is tightened to 0600, a missing one is created empty at 0600. A dry run writes nothing, so
+ * nothing is secured, and a Tiltfile import writes no `.env`, so it is skipped too. Returns what
+ * to discard when the run is over, so a pre-created file does not linger when the importer wrote
+ * nothing to it.
+ */
+function secureImportEnvFile(args: string[]): { dir: string; created: boolean } | null {
+  if (args.includes("--dry-run")) return null;
+  const dir = importDirArg(args);
+  if (!dir) return null;
+  const secured = secureEnvFileForImport(dir);
+  if (!secured) return null;
+  return { dir, created: secured.created };
+}
+
+/** Removes a pre-secured `.env` that is still empty now that the run is over. */
+function discardImportEnvFile(secured: { dir: string; created: boolean } | null): void {
+  if (secured?.created) discardEmptyEnvFile(secured.dir);
+}
 
 /**
  * The directory `flisk import` ran on: the first argument that is not a flag, or "." when none
@@ -61,6 +86,7 @@ export function runImport(
     return Promise.resolve(1);
   }
   const invocation = importInvocation(args);
+  const envFile = secureImportEnvFile(args);
   return new Promise((resolve) => {
     const child = spawnFn(invocation.command, invocation.args, {
       stdio: ["inherit", "pipe", "inherit"],
@@ -74,9 +100,11 @@ export function runImport(
     });
     child.on("error", (err) => {
       console.error(packageRunnerError("flisk import", err.message));
+      discardImportEnvFile(envFile);
       resolve(127);
     });
     child.on("close", (code) => {
+      discardImportEnvFile(envFile);
       if (code === 0) {
         printCoverageBlock(args, stdout);
         // A Compose port range the importer rewrote to a single 127.0.0.1 port (#156): remove
@@ -120,6 +148,7 @@ export function runImportCaptured(
     return Promise.resolve({ exitCode: 1, stdout: "", stderr: check.message ?? "" });
   }
   const invocation = importInvocation(args);
+  const envFile = secureImportEnvFile(args);
   return new Promise((resolve) => {
     const child = spawnFn(invocation.command, invocation.args, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -135,13 +164,17 @@ export function runImportCaptured(
       stderr += chunk.toString();
     });
     child.on("error", (err) => {
+      discardImportEnvFile(envFile);
       resolve({
         exitCode: 127,
         stdout,
         stderr: packageRunnerError("flisk import", err.message),
       });
     });
-    child.on("close", (code) => resolve({ exitCode: code ?? 1, stdout, stderr }));
+    child.on("close", (code) => {
+      discardImportEnvFile(envFile);
+      resolve({ exitCode: code ?? 1, stdout, stderr });
+    });
   });
 }
 

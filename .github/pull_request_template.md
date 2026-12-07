@@ -1,6 +1,13 @@
 ## What changed?
 
-<!-- Explain the change in plain language. Link the issue with Fixes #123 (or Related to #123); write "trivial" if there is none. -->
+<!-- Explain the change in plain language. Link the issue with Fixes #123 (or Related to #123); write a "Trivial: <reason>" line if there is none. -->
+
+## Definition of done
+
+<!-- Open each linked issue and answer every item of its "Definition of done" (or "Acceptance criteria"), numbered from 1, one line each:
+- #123.1 done: <a file this PR changes, or a link to a run, PR, commit or comment>
+- #123.2 later: <why not in this PR>
+Use Fixes only when every item is done. The readiness comment lists what is missing. -->
 
 ## Which parts of Flisk changed?
 

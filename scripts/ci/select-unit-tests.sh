@@ -9,7 +9,10 @@
 #   - the entry is read as `git diff HEAD^1 HEAD` (a queue entry's first parent is the queue's base, and a pull request checkout is the merge of its head into the base, so
 #     `HEAD^1` is the base there too; the checkout is depth 2);
 #   - a TypeScript source under cli/src selects the tests that import it (`vitest related`), and any change to cli/src or cli/dist
-#     also runs every test file that starts the built CLI, which `related` cannot see because they run cli/dist as a child process;
+#     also runs every test file that starts the built CLI, which `related` cannot see because they run cli/dist as a child process:
+#       * src + dist change: `related.txt` gets only the changed `cli/src/*.ts(x)` files, and `files.txt` gets the CLI-spawning tests;
+#       * dist-only change (e.g. a rebuild commit): `related.txt` is empty and `files.txt` gets the CLI-spawning tests (intentionally
+#         kept because child-process tests execute the committed cli/dist directly, #466);
 #   - files the unit tests build on run the full suite: cli/src/test-support (shared by every test), anything else under cli/
 #     (package.json, a vitest or tsconfig, templates, a non-TypeScript file under cli/src), runtime/, examples/, the suites under
 #     tests/generated and tests/runtime-layout, and the root package.json and lockfile;

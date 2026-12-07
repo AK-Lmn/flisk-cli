@@ -956,8 +956,11 @@ describe("flisk create (the real CLI, no terminal)", () => {
       backend: { language: defaultLanguage?.id ?? "", framework: defaultFramework },
       extras: [],
     });
-    // Two local services: install each one that has a package.json, then flisk up starts both.
+    // Both JavaScript apps are covered by the root install, then flisk up starts them.
     expect(services.map((s) => s.dir)).toEqual(["web", "api"]);
+    const manifest = JSON.parse(readFileSync(join(project, "package.json"), "utf8"));
+    expect(manifest.workspaces).toEqual(expect.arrayContaining(["services/*/*", "web", "api"]));
+    expect(printed).toMatch(/^ {2}bun install$/m);
     for (const service of services) {
       const hasPackage = existsSync(join(project, service.dir, "package.json"));
       const scripts = hasPackage
@@ -968,9 +971,7 @@ describe("flisk create (the real CLI, no terminal)", () => {
         .trim()
         .split(/\s+/)[0];
       const manager = ["bun", "pnpm", "yarn"].includes(runner) ? runner : "npm";
-      expect(printed.includes(`(cd ${service.dir} && ${manager} install)`), service.dir).toBe(
-        hasPackage,
-      );
+      expect(printed).not.toContain(`(cd ${service.dir} && ${manager} install)`);
       expect(service.run).toBe(scripts.dev ? `${manager} run dev` : "");
     }
     expect(printed).toContain("flisk up");

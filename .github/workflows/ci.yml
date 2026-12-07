@@ -732,7 +732,7 @@ jobs:
     # jobs at 30 minutes.
     timeout-minutes: 30
     if: always()
-    needs: [lint, quick-checks, repo-scripts, test, package, package-smoke, dependency-review, workflow-audit]
+    needs: [changes, lint, quick-checks, repo-scripts, test, package, package-smoke, dependency-review, workflow-audit]
     permissions:
       contents: read
       checks: read # reads the e2e gates' check runs on the head commit
@@ -747,26 +747,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Render summary
+      - name: Render and verify summary
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: |
-          {
-            echo "## CI Summary"
-            echo ""
-            echo "| Check | Result |"
-            echo "|---|---|"
-            echo "$NEEDS" | jq -r 'to_entries[] | "| \(.key) | \(
-              if .value.result == "success" then "✅ Passed"
-              elif .value.result == "skipped" then "⏭️ Skipped"
-              elif .value.result == "cancelled" then "🚫 Cancelled"
-              else "❌ Failed" end) |"'
-          } >> "$GITHUB_STEP_SUMMARY"
-          # The table alone passes the job, so a failed or cancelled job above would not fail the required check.
-          if echo "$NEEDS" | jq -e 'any(.[]; .result != "success" and .result != "skipped")' >/dev/null; then
-            echo "::error::A job above did not pass. See the CI Summary table."
-            exit 1
-          fi
+        run: node scripts/evaluate-ci-summary.mjs
 
       # Waits for the gates that report for this event. Every gate waited for reports on every pull request (a gate whose paths
       # did not change passes at once), so a missing name fails the summary. A push to main runs the journeys gate only, and a

@@ -389,9 +389,12 @@ services:
 - `0`: the file was written or printed (with `--check`, it is up to date).
 - `1`: the exporter failed: no subcommand, invalid arguments, no exportable resource found, or `--check` found drift. `flisk` then prints a hint naming the pinned package and `FLISK_EXPORT_PACKAGE`.
 - `127`: the package runner (`npx` or `bunx`) could not be started.
+- `2`: the exporter rejected the command line.
 - Any other code is passed through from `flisk-export` unchanged.
 
 It writes files only: it never deploys, never creates DNS records, never calls a cloud API, and writes environment variable names, never values.
+
+Use `--json` for a versioned envelope. On success, `data.target` names the exporter and `data.output` contains its output, including the generated file in a dry run. On failure, `data` is null and `errors` contains the diagnostic and any suggestions.
 
 `flisk completion --install` and `--output <path>` are mutually exclusive. Combining them exits with status 2 before writing files. Use `--install` for the standard shell location, or `--output` for a custom file.
 

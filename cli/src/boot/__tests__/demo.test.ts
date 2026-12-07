@@ -218,6 +218,22 @@ describe("runDemoBootstrap", () => {
     expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
   });
 
+  it.each([null, "--no-docker was passed"])(
+    "refuses a --project that is a file (native reason: %s) (#514)",
+    async (reason) => {
+      mocks.nativeDemoReason.mockResolvedValue(reason);
+      writeFileSync(join(workdir, "afile"), "hi");
+      const code = await runDemoBootstrap(
+        input({
+          rootOptions: { keep: false, help: false, yes: false, template: "demo", project: "afile" },
+        }),
+      );
+      expect(code).toBe(1);
+      expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+      expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+    },
+  );
+
   it("warns about a stale CLI copy before the native demo decision (#4119)", async () => {
     mocks.nativeDemoReason.mockResolvedValue("--no-docker was passed");
     const code = await runDemoBootstrap(

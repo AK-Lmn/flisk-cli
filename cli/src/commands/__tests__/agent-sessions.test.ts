@@ -477,7 +477,7 @@ describe("flisk agent sessions", () => {
   for (const [label, status, body, code] of [
     ["a 502 from the gateway", 502, "Bad Gateway", "AGENT_NOT_RUNNING"],
     ["a plain-text 404 from the gateway", 404, "404 page not found", "AGENT_NOT_RUNNING"],
-    ["a JSON 404 from the agent", 404, '{"error":"no such session"}', "AGENT_REQUEST_FAILED"],
+    ["a JSON 404 from the agent", 404, '{"error":"no such session"}', "SESSION_NOT_FOUND"],
   ] as const) {
     it(`reports ${code} for ${label}`, async () => {
       const server = http.createServer((_req, res) => {
@@ -826,7 +826,8 @@ describe("flisk agent sessions", () => {
           `http://127.0.0.1:${port}`,
         );
         expect(res.status).toBe(1);
-        expect(res.stderr).toContain("Agent returned 404: session_not_found");
+        expect(res.stderr).toContain('Session "s-missing" not found on agent "bot".');
+        expect(res.stderr).toContain("flisk agent sessions bot");
       } finally {
         server.close();
         fs.rmSync(tmp, { recursive: true, force: true });

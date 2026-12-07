@@ -208,7 +208,7 @@ describe("positional argument hints and --json error routing (#4251)", () => {
       expect(envelope.data).toBeNull();
       expect(envelope.errors).toHaveLength(1);
       expect(envelope.errors[0]?.code).toBe("USAGE");
-      expect(envelope.errors[0]?.message).toContain("too many arguments");
+      expect(envelope.errors[0]?.message).toContain("Too many arguments");
       expect((envelope.errors[0] as { suggestions?: string[] }).suggestions?.[0]).toContain(
         "down stops the whole project",
       );
@@ -234,7 +234,7 @@ describe("positional argument hints and --json error routing (#4251)", () => {
       expect(envelope.data).toBeNull();
       expect(envelope.errors).toHaveLength(1);
       expect(envelope.errors[0]?.code).toBe("USAGE");
-      expect(envelope.errors[0]?.message).toContain("too many arguments");
+      expect(envelope.errors[0]?.message).toContain("Too many arguments");
       expect((envelope.errors[0] as { suggestions?: string[] }).suggestions?.[0]).toContain(
         "status shows the whole project",
       );
@@ -258,7 +258,7 @@ describe("positional argument hints and --json error routing (#4251)", () => {
       expect(envelope.data).toBeNull();
       expect(envelope.errors).toHaveLength(1);
       expect(envelope.errors[0]?.code).toBe("USAGE");
-      expect(envelope.errors[0]?.message).toContain("too many arguments");
+      expect(envelope.errors[0]?.message).toContain("Too many arguments");
       expect((envelope.errors[0] as { suggestions?: string[] }).suggestions?.[0]).toContain(
         "Service names are not positional",
       );
@@ -269,23 +269,23 @@ describe("positional argument hints and --json error routing (#4251)", () => {
     it("flisk down ok1 --json prints JSON error envelope on stdout and exits non-zero", () => {
       const result = runFlisk(["down", "ok1", "--json"], { cwd: process.cwd() });
       expect(result.status).not.toBe(0);
-      expect(result.stderr).toBe("");
+      expect(result.stderr).toContain("Too many arguments");
       const envelope = parseEnvelope(result.stdout);
       expect(envelope.schemaVersion).toBe(1);
       expect(envelope.data).toBeNull();
       expect(envelope.errors[0]?.code).toBe("USAGE");
-      expect(envelope.errors[0]?.message).toContain("too many arguments");
+      expect(envelope.errors[0]?.message).toContain("Too many arguments");
     });
 
     it("flisk status ok1 --json prints JSON error envelope on stdout and exits non-zero", () => {
       const result = runFlisk(["status", "ok1", "--json"], { cwd: process.cwd() });
       expect(result.status).not.toBe(0);
-      expect(result.stderr).toBe("");
+      expect(result.stderr).toContain("Too many arguments");
       const envelope = parseEnvelope(result.stdout);
       expect(envelope.schemaVersion).toBe(1);
       expect(envelope.data).toBeNull();
       expect(envelope.errors[0]?.code).toBe("USAGE");
-      expect(envelope.errors[0]?.message).toContain("too many arguments");
+      expect(envelope.errors[0]?.message).toContain("Too many arguments");
     });
 
     it("flisk distribute status ok1 does not get the top-level status hint", () => {

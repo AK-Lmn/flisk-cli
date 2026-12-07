@@ -374,7 +374,19 @@ export function nativeUpStaticPreflight(run) {
  * Check for a live run before printing the start banner: a second `flisk up` starts nothing, so it must not
  * claim to (#4642). Dry runs never enter this step, so they still print their plan.
  */
-function reportAlreadyRunning(run, pid) {
+function reportAlreadyRunning(run, pid, services) {
+    if (run.input.only?.length) {
+        const missing = run.input.selected
+            .map((service) => service.name)
+            .filter((name) => !services || !Object.hasOwn(services, name) || services[name]?.failed);
+        if (missing.length > 0) {
+            run.fail("NATIVE_SELECTION_NOT_RUNNING", services
+                ? `Requested services are not running in this run: ${missing.join(", ")}.`
+                : `Cannot confirm the starting run includes: ${missing.join(", ")}.`, { alreadyRunning: true, pid, missing }, [
+                "If the services remain stopped, rerun the command with --force to replace the current run.",
+            ]);
+        }
+    }
     const message = `This project is already running as local processes (flisk up, pid ${pid}).`;
     run.input.emit?.({ ok: true, alreadyRunning: true, runtime: "native", pid });
     if (!run.quiet) {
@@ -388,16 +400,17 @@ export async function nativeUpExistingRun(run) {
     // The lock makes the check exclusive, so two starts racing on empty run state cannot both begin (#3727).
     const lock = acquireNativeUpLock(projectRoot, isProcessAlive);
     if (lock.busyPid !== undefined) {
-        reportAlreadyRunning(run, lock.busyPid);
+        const running = run.input.only?.length ? readNativeRunState(projectRoot) : undefined;
+        reportAlreadyRunning(run, lock.busyPid, running?.pid === lock.busyPid ? running.services : undefined);
         return;
     }
     run.upLock = lock;
     const running = readNativeRunState(projectRoot);
     if (running && running.pid !== process.pid && isProcessAlive(running.pid)) {
         if (!run.input.force) {
-            reportAlreadyRunning(run, running.pid);
             lock.release();
             run.upLock = undefined;
+            reportAlreadyRunning(run, running.pid, running.services);
             return;
         }
     }

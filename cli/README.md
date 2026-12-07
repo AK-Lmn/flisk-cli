@@ -389,9 +389,12 @@ services:
 - `0`: the file was written or printed (with `--check`, it is up to date).
 - `1`: the exporter failed: no subcommand, invalid arguments, no exportable resource found, or `--check` found drift. `flisk` then prints a hint naming the pinned package and `FLISK_EXPORT_PACKAGE`.
 - `127`: the package runner (`npx` or `bunx`) could not be started.
+- `2`: the exporter rejected the command line.
 - Any other code is passed through from `flisk-export` unchanged.
 
 It writes files only: it never deploys, never creates DNS records, never calls a cloud API, and writes environment variable names, never values.
+
+Use `--json` for a versioned envelope. On success, `data.target` names the exporter and `data.output` contains its output, including the generated file in a dry run. On failure, `data` is null and `errors` contains the diagnostic and any suggestions.
 
 `flisk completion --install` and `--output <path>` are mutually exclusive. Combining them exits with status 2 before writing files. Use `--install` for the standard shell location, or `--output` for a custom file.
 
@@ -738,3 +741,5 @@ Use `flisk doctor --json` for CI readiness checks. Exit codes: 0 ready (warnings
 `flisk status --json`, `flisk resources --json`, `flisk stacks --json`, and `flisk networks --json` emit one JSON object with `schemaVersion: 1`, `data`, and `errors`. Use `flisk status --json --tilt` to request live Tilt resources; without `--tilt`, the response reports Tilt availability and sets `resourcesQueried` to false. The old `flisk networks --json` array remains temporarily available as `flisk networks --json-legacy`; migrate consumers to `data.services` before that compatibility flag is removed. `flisk stacks --json` returns `data.stacks` with each stack name and resource count. `--services` adds service names, and `--verbose` adds descriptions. Diagnostics go to stderr.
 
 See [machine-readable CLI](../docs/reference/machine-readable-cli.md) for JSON shapes, exit codes, schema evolution, and an agent polling example.
+
+For CLI argument parsing, exit code `2` means a usage error in both text and JSON modes. With `--json`, stdout holds the `USAGE` envelope with a help suggestion, while stderr carries the diagnostic. Exit code `1` still indicates command failures such as `NOT_IN_PROJECT`.

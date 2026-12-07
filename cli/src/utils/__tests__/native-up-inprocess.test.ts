@@ -480,6 +480,32 @@ describe("runNativeUp dry run", () => {
 });
 
 describe("runNativeUp with an existing run", () => {
+  it("fails when the active run omits an explicitly requested service", async () => {
+    runtime.readNativeRunState.mockReturnValue({
+      pid: 999_999,
+      services: { web: { ready: true } },
+    });
+    runtime.isProcessAlive.mockReturnValue(true);
+    const emit = vi.fn();
+    await expect(
+      runNativeUp({
+        projectRoot: createTempDir(),
+        selected: [api],
+        only: ["api"],
+        dependencies: [],
+        emit,
+        exit: throwingExit,
+      }),
+    ).rejects.toThrow();
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ ok: false, missing: ["api"] }), [
+      expect.objectContaining({
+        code: "NATIVE_SELECTION_NOT_RUNNING",
+        message: expect.stringContaining("api"),
+      }),
+    ]);
+    expect(runtime.supervisorArgs).toHaveLength(0);
+  });
+
   it("does not print the Starting banner or service list when a live run already owns the project (#4642)", async () => {
     runtime.readNativeRunState.mockReturnValue({ pid: 999_999 });
     runtime.isProcessAlive.mockReturnValue(true);
@@ -524,13 +550,17 @@ describe("runNativeUp with an existing run", () => {
     expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ alreadyRunning: true }));
   });
 
-  it("reports a live run and returns without starting a second one", async () => {
-    runtime.readNativeRunState.mockReturnValue({ pid: 999_999 });
+  it("reports a live run when it already includes the requested selection", async () => {
+    runtime.readNativeRunState.mockReturnValue({
+      pid: 999_999,
+      services: { api: { ready: true } },
+    });
     runtime.isProcessAlive.mockReturnValue(true);
     const emit = vi.fn();
     await runNativeUp({
       projectRoot: createTempDir(),
       selected: [api],
+      only: ["api"],
       dependencies: [],
       emit,
       exit: throwingExit,

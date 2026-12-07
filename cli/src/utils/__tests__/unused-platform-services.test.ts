@@ -261,6 +261,20 @@ describe("platform services follow the resources (#2963)", () => {
     }
   });
 
+  it("keeps PostgreSQL off in a local-process runtime when the project setting is false (#356)", () => {
+    const resources = [
+      makeResource("api", "backend", { command: "bun run dev", dependsOn: ["postgres"] }),
+    ];
+    const [, database] = describePlatformServices(
+      project({ api: { appType: "backend" } }, { database: false }),
+      resources,
+    );
+    expect(database).toMatchObject({
+      isEnabled: false,
+      reason: "off: capabilities.database in .flisk/project.json is false",
+    });
+  });
+
   it("reports router and PostgreSQL off for a local-process runtime without a database (#356)", () => {
     const resources = [
       makeResource("api", "backend", { command: "bun run dev" }),

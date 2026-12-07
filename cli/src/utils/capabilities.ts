@@ -260,9 +260,8 @@ export function describePlatformServices(
   const labels = { gateway: "router (Traefik)", database: "PostgreSQL" } as const;
   return (["gateway", "database"] as const).map((capability) => {
     const isEnabled =
-      native && declared[capability] !== true
-        ? needs[capability].isNeeded
-        : caps[capability] !== false;
+      caps[capability] !== false &&
+      (!native || declared[capability] === true || needs[capability].isNeeded);
     const setting = `capabilities.${capability} in .flisk/project.json`;
     let reason: string;
     if (declared[capability] === false) reason = `off: ${setting} is false`;

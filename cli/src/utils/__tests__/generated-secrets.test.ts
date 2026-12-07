@@ -6,7 +6,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { makeResource } from "../../test-support/index.js";
 import { parseEnv } from "../env-validator.js";
-import { ensureGeneratedSecrets, parseGenerateSpec } from "../generated-secrets.js";
+import {
+  ensureGeneratedSecrets,
+  parseGenerateSpec,
+  tightenEnvFileMode,
+} from "../generated-secrets.js";
 import { secretsErrors } from "../service-manifest.js";
 
 const api = (generate: Record<string, string>) =>
@@ -67,6 +71,34 @@ describe("ensureGeneratedSecrets", () => {
     const names = ensureGeneratedSecrets(root, [api({ KEY: "hex:16" })], quiet);
     const value = parseEnv(readFileSync(envPath(), "utf-8")).get("KEY") as string;
     expect(JSON.stringify(names)).not.toContain(value);
+  });
+});
+
+describe("tightenEnvFileMode", () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "flisk-tighten-"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+  const envPath = () => join(root, ".env");
+  const mode = () => (statSync(envPath()).mode & 0o777).toString(8);
+
+  it("tightens a 0644 .env to 0600 and reports the change (#120)", () => {
+    writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o644 });
+    expect(tightenEnvFileMode(root)).toBe(true);
+    expect(mode()).toBe("600");
+    expect(readFileSync(envPath(), "utf-8")).toBe("SECRET_KEY=abc123\n");
+  });
+
+  it("leaves a 0600 .env alone and reports no change", () => {
+    writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o600 });
+    expect(tightenEnvFileMode(root)).toBe(false);
+    expect(mode()).toBe("600");
+  });
+
+  it("does nothing when there is no .env", () => {
+    expect(tightenEnvFileMode(root)).toBe(false);
+    expect(existsSync(envPath())).toBe(false);
   });
 });
 

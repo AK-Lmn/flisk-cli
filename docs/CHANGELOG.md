@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk restart` explains how to start a service outside the current local-process run and skips logs from earlier runs (#483).
+
 - `flisk wait` no longer reports ready while a service is stopped, for example after `flisk up --only`. It names the stopped services, and the success line counts only healthy ones (#481).
 
 ## 1.4.81 (2026-12-06)

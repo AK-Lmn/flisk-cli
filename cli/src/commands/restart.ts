@@ -26,6 +26,7 @@ import {
   toMachineError,
   writeMachineError,
 } from "../utils/machine-output.js";
+import { shellQuote } from "../utils/native-container.js";
 import {
   dependencyWaves,
   isProcessAlive,
@@ -303,6 +304,25 @@ export const restartCommand = addProjectOption(new Command("restart"), "restart"
         if (outcome.state === "not-running") {
           failNativeNotRunning(Boolean(options.json));
         }
+        // Recognize this response from both current and already running supervisors.
+        if (
+          outcome.state === "failed" &&
+          outcome.reason === `"${resourceName}" is not part of this run`
+        ) {
+          const message = `${resourceName} was not started in this run.`;
+          const suggestions = [
+            `Stop this run and start the service with: flisk down && flisk up --only ${shellQuote(resourceName)}`,
+          ];
+          if (options.json) {
+            console.log(
+              JSON.stringify(
+                createMachineEnvelope(null, [{ code: "SERVICE_NOT_IN_RUN", message, suggestions }]),
+              ),
+            );
+            process.exit(1);
+          }
+          throw new FliskError(message, suggestions);
+        }
         const fail = (code: string, message: string, logs: string[] = []): never => {
           if (options.json) {
             console.log(
@@ -322,8 +342,7 @@ export const restartCommand = addProjectOption(new Command("restart"), "restart"
             );
             process.exit(1);
           }
-          throw new FliskError(message, [
-            ...logs,
+          throw new FliskError([message, ...logs].join("\n"), [
             `Read the output with: flisk logs --service ${resourceName}`,
           ]);
         };

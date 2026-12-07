@@ -238,10 +238,7 @@ export const waitCommand = new Command("wait")
       if (!result.ready) {
         console.error(chalk.red(`flisk wait: ${result.message}`));
         printLogTails(result);
-        throw new FliskError(
-          result.message,
-          result.services.map((service) => `See: flisk logs --service ${service.name}`),
-        );
+        process.exit(1);
       }
       console.log(chalk.green(`✓ ${result.message}`));
       for (const service of result.services) {

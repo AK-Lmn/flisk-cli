@@ -48,7 +48,7 @@ it.each(["-f", "--follow"])("rejects the unsupported %s option", (flag) => {
   expect(json.status).toBe(2);
   expect(JSON.parse(json.stdout)).toMatchObject({
     data: null,
-    errors: [{ code: "USAGE", message: expect.stringContaining(`unknown option '${flag}'`) }],
+    errors: [{ code: "USAGE", message: expect.stringContaining(`Unknown option '${flag}'`) }],
   });
 });
 

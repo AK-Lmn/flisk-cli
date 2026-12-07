@@ -20,6 +20,7 @@ The files currently live in `.github/workflows/` are:
 - `discord-seat-restore.yml` — Restore founding Discord seats.
 - `fork-ci-notice.yml` — Fork PR CI approval notice comment (never checks out fork code; #467).
 - `gel.yml` — GEL.
+- `pr-readiness.yml` — One comment per PR saying whether it is ready to merge (#464).
 - `pr-area-labels.yml` — PR area labels from changed paths. It also requests a
   review from `sb123sb123` for JavaScript/TypeScript PRs; that is pre-existing
   behaviour from before the re-enable, preserved as-is.

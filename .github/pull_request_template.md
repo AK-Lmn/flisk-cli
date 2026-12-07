@@ -1,6 +1,6 @@
 ## What changed?
 
-<!-- Explain the change in plain language. Link the issue with Fixes #123 when applicable. -->
+<!-- Explain the change in plain language. Link the issue with Fixes #123 (or Related to #123); write "trivial" if there is none. -->
 
 ## Which parts of Flisk changed?
 
@@ -145,6 +145,8 @@ For example: a new database usually changes Tilt `.star` files, Docker/Compose `
 
 ## How did you check it?
 
+Before merge this PR must be [ready to merge](CONTRIBUTING.md#ready-to-merge).
+
 - [ ] `bun run typecheck`
 - [ ] `bun run lint`
 - [ ] `bun run test`
@@ -156,8 +158,10 @@ For example: a new database usually changes Tilt `.star` files, Docker/Compose `
 
 <!-- For behavior changes, show real before/after output and repeatable steps. See the [PR guide](../docs/contributing/03-open-a-pr.md#show-what-changed). -->
 
+Tests added or why not: <!-- Name the tests, or say why none are needed, for example "Not needed: docs only". -->
+
 ## Evidence
 
-<!-- Paste useful output or add screenshots. Remove secrets, private URLs, and personal paths. -->
+<!-- Required: the command you ran and its output (or screenshots). Remove secrets, private URLs, and personal paths. -->
 
 <!-- Three AI review links (Grok, Claude, Codex) are added at the bottom for same-repository PRs when opened, reopened, or edited. Fork pull requests are skipped so the workflow token is never used to write untrusted bodies. Title changes regenerate the prefilled prompt. Do not delete the ai-review-buttons marker. -->

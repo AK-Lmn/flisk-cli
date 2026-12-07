@@ -1124,6 +1124,14 @@
 			"required": false,
 			"reason": "Posts or updates one notice comment on fork PRs waiting for maintainer CI approval, and removes it once runs start; never checks out PR code (#467)",
 			"owner": "maintainers"
+		},
+		{
+			"workflow": "pr-readiness.yml",
+			"job": "readiness",
+			"tier": "bot",
+			"required": false,
+			"reason": "Posts or updates one merge readiness comment; checks out the default branch only (#464)",
+			"owner": "maintainers"
 		}
 	]
 }

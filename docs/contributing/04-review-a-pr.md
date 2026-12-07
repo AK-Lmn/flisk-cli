@@ -44,12 +44,7 @@ Then try it once: run the [quick setup](../../.github/CONTRIBUTING.md#quick-setu
 
 ## Ready to merge
 
-A pull request is ready to merge only when all of the following hold:
-
-- It is **not a draft** (`Ready for review`).
-- **All required CI checks** (including `🧪 Test`, `🧰 Repo script checks`, and `📦 Pack CLI`) have finished and passed.
-- **No unresolved change requests** remain, and at least one maintainer/reviewer approval is present.
-- It **links its target issue** (`Closes #<n>` or `Fixes #<n>`) and no duplicate open PR already claims the same issue.
+Merge only a pull request that meets the [ready to merge rules](../../.github/CONTRIBUTING.md#ready-to-merge). The readiness comment on the PR shows each one.
 
 ## The AI is your helper, not the reviewer
 

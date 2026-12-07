@@ -174,6 +174,26 @@ Do not bump the version in `package.json` or `cli/package.json`. CI opens a `Rel
 5. Push the branch to your fork and open a pull request against `flisk-sh/flisk:main`. Fill in the [PR template](../.github/pull_request_template.md): say what changed and why, list the checks you actually ran, and end the description with `Fixes #123`.
 6. Answer review comments by pushing more signed-off commits to the same branch — the PR updates itself. [04-review-a-pr.md](../docs/contributing/04-review-a-pr.md) explains what reviewers look for and how to use the AI review buttons on your own PR.
 
+### Ready to merge
+
+A pull request is merged only when all of these hold. Maintainers, bots and AI merge passes use the same rules.
+
+- **Not a draft.** A draft means "not ready", even one opened as a draft by habit: its author marks it ready before anyone merges it.
+- **CI is green on the current head commit.** `📋 Summary` passed, and `🧪 Test`, `🧰 Repo script checks` and `📦 Pack CLI` are not running or red (skipped is fine). A cancelled check that is not required, such as SonarCloud, does not count.
+- **No unresolved review threads or change requests**, and at least one approval.
+- **Tests added, or a reason** on the `Tests added or why not:` line. For documentation write `Not needed: docs only`; for another exception, `Not needed: <reason>`.
+- **Evidence** section filled in with the command you ran and its output.
+- **DCO:** every commit is [signed off](#sign-your-commits).
+- **Issue linked** (`Fixes #n`, `Related to #n`, or the word `trivial`), and no other open PR closes the same issue.
+
+The PR readiness workflow posts one comment with each rule as pass, fail or pending and the commit it looked at, and edits it on later events. It informs and never blocks. After resolving a review thread, refresh it from **Actions → PR readiness → Run workflow**, or run it yourself:
+
+```bash
+node scripts/pr-readiness.mjs 123
+```
+
+An automated merge pass runs that command and merges only on exit code 0 (1 means not ready, 2 means it could not tell).
+
 ### What CI runs, and how to reproduce it
 
 [03-open-a-pr.md](../docs/contributing/03-open-a-pr.md#what-github-runs) has the current job list. In short:

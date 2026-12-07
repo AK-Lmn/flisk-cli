@@ -7,11 +7,23 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { makeResource } from "../../test-support/index.js";
 import { parseEnv } from "../env-validator.js";
 import {
+  discardEmptyEnvFile,
   ensureGeneratedSecrets,
   parseGenerateSpec,
+  secureEnvFileForImport,
   tightenEnvFileMode,
 } from "../generated-secrets.js";
 import { secretsErrors } from "../service-manifest.js";
+
+/**
+ * POSIX permission bits are not exposed on Windows, so mode assertions only run on POSIX. The
+ * behaviour they cover (create with 0600, tighten to 0600) is still exercised by the return
+ * values on every platform.
+ */
+const expectMode0600 = (path: string) => {
+  if (process.platform === "win32") return;
+  expect((statSync(path).mode & 0o777).toString(8)).toBe("600");
+};
 
 const api = (generate: Record<string, string>) =>
   makeResource("api", "backend", { secrets: { generate } });
@@ -32,7 +44,7 @@ describe("ensureGeneratedSecrets", () => {
       quiet,
     );
     expect(names).toEqual(["A_HEX", "B_B64"]);
-    expect((statSync(envPath()).mode & 0o777).toString(8)).toBe("600");
+    expectMode0600(envPath());
     const values = parseEnv(readFileSync(envPath(), "utf-8"));
     expect(values.get("A_HEX")).toMatch(/^[0-9a-f]{64}$/);
     expect(Buffer.from(values.get("B_B64") ?? "", "base64")).toHaveLength(32);
@@ -81,24 +93,80 @@ describe("tightenEnvFileMode", () => {
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
   const envPath = () => join(root, ".env");
-  const mode = () => (statSync(envPath()).mode & 0o777).toString(8);
 
   it("tightens a 0644 .env to 0600 and reports the change (#120)", () => {
     writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o644 });
     expect(tightenEnvFileMode(root)).toBe(true);
-    expect(mode()).toBe("600");
+    expectMode0600(envPath());
     expect(readFileSync(envPath(), "utf-8")).toBe("SECRET_KEY=abc123\n");
   });
 
   it("leaves a 0600 .env alone and reports no change", () => {
     writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o600 });
     expect(tightenEnvFileMode(root)).toBe(false);
-    expect(mode()).toBe("600");
+    expectMode0600(envPath());
   });
 
   it("does nothing when there is no .env", () => {
     expect(tightenEnvFileMode(root)).toBe(false);
     expect(existsSync(envPath())).toBe(false);
+  });
+});
+
+describe("secureEnvFileForImport", () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "flisk-secure-"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+  const envPath = () => join(root, ".env");
+
+  it("creates a missing .env empty at 0600 and reports it as created (#120)", () => {
+    expect(secureEnvFileForImport(root)).toEqual({ created: true });
+    expect(readFileSync(envPath(), "utf-8")).toBe("");
+    expectMode0600(envPath());
+  });
+
+  it("tightens an existing 0644 .env to 0600 and reports it as not created (#120)", () => {
+    writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o644 });
+    expect(secureEnvFileForImport(root)).toEqual({ created: false });
+    expectMode0600(envPath());
+    expect(readFileSync(envPath(), "utf-8")).toBe("SECRET_KEY=abc123\n");
+  });
+
+  it("leaves a 0600 .env alone and reports it as not created", () => {
+    writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o600 });
+    expect(secureEnvFileForImport(root)).toEqual({ created: false });
+    expectMode0600(envPath());
+  });
+
+  it("returns null when the directory does not exist", () => {
+    expect(secureEnvFileForImport(join(root, "missing"))).toBeNull();
+  });
+});
+
+describe("discardEmptyEnvFile", () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "flisk-discard-"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+  const envPath = () => join(root, ".env");
+
+  it("removes an empty .env and reports the removal", () => {
+    writeFileSync(envPath(), "", { mode: 0o600 });
+    expect(discardEmptyEnvFile(root)).toBe(true);
+    expect(existsSync(envPath())).toBe(false);
+  });
+
+  it("keeps a .env with any content", () => {
+    writeFileSync(envPath(), "SECRET_KEY=abc123\n", { mode: 0o600 });
+    expect(discardEmptyEnvFile(root)).toBe(false);
+    expect(existsSync(envPath())).toBe(true);
+  });
+
+  it("does nothing when there is no .env", () => {
+    expect(discardEmptyEnvFile(root)).toBe(false);
   });
 });
 

@@ -179,6 +179,70 @@ describe("writeDefaultProjectConfig", () => {
     ]);
   });
 
+  it("writes the full shape for an image-only project (#119)", () => {
+    const root = createTempDir();
+    const serviceDir = join(root, "services", "shop", "postgres");
+    mkdirSync(serviceDir, { recursive: true });
+    writeFileSync(
+      join(serviceDir, "service.json"),
+      JSON.stringify({
+        appName: "postgres",
+        appType: "backend",
+        image: "postgres:15-alpine",
+        port: 5432,
+      }),
+    );
+
+    writeDefaultProjectConfig(root);
+
+    const raw = JSON.parse(readFileSync(join(root, ".flisk", "project.json"), "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(raw)).toEqual([
+      "version",
+      "project",
+      "phases",
+      "optional_infra",
+      "discovery",
+      "overrides",
+    ]);
+  });
+
+  it("writes the trimmed shape for a mixed local-process plus image project (#119)", () => {
+    const root = createTempDir();
+    const apiDir = join(root, "services", "shop", "api");
+    mkdirSync(apiDir, { recursive: true });
+    writeFileSync(
+      join(apiDir, "service.json"),
+      JSON.stringify({
+        appName: "api",
+        appType: "backend",
+        command: "node server.js",
+        port: 3000,
+      }),
+    );
+    const dbDir = join(root, "services", "shop", "postgres");
+    mkdirSync(dbDir, { recursive: true });
+    writeFileSync(
+      join(dbDir, "service.json"),
+      JSON.stringify({
+        appName: "postgres",
+        appType: "backend",
+        image: "postgres:15-alpine",
+        port: 5432,
+      }),
+    );
+
+    writeDefaultProjectConfig(root);
+
+    const raw = JSON.parse(readFileSync(join(root, ".flisk", "project.json"), "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(raw)).toEqual(["version", "project", "discovery"]);
+  });
+
   it("writes the full shape when a local-process service declares a stack (#119)", () => {
     const root = createTempDir();
     const serviceDir = join(root, "services", "shop", "api");

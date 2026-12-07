@@ -204,9 +204,12 @@ export function describePlatformServices(projectRoot, resources, options) {
     const declared = ((projectRoot ? readProjectJson(projectRoot)?.capabilities : undefined) ??
         {});
     const needs = evaluatePlatformServiceNeeds(resources);
+    const native = resources.length > 0 && isNativeProject(resources);
     const labels = { gateway: "router (Traefik)", database: "PostgreSQL" };
     return ["gateway", "database"].map((capability) => {
-        const isEnabled = caps[capability] !== false;
+        const isEnabled = native && declared[capability] !== true
+            ? needs[capability].isNeeded
+            : caps[capability] !== false;
         const setting = `capabilities.${capability} in .flisk/project.json`;
         let reason;
         if (declared[capability] === false)

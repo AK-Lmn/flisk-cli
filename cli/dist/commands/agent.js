@@ -39,6 +39,13 @@ export function formatSessionTable(list, now = Date.now()) {
     }
     return lines;
 }
+/** True when an agent returned the empty-checkpoint shape older scaffolds fabricated for missing session IDs (#485). */
+function isEmptySessionPayload(body) {
+    if (typeof body !== "object" || body === null)
+        return false;
+    const record = body;
+    return record.turns === 0 && Array.isArray(record.messages) && record.messages.length === 0;
+}
 export const agentCommand = new Command("agent")
     .description("Inspect and operate AI agent resources")
     .addHelpText("after", "\nExamples:\n  flisk agent list\n  flisk agent list --json\n  flisk agent sessions <resource>");
@@ -152,6 +159,19 @@ agentCommand
             code: "AGENT_REQUEST_FAILED",
             message: `Agent returned ${reply.status}: ${reply.detail}`,
         });
+        const sessionNotFound = (id) => ({
+            code: "SESSION_NOT_FOUND",
+            message: `Session "${id}" not found on agent "${resourceName}".`,
+            hints: [`List sessions with: flisk agent sessions ${resourceName}`],
+        });
+        const sessionLookupAmbiguous = (id, reason) => ({
+            code: "SESSION_LOOKUP_AMBIGUOUS",
+            message: `Cannot verify whether session "${id}" exists on agent "${resourceName}": ${reason}.`,
+            hints: [
+                `List recent sessions with: flisk agent sessions ${resourceName}`,
+                "Update the agent's GET /session handler (from a new `flisk resource <name> --type agent` scaffold) to return 404 for unknown session IDs and set the x-session-exists header on 200 responses",
+            ],
+        });
         /** One request and its rendering: the data for --json, or the lines a human sees. */
         const load = async () => {
             if (sessionId) {
@@ -159,18 +179,35 @@ agentCommand
                 if (reply.kind === "not-running")
                     return { ok: false, failure: notRunning };
                 if (reply.kind === "not-found") {
-                    const detail = reply.body?.error;
-                    return {
-                        ok: false,
-                        failure: requestFailed({
-                            kind: "error",
-                            status: 404,
-                            detail: typeof detail === "string" ? detail : JSON.stringify(reply.body),
-                        }),
-                    };
+                    return { ok: false, failure: sessionNotFound(sessionId) };
                 }
                 if (reply.kind === "error")
                     return { ok: false, failure: requestFailed(reply) };
+                // Older agents scaffolded before #485 answer 200 { turns: 0, messages: [] } for unknown IDs instead of 404,
+                // and omit the `x-session-exists: true` header that updated scaffolds set when store.find() succeeds.
+                // Cross-check GET /sessions: confirm presence if listed, report SESSION_NOT_FOUND if the full list omits it,
+                // or report SESSION_LOOKUP_AMBIGUOUS if the list is truncated or unavailable (so an unknown id never exits 0
+                // and a real zero-turn session outside the returned page is never misclassified as missing).
+                const verifiedByAgent = reply.headers?.["x-session-exists"] === "true";
+                if (!verifiedByAgent && isEmptySessionPayload(reply.body)) {
+                    const listReply = await fetchAgent(agentSessionListRequest(routeUrl));
+                    const list = listReply.kind === "ok" ? parseAgentSessionList(listReply.body) : null;
+                    if (!list) {
+                        return {
+                            ok: false,
+                            failure: sessionLookupAmbiguous(sessionId, "GET /session returned an empty 0-turn checkpoint and GET /sessions could not be read to confirm it exists"),
+                        };
+                    }
+                    if (!list.sessions.some((entry) => entry.sessionId === sessionId)) {
+                        if (list.total === list.sessions.length) {
+                            return { ok: false, failure: sessionNotFound(sessionId) };
+                        }
+                        return {
+                            ok: false,
+                            failure: sessionLookupAmbiguous(sessionId, `GET /session returned an empty 0-turn checkpoint and GET /sessions only returned ${list.sessions.length} of ${list.total} sessions`),
+                        };
+                    }
+                }
                 return {
                     ok: true,
                     data: { agent: resourceName, port, session: reply.body },

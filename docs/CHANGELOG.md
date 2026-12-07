@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Unknown commands now exit 2 under `--json`, matching text mode. JSON parser errors include a help hint and a plain message (#468).
+
 - `flisk wait` no longer reports ready while a service is stopped, for example after `flisk up --only`. It names the stopped services, and the success line counts only healthy ones (#481).
 
 ## 1.4.81 (2026-12-06)

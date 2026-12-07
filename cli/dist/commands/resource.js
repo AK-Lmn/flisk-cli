@@ -1493,6 +1493,46 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         const previousResourcePort = shouldRegisterExisting && hasServiceJson
             ? readServiceJsonPort(existingServiceJsonPath)
             : undefined;
+        const acceptsCustomContainer = resourceType === BRING_YOUR_OWN_TYPE || isInference;
+        const flagRules = [
+            {
+                option: "healthPath",
+                flag: "--health-path",
+                allowed: acceptsCustomContainer,
+                types: "bring-your-own or inference",
+            },
+            {
+                option: "proxy",
+                flag: "--no-proxy",
+                allowed: acceptsCustomContainer,
+                types: "bring-your-own or inference",
+            },
+            {
+                option: "dockerfile",
+                flag: "--dockerfile",
+                allowed: acceptsCustomContainer,
+                types: "bring-your-own or inference",
+            },
+            {
+                option: "image",
+                flag: "--image",
+                allowed: acceptsCustomContainer || Boolean(infraPreset),
+                types: "bring-your-own, inference, or an infrastructure preset",
+            },
+            {
+                option: "basePath",
+                flag: "--base-path",
+                allowed: earlyAppType === "frontend" || requestedType === "frontend",
+                types: "frontend",
+            },
+        ];
+        for (const rule of flagRules) {
+            if (!rule.allowed && command.getOptionValueSource(rule.option) === "cli") {
+                throw new FliskError(`${rule.flag} can only be used with --type ${rule.types}.`, [
+                    `Drop ${rule.flag} or select a supported resource type`,
+                ]);
+            }
+        }
         if (options.restart !== undefined) {
             if (resourceType !== BRING_YOUR_OWN_TYPE) {
                 throw new FliskError("--restart can only be used with --type bring-your-own.", [

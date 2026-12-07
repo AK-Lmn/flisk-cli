@@ -44,6 +44,20 @@ it("rejects unknown resource features before scaffolding", async () => {
   expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
 });
 
+it.each([
+  { args: ["--health-path", "/ready"] },
+  { args: ["--no-proxy"] },
+  { args: ["--image", "nginx"] },
+  { args: ["--dockerfile", "./Dockerfile"] },
+  { args: ["--base-path", "/x"] },
+])("refuses ignored backend flags $args before writing", async ({ args }) => {
+  const root = createTempProject({ projectJson: projectJsonFixture("test") });
+  const result = await runResource(["api", "--type", "backend", ...args, "--json"], root);
+  expect(result.status).toBe(1);
+  expect(JSON.parse(result.stdout).errors[0].message).toContain(`${args[0]} can only be used`);
+  expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
+});
+
 describe("re-running resource on an existing resource (#178)", () => {
   beforeEach(() => {
     vi.resetAllMocks();

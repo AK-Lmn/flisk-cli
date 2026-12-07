@@ -220,6 +220,11 @@ function readLockPid(path) {
         return undefined;
     }
 }
+/** The supervisor may still be starting before it has written run state. */
+export function isNativeUpStarting(projectRoot) {
+    const pid = readLockPid(nativeUpLockPath(projectRoot));
+    return pid !== undefined && isProcessAlive(pid);
+}
 /**
  * Take the lock with `wx` so two starts cannot both win. A lock whose pid is alive means a start is in progress; a lock
  * whose pid is dead (or unreadable) is stale and is removed. Keeping the lock until the supervisor has written run state

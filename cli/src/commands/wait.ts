@@ -10,8 +10,13 @@ import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, ProcessExitError, runCommand } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
-import { nativeServiceStates } from "../utils/native-runtime.js";
+import {
+  isProcessAlive,
+  nativeServiceStates,
+  readNativeRunState,
+} from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
+import { isNativeUpStarting } from "../utils/native-up.js";
 import { resolveCommandProject } from "../utils/project-resolution.js";
 import { deriveServiceStates } from "../utils/service-runtime-state.js";
 import {
@@ -105,6 +110,20 @@ export const waitCommand = new Command("wait")
       let lastTiltText: string | null = null;
       const snapshot = async (): Promise<ServiceWaitSnapshot> => {
         if (native && projectRoot) {
+          const run = readNativeRunState(projectRoot);
+          if ((!run || !isProcessAlive(run.pid)) && !isNativeUpStarting(projectRoot)) {
+            const message = "No services of this project are running. Start them with: flisk up";
+            if (options.json) {
+              console.log(
+                JSON.stringify(
+                  createMachineEnvelope(null, [{ code: "SERVICES_NOT_RUNNING", message }]),
+                ),
+              );
+              console.error(message);
+              process.exit(1);
+            }
+            throw new FliskError(message);
+          }
           const states = nativeServiceStates(projectRoot, selected);
           return { states };
         }

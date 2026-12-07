@@ -34,6 +34,16 @@ function readManifest(projectRoot: string, stack: string, name: string) {
   return readFileSync(join(projectRoot, "services", stack, name, "service.json"));
 }
 
+it("rejects unknown resource features before scaffolding", async () => {
+  const root = createTempProject({ projectJson: projectJsonFixture("test") });
+  const result = await runResource(["api", "--feature", "prsima", "--json"], root);
+  expect(result.status).toBe(1);
+  expect(JSON.parse(result.stdout).errors[0].message).toContain(
+    'Unknown resource feature: "prsima"',
+  );
+  expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
+});
+
 it.each([
   { args: ["--health-path", "/ready"] },
   { args: ["--no-proxy"] },

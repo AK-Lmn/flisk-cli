@@ -72,6 +72,13 @@ Run `make help` to inspect all available targets:
 - Never commit secrets or `.env`: Keep credentials, API keys, and environment overrides out of version control.
 - Sign off commits: All commits must be signed off (`git commit -s`) to comply with the Developer Certificate of Origin (DCO).
 
+## Attribution
+
+Work done in Flisk Code is labelled as such.
+
+- End each commit message, after a blank line, with `Co-Authored-By: Flisk Code <noreply@flisk.si>`.
+- End each pull request description with `Generated with Flisk Code`.
+
 ## Verification Gotchas and Traps
 
 - Stale `cli/dist/`: The CLI is committed as compiled output in `cli/dist/`. When modifying `cli/src/`, always run `npm --prefix cli run build` (or `npm --prefix cli run check:dist`). Newly emitted files in `cli/dist/` are gitignored by default; force-stage them with `git add -f cli/dist`.

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, readFileSync, statSync, writeFileSync, } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "./env-validator.js";
 /** `secrets.generate` (#3140): { NAME: "hex:N" | "base64:N" }, N bytes of random data. */
@@ -67,4 +67,19 @@ export function ensureGeneratedSecrets(projectRoot, resources, options = {}) {
     else
         writeFileSync(path, block, { mode: 0o600 });
     return missing;
+}
+/**
+ * Tightens a `.env` that was written wider than 0600 to 0600. The importer runs in its own
+ * package and writes the `.env` it builds from Compose environment values as 0644 (#120), so
+ * `flisk import` tightens the file after a successful run instead. Returns true when the mode
+ * was changed; a missing file or one already at 0600 (or tighter) is left alone.
+ */
+export function tightenEnvFileMode(projectRoot, envFilePath) {
+    const path = envFilePath ?? join(projectRoot, ".env");
+    if (!existsSync(path))
+        return false;
+    if ((statSync(path).mode & 0o077) === 0)
+        return false;
+    chmodSync(path, 0o600);
+    return true;
 }

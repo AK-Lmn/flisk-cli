@@ -504,7 +504,9 @@ CLI commands use a single error style and exit code convention. Report user-faci
 
 ## Sign your commits
 
-Every commit needs a [Developer Certificate of Origin](../docs/project/DCO) sign-off. Add it with `git commit -s`, which appends `Signed-off-by: Your Name <you@example.com>`. To fix existing commits, run `git rebase --signoff origin/main` and force-push your branch. A pull request check fails when a commit is missing the line.
+The **DCO** check lists commits missing a [Developer Certificate of Origin](../docs/project/DCO) sign-off. Use `git commit -s` for new commits. Fix the latest commit with `git commit --amend -s`, or fix multiple commits with `git rebase --signoff origin/main`. Then run `git push --force-with-lease` on your own PR branch.
+
+Merge commits and bot-authored commits are exempt. Using **Update branch** does not sign off your earlier commits.
 
 ## Contributor recognition
 

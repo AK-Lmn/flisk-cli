@@ -2,6 +2,8 @@
 
 <!-- Explain the change in plain language. Link the issue with Fixes #123 when applicable. -->
 
+<!-- Sign off each contributor commit with git commit -s. The DCO check lists missing sign-offs. -->
+
 ## Which parts of Flisk changed?
 
 GitHub uses one static PR template, so it cannot hide or add checklist items based on your diff. Use this quick routing guide: open **Files changed**, match your paths below, then complete only those rows. A PR can match several rows. The label workflow adds matching `area:*` labels automatically once the labeler change is on the base branch; labels are a hint, not a checklist.

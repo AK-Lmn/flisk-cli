@@ -157,14 +157,14 @@ jobs:
         working-directory: .
         run: node scripts/check-published-service-schema.mjs
 
-  # Spell check, docs checks, the DCO sign-off check and the secret scan share one runner (#3892). The first two run on docs-only PRs too: links and
+  # Spell check, docs checks and the secret scan share one runner (#3892). The first two run on docs-only PRs too: links and
   # anchors (D3), the tab bars drawn from docs/tabs.json (D4), the fit calculator pages (D5), the Flisk plugin files from
   # scripts/agent-plugin.mjs (D6).
   quick-checks:
     name: ⚡ Quick checks
     runs-on: ubuntu-26.04
     needs: changes # the adopters row check reads the change-detection output
-    if: ${{ !cancelled() }} # DCO and the secret scan still run when change detection fails
+    if: ${{ !cancelled() }} # The secret scan still runs when change detection fails
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -199,33 +199,40 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/check-adopter-coverage.mjs
-      # Every non-merge commit in a pull request must carry a Signed-off-by line (DCO, see CONTRIBUTING.md). Bot-authored
-      # commits are exempt. This was its own workflow (dco.yml) that used a runner for 8 s of work (#3894).
-      - name: DCO sign-off
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          failed=0
-          for sha in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
-            author=$(git log -1 --format='%an' "$sha")
-            case "$author" in *"[bot]") continue ;; esac
-            if ! git log -1 --format='%B' "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
-              echo "::error::Commit $sha is missing a Signed-off-by line"
-              failed=1
-            fi
-          done
-          if [ "$failed" -ne 0 ]; then
-            echo "Add a sign-off with: git commit --amend -s (or git rebase --signoff $BASE_SHA)"
-            exit 1
-          fi
       - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
           extra_args: --only-verified
+
+  # Sign-off policy and repair commands: .github/CONTRIBUTING.md#sign-your-commits
+  dco:
+    name: DCO
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check commit sign-offs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --test scripts/ci/check-dco.test.mjs
+          if diagnostic=$(node scripts/ci/check-dco.mjs "$BASE_SHA" "$HEAD_SHA" 2>&1); then
+            exit 0
+          fi
+          printf '%s\n' "$diagnostic" >&2
+          {
+            printf '## DCO sign-off required\n\n```text\n%s\n```\n' "$diagnostic"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
   # The same unit suite on a clean macOS runner (#2898): a test that only passes on Linux (a real ~/.flisk cache, a tool on PATH,
   # a fixed port) is caught within a week, not on a contributor's laptop. Weekly and manual runs only: on every pull request it
@@ -732,7 +739,7 @@ jobs:
     # jobs at 30 minutes.
     timeout-minutes: 30
     if: always()
-    needs: [lint, quick-checks, repo-scripts, test, package, package-smoke, dependency-review, workflow-audit]
+    needs: [lint, quick-checks, dco, repo-scripts, test, package, package-smoke, dependency-review, workflow-audit]
     permissions:
       contents: read
       checks: read # reads the e2e gates' check runs on the head commit

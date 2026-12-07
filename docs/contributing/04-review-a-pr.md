@@ -42,6 +42,15 @@ Then try it once: run the [quick setup](../../.github/CONTRIBUTING.md#quick-setu
 4. On the PR, click **Files changed**, then **Review changes** (top right; on some layouts **Submit review**).
 5. Write your comment, choose **Comment**, **Approve**, or **Request changes**, and click **Submit review**.
 
+## Ready to merge
+
+A pull request is ready to merge only when all of the following hold:
+
+- It is **not a draft** (`Ready for review`).
+- **All required CI checks** (including `🧪 Test`, `🧰 Repo script checks`, and `📦 Pack CLI`) have finished and passed.
+- **No unresolved change requests** remain, and at least one maintainer/reviewer approval is present.
+- It **links its target issue** (`Closes #<n>` or `Fixes #<n>`) and no duplicate open PR already claims the same issue.
+
 ## The AI is your helper, not the reviewer
 
 The AI buttons open a chat with an AI assistant. That assistant is yours: it answers you, in your own account, and the chat is not shared with the PR author or other reviewers. It does not post anything on GitHub, approve anything, or change any code.

@@ -253,7 +253,14 @@ const CHECKS = [
 		area: "guardrails",
 		weight: 2,
 		title: "DCO sign-off enforced in CI",
-		run: (r) => ({ pass: read(r, ".github/workflows/ci.yml").includes("Signed-off-by") }),
+		run: (r) => {
+			const workflow = read(r, ".github/workflows/ci.yml");
+			const helper = "scripts/ci/check-dco.mjs";
+			return {
+				pass: workflow.includes("Signed-off-by") ||
+					(workflow.includes(helper) && read(r, helper).includes("Signed-off-by")),
+			};
+		},
 	},
 	// workspace: the surface that runs and reviews the agents themselves
 	{

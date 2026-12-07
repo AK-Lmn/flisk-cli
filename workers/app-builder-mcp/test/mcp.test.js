@@ -224,14 +224,14 @@ test("the home page has a plain headline, a short lead and a button", async () =
   const res = await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} });
   assert.match(res.headers.get("content-type"), /^text\/html/);
   const html = await res.text();
-  assert.match(html, /<h1>Plan an app in plain words<\/h1>/);
-  assert.match(html, /<\/h1>\s*<p>For anyone with an AI assistant[^<]{0,200}<\/p>\s*<p><a class="btn" href="https:\/\/github\.com\//);
+  assert.match(html, /<h1>Build something with Flisk<\/h1>/);
+  assert.match(html, /<form action="https:\/\/chat\.flisk\.si\/" method="get">\s*<textarea name="q"/);
   assert.match(html, /https:\/\/build\.flisk\.si\/mcp/);
 });
 
 test("the landing page leaves room above the heading for the shared Flisk bar", async () => {
   const res = await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} });
   const html = await res.text();
-  assert.match(html, /main\{padding-top:3rem\}/);
-  assert.match(html, /<main>\s*<h1>/);
+  assert.match(html, /header\{position:absolute/);
+  assert.match(html, /<main>\s*<div class="hero">\s*<h1>/);
 });

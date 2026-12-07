@@ -62,6 +62,16 @@ test("a change to one source file selects the tests that import it plus every CL
   assert.deepEqual(files, ["src/commands/__tests__/restart-help.test.ts", "src/commands/__tests__/up-bin.test.ts"]);
 });
 
+test("a dist-only change leaves related.txt empty and runs only CLI-spawning tests (#466)", () => {
+  const { run, mode, related, files } = queueEntry((d) => {
+    write(d, "cli/dist/utils/which.js", "rebuilt\n");
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(mode, "mode=selected");
+  assert.deepEqual(related, []);
+  assert.deepEqual(files, ["src/commands/__tests__/restart-help.test.ts", "src/commands/__tests__/up-bin.test.ts"]);
+});
+
 test("a changed test file is selected too", () => {
   const { mode, related } = queueEntry((d) => write(d, "cli/src/utils/__tests__/which.test.ts", "changed\n"));
   assert.equal(mode, "mode=selected");

@@ -18,6 +18,7 @@ The files currently live in `.github/workflows/` are:
   required checks "PR summary review" and "Summary".
 - `discord-founding-role.yml` — Discord founding role bot.
 - `discord-seat-restore.yml` — Restore founding Discord seats.
+- `fork-ci-notice.yml` — Fork PR CI approval notice comment (never checks out fork code; #467).
 - `gel.yml` — GEL.
 - `pr-area-labels.yml` — PR area labels from changed paths. It also requests a
   review from `sb123sb123` for JavaScript/TypeScript PRs; that is pre-existing

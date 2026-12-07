@@ -254,17 +254,36 @@ Run `node cli/bin/flisk.js doctor` to see which pieces are ready, and `make test
 
 ## Changing the CLI source
 
-The CLI is committed as compiled output in `cli/dist/`, so a source checkout runs `cli/bin/flisk.js` without a build step. CI checks that `cli/dist/` matches `cli/src/`. The npm package does not ship `cli/dist/`: `prepack` bundles it into `cli/dist-bundle/`, which `cli/bin/flisk.js` runs when it is present, and the package carries only that bundle plus the two `cli/dist/` files of its `main` entry (`scripts/check-npm-package.mjs` fails the `📦 Pack CLI` job otherwise).
+The CLI's compiled output (`cli/dist/`) and generated command spec table (`cli/src/commands/command-specs.generated.ts`) are currently committed to git so a source checkout runs `cli/bin/flisk.js` without a build step, and repo scorers (`scripts/scores/`) and Linux unit tests can load `cli/dist/` directly. Both paths are marked `linguist-generated=true` in [`.gitattributes`](../.gitattributes) so GitHub collapses them by default in PR diffs. The **`📦 Pack CLI and published package smoke test`** job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `scripts/check-cli-dist.sh` after `npm run build` and fails if either is stale. The published npm package does not ship the full `cli/dist/` tree: `prepack` bundles it into `cli/dist-bundle/` (which `cli/bin/flisk.js` runs when present) and ships only that bundle plus the `cli/dist/` files of its `main` entry (`scripts/check-npm-package.mjs` verifies this).
 
-After you change anything under `cli/src/`:
+After you change anything under `cli/src/`, verify or rebuild from the repository root:
 
 ```bash
-cd cli && npm run check:dist   # builds, then fails if cli/dist changed
+npm --prefix cli run check:dist   # builds, then fails if cli/dist or command-specs.generated.ts changed
+
+# Single copy-pasteable rebuild + commit command:
+npm --prefix cli run build && git add -f cli/dist cli/src/commands/command-specs.generated.ts && git commit -s -m "Rebuild cli/dist" && git push
 ```
 
-Commit the changed files under `cli/dist/`. New compiled files are gitignored, so add them with `git add -f cli/dist`.
+New compiled files under `cli/dist/` are gitignored, so keep `git add -f cli/dist` when staging them.
 
-The CI bot can rebuild `cli/dist/` and push it for pull requests from this repository. It cannot push to pull requests from forks, so if you opened yours from a fork, run the command above and push the commit yourself.
+### Resolving merge conflicts in `cli/dist/` or `command-specs.generated.ts`
+
+Never hand-merge conflict markers in compiled output. Take `main`'s copy of the generated files, rebuild from your resolved `cli/src/` files, and re-stage:
+
+```bash
+# During a merge (`git merge main`):
+git checkout --theirs -- cli/dist cli/src/commands/command-specs.generated.ts
+# During a rebase (`git rebase main`), use `--ours` instead of `--theirs`:
+# git checkout --ours -- cli/dist cli/src/commands/command-specs.generated.ts
+
+npm --prefix cli run build
+git add -f cli/dist cli/src/commands/command-specs.generated.ts
+```
+
+The CI bot can rebuild `cli/dist/` and push it for pull requests from this repository. It cannot push to pull requests from forks, so if you opened yours from a fork, run the one-line rebuild command above and push the commit yourself.
+
+Related contributor DX tracking: committed build output ([#466](https://github.com/flisk-sh/flisk-cli/issues/466)), `cli/README.md` conflict hotspots ([#458](https://github.com/flisk-sh/flisk-cli/issues/458)), and a single local verify command ([#463](https://github.com/flisk-sh/flisk-cli/issues/463)).
 
 ## Tests
 

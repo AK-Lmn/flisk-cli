@@ -1084,6 +1084,12 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         };
         if (name)
             assertValid(validateResourceName(name));
+        const requestedFeatures = Array.isArray(options.feature) ? options.feature : [];
+        const supportedFeatures = ["prisma", "drizzle", "ddd"];
+        const unknownFeatures = requestedFeatures.filter((feature) => !supportedFeatures.includes(feature));
+        if (unknownFeatures.length) {
+            throw new FliskError(`Unknown resource feature: ${unknownFeatures.map((feature) => JSON.stringify(feature)).join(", ")}.`, [`Use one of: ${supportedFeatures.join(", ")}`]);
+        }
         const projectRoot = options.json ? findProjectRoot() : requireProjectRoot();
         if (!projectRoot)
             throw errorFactories.notInProject();
@@ -1500,7 +1506,6 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             }
         }
         // Checked before anything is written: the Drizzle files are Bun/TypeScript files for a backend.
-        const requestedFeatures = Array.isArray(options.feature) ? options.feature : [];
         // The Prisma migrator is a container with a build block; next to a host-run API it makes `flisk up` refuse to
         // start (mixed runtimes), so the two cannot be combined. Checked before any folder is created.
         if (options.local && resourceType === "backend" && requestedFeatures.includes("prisma")) {

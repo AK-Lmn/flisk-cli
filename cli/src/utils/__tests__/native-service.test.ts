@@ -245,7 +245,11 @@ describe("runtime mode of a selection", () => {
     const db = makeResource("postgres", "bring-your-own", { image: "postgres:15-alpine" });
     expect(isLocalRuntime([api])).toBe(true);
     expect(isLocalRuntime([api, db])).toBe(true);
-    expect(isLocalRuntime([db])).toBe(true);
+  });
+
+  it("treats an image-only project as not local-runtime (#119)", () => {
+    const db = makeResource("postgres", "bring-your-own", { image: "postgres:15-alpine" });
+    expect(isLocalRuntime([db])).toBe(false);
   });
 
   it("treats a service built from a Dockerfile as not local-runtime (#119)", () => {

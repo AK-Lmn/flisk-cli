@@ -13,7 +13,7 @@ import { FliskError } from "../../../utils/errors.js";
 import { PROJECT_TEMPLATES } from "../../../utils/project-templates.js";
 import {
   KEBAB_CASE_REGEX,
-  MAX_NAME_LENGTH,
+  MAX_RESOURCE_NAME_LENGTH,
   validateResourceName,
 } from "../../../utils/validation.js";
 
@@ -452,7 +452,7 @@ describe("argument building", () => {
     [{ name: "-api" }, 'Resource name "-api" is not valid'],
     [{ name: "api-" }, 'Resource name "api-" is not valid'],
     [{ name: "con" }, "Windows reserves it for a device"],
-    [{ name: "x".repeat(64) }, "the limit is 63"],
+    [{ name: "x".repeat(64) }, `the limit is ${MAX_RESOURCE_NAME_LENGTH}`],
     [{ name: "api", type: "lambda" }, "type must be one of: backend, frontend"],
     [{ name: "api", type: "sdk" }, "type must be one of"],
     [{ name: "api", stack: "--json" }, "stack must be a name"],
@@ -493,15 +493,15 @@ describe("argument building", () => {
     );
     expect(tool?.inputSchema).toMatchObject({
       properties: {
-        name: { pattern: KEBAB_CASE_REGEX.source, maxLength: MAX_NAME_LENGTH },
+        name: { pattern: KEBAB_CASE_REGEX.source, maxLength: MAX_RESOURCE_NAME_LENGTH },
       },
     });
   });
 
   it("enforces the published resource name length limit at runtime", () => {
-    const name = "a".repeat(MAX_NAME_LENGTH);
+    const name = "a".repeat(MAX_RESOURCE_NAME_LENGTH);
     expect(resourceCreateArgs.build({ name })).toContain(name);
-    const tooLong = "a".repeat(MAX_NAME_LENGTH + 1);
+    const tooLong = "a".repeat(MAX_RESOURCE_NAME_LENGTH + 1);
     expect(() => resourceCreateArgs.build({ name: tooLong })).toThrow(
       validateResourceName(tooLong).error,
     );

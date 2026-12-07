@@ -155,9 +155,13 @@ describe("flisk agent sessions in-process", () => {
     [
       "has no such session",
       { kind: "not-found", body: { error: "gone" } },
-      "Agent returned 404: gone",
+      'Session "s-1" not found on agent "bot".',
     ],
-    ["answers 404 without an error field", { kind: "not-found", body: { x: 1 } }, '404: {"x":1}'],
+    [
+      "answers 404 without an error field",
+      { kind: "not-found", body: { x: 1 } },
+      'Session "s-1" not found on agent "bot".',
+    ],
     ["fails the session request", { kind: "error", status: 503, detail: "busy" }, "503: busy"],
   ])("tells a human when the agent %s for one session", async (_label, reply, expected) => {
     vi.mocked(fetchAgent).mockResolvedValue(reply);

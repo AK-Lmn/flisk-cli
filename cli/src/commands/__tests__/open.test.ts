@@ -10,6 +10,7 @@ import { cleanEnv, createTempProject, fliskBin } from "../../test-support/index.
 import type { HostPortPlan } from "../../types/index.js";
 import { probeHostPort } from "../../utils/doctor-runtime.js";
 import { writeSavedHostPortPlan } from "../../utils/host-port-config.js";
+import { writeNativeRunState } from "../../utils/native-runtime/state.js";
 import { tiltGetUiResources } from "../../utils/up-readiness/format.js";
 import { openUrl } from "../../utils/url-actions.js";
 import {
@@ -145,6 +146,94 @@ describe("shouldWaitForFrontend", () => {
     await vi.advanceTimersByTimeAsync(61_000);
     await run;
     expect(finished).toBe(true);
+  });
+
+  it("does not wait for a native project when the running stack excludes the frontend", async () => {
+    const root = createTempProject({
+      projectJson: { project: { name: "s1" } },
+      stacks: {
+        web: {
+          "s1-web": { appType: "frontend", command: "npm run dev", port: 3000 },
+          w1: { appType: "worker", command: "node worker.js" },
+        },
+      },
+    });
+    writeNativeRunState(root, {
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      services: { w1: { pid: process.pid, ready: true } },
+    });
+
+    expect(await shouldWaitForFrontend(root)).toBe(false);
+  });
+
+  it("waits for a native project when the frontend is still starting in the running stack", async () => {
+    const root = createTempProject({
+      projectJson: { project: { name: "s1" } },
+      stacks: {
+        web: {
+          "s1-web": { appType: "frontend", command: "npm run dev", port: 3000 },
+          w1: { appType: "worker", command: "node worker.js" },
+        },
+      },
+    });
+    writeNativeRunState(root, {
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      services: {
+        w1: { pid: process.pid, ready: true },
+        "s1-web": { port: 3000, ready: false },
+      },
+    });
+
+    expect(await shouldWaitForFrontend(root)).toBe(true);
+  });
+
+  it("does not wait for a container project when Tilt lists all frontends as Disabled", async () => {
+    vi.mocked(tiltGetUiResources).mockResolvedValue(
+      JSON.stringify({
+        items: [
+          { metadata: { name: "orders-api" }, status: { disableStatus: { state: "Enabled" } } },
+          { metadata: { name: "admin" }, status: { disableStatus: { state: "Disabled" } } },
+          { metadata: { name: "storefront" }, status: { disableStatus: { state: "Disabled" } } },
+        ],
+      }),
+    );
+
+    expect(await shouldWaitForFrontend(createShopProject())).toBe(false);
+  });
+
+  it("fails immediately without waiting when the native run excludes the frontend", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockRejectedValue(new Error("refused"));
+    vi.stubGlobal("fetch", fetchMock);
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.join(" "));
+    });
+    const root = createTempProject({
+      projectJson: { project: { name: "s1" } },
+      stacks: {
+        web: {
+          "s1-web": { appType: "frontend", command: "npm run dev", port: 3000 },
+          w1: { appType: "worker", command: "node worker.js" },
+        },
+      },
+    });
+    writeNativeRunState(root, {
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      services: { w1: { pid: process.pid, ready: true } },
+    });
+
+    // Resolves without advancing any timers: no 120 s wait occurs.
+    const url = await openFirstFrontend(root);
+
+    expect(url).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const output = errors.join("\n");
+    expect(output).toContain("s1-web is not part of the running stack.");
+    expect(output).toContain("flisk up --force");
   });
 });
 
@@ -328,5 +417,39 @@ describe("flisk open --print, built CLI", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it("fails within 2 s naming the frontend when the active native run excludes it", async () => {
+    const root = createTempProject({
+      projectJson: { project: { name: "s1" } },
+      stacks: {
+        web: {
+          "s1-web": { appType: "frontend", command: "npm run dev", port: 3000 },
+          w1: { appType: "worker", command: "node worker.js" },
+        },
+      },
+    });
+    writeNativeRunState(root, {
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      services: { w1: { pid: process.pid, ready: true } },
+    });
+
+    const started = Date.now();
+    const failure = await promisify(execFile)(process.execPath, [fliskBin, "open"], {
+      cwd: root,
+      env: cleanEnv({ NO_COLOR: "1" }),
+      timeout: 5_000,
+    }).then(
+      () => null,
+      (error: Error & { code?: number; stdout?: string; stderr?: string }) => error,
+    );
+    const elapsedMs = Date.now() - started;
+
+    expect(failure).not.toBeNull();
+    expect(failure?.code).toBe(1);
+    expect(elapsedMs).toBeLessThan(2_000);
+    expect(failure?.stderr).toContain("s1-web is not part of the running stack.");
+    expect(failure?.stderr).toContain("flisk up --force");
   });
 });

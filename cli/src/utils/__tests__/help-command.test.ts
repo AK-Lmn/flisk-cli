@@ -98,7 +98,7 @@ describe("CLI `flisk help <cmd> <sub>` matches `flisk <cmd> <sub> --help` (#4486
     const result = runFlisk(["help", "mcp", "bogus"], { cwd: process.cwd() });
     expect(result.status).toBe(2);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("error: unknown command 'bogus'");
+    expect(result.stderr).toContain("Unknown command 'bogus'");
   });
 
   it("returns the USAGE JSON envelope for `flisk help config bogus --json`", () => {

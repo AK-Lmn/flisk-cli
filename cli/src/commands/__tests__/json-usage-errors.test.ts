@@ -102,20 +102,34 @@ describe("usage errors with --json return the envelope on stdout (#4246, #468)",
   );
 });
 
-describe("usage errors without --json keep the plain text (#4246)", () => {
+describe("usage errors without --json (#4246, #469)", () => {
   it("an unknown command still prints the message and hint on stderr", () => {
     const result = runFlisk(["nope"], { cwd: process.cwd() });
     expect(result.status).toBe(2);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("error: unknown command 'nope'");
-    expect(result.stderr).toContain("(Did you mean open?)");
+    expect(result.stderr).toContain("Unknown command 'nope'");
+    expect(result.stderr).toContain("Did you mean `flisk open`?");
   });
 
   it("--json after -- belongs to the forwarded command, not to flisk", () => {
     const result = runFlisk(["nope", "--", "--json"], { cwd: process.cwd() });
     expect(result.status).toBe(2);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("error: unknown command 'nope'");
+    expect(result.stderr).toContain("Unknown command 'nope'");
+  });
+
+  it.each([
+    [["frobnicate"], "Unknown command 'frobnicate'", "flisk --help"],
+    [["statsu"], "Did you mean `flisk status`?", "flisk --help"],
+    [["config", "verifyx"], "Did you mean `flisk config verify`?", "flisk config --help"],
+    [["status", "--verbos"], "Did you mean --verbose?", "flisk status --help"],
+  ])("provides contextual help for %j", (args, message, help) => {
+    const result = runFlisk(args, { cwd: process.cwd() });
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(message);
+    expect(result.stderr).toContain(help);
+    expect(result.stderr).not.toContain("error: unknown");
   });
 
   it("--help with --json still prints help and exits 0", () => {

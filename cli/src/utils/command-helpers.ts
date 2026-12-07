@@ -3,8 +3,9 @@
 import { writeSync } from "node:fs";
 import type { Command } from "commander";
 import type { ValidationResult } from "../types/index.js";
-import { rewriteUnknownCommandMessage } from "./command-suggestions.js";
+import { formatDidYouMean, rewriteUnknownCommandMessage } from "./command-suggestions.js";
 import { FliskError, showErrorAndExit } from "./errors.js";
+import { showError } from "./flisk-error.js";
 import { showCancelled } from "./formatting.js";
 import { createMachineEnvelope } from "./machine-output.js";
 import { promptConfirm } from "./prompt.js";
@@ -74,7 +75,7 @@ function splitDidYouMean(message: string): { message: string; didYouMean?: strin
 /**
  * Routes a command's usage errors (unknown option or command, missing argument or option
  * value, excess arguments) to the `{schemaVersion, data: null, errors}` envelope on stdout when
- * `--json` is requested, with the same exit code. Without `--json` the output is unchanged.
+ * `--json` is requested. In text mode, unknown commands and options point to the relevant help.
  * `hint` is added as a suggestion for excess positional arguments (#4246, #4251).
  */
 export function routeUsageErrorsToJson<T extends Command>(command: T, hint?: string): T {
@@ -90,7 +91,32 @@ export function routeUsageErrorsToJson<T extends Command>(command: T, hint?: str
   command.configureOutput({
     outputError: (str, write) => {
       if (isJsonRequested(command)) return;
-      outputError(rewriteMessage(str), write);
+      const rewritten = rewriteMessage(str);
+      const { message, didYouMean } = splitDidYouMean(rewritten.trimEnd());
+      const unknown = /^error: (unknown (?:command|option) .+)$/.exec(message);
+      if (!unknown?.[1]) {
+        outputError(rewritten, write);
+        return;
+      }
+      const names: string[] = [];
+      for (let current: Command | null = command; current; current = current.parent) {
+        names.unshift(current.name());
+      }
+      const invocation = names.join(" ");
+      const suggestions = [`Run \`${invocation} --help\`.`];
+      if (didYouMean) {
+        const choices = didYouMean.replace(/^Did you mean (?:one of )?/, "").slice(0, -1);
+        const matches = choices.split(", ").slice(0, 3);
+        const targets = unknown[1].startsWith("unknown command")
+          ? matches.map((name) => `\`${invocation} ${name}\``)
+          : matches;
+        suggestions.unshift(formatDidYouMean(targets).trim().slice(1, -1));
+      }
+      showError(
+        unknown[1].replace(/^u/, "U"),
+        command.parent ? `In ${invocation}` : undefined,
+        suggestions,
+      );
     },
     writeErr: (str) => {
       if (isJsonRequested(command)) return;

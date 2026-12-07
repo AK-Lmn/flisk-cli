@@ -51,8 +51,8 @@ describe("CLI unknown command suggestions (#4491)", () => {
     const result = runFlisk(["ports"], { cwd: process.cwd() });
     expect(result.status).toBe(2);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("error: unknown command 'ports'");
-    expect(result.stderr).toContain("(Did you mean networks?)");
+    expect(result.stderr).toContain("Unknown command 'ports'");
+    expect(result.stderr).toContain("Did you mean `flisk networks`?");
     expect(result.stderr).not.toContain("export");
   });
 
@@ -76,7 +76,7 @@ describe("CLI unknown command suggestions (#4491)", () => {
     ]) {
       const result = runFlisk([command], { cwd: process.cwd() });
       expect(result.status, `${command}: ${result.stderr}`).toBe(2);
-      expect(result.stderr).toContain(`(Did you mean ${target}?)`);
+      expect(result.stderr).toContain(`Did you mean \`flisk ${target}\`?`);
     }
 
     // `run` is a real command (one-off command in a resource environment), so it never reaches the
@@ -87,6 +87,6 @@ describe("CLI unknown command suggestions (#4491)", () => {
 
     const nopeResult = runFlisk(["nope"], { cwd: process.cwd() });
     expect(nopeResult.status).toBe(2);
-    expect(nopeResult.stderr).toContain("(Did you mean open?)");
+    expect(nopeResult.stderr).toContain("Did you mean `flisk open`?");
   });
 });

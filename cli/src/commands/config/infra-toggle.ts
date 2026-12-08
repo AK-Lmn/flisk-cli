@@ -5,6 +5,7 @@ import { join } from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
 import { hasVerdaccioLicense } from "../../generator/extension-fetch.js";
+import { DEFAULT_OPTIONAL_INFRA } from "../../generator/project-config.js";
 import { readProjectConfig } from "../../generator/template-engine.js";
 import type { JsonCommandResult, ProjectConfig } from "../../types/index.js";
 import { assertValid } from "../../utils/command-helpers.js";
@@ -122,7 +123,13 @@ export async function toggleInfraService(
   }
 
   const rawProject = rawProjectValue as Record<string, unknown>;
-  const rawOptionalInfra = rawProject.optional_infra;
+  // A trimmed local-runtime file omits `optional_infra` (#119): fall back to the defaults
+  // instead of refusing, so enabling a service adds the block with the current defaults.
+  let rawOptionalInfra = rawProject.optional_infra;
+  if (rawOptionalInfra === undefined) {
+    rawOptionalInfra = JSON.parse(JSON.stringify(DEFAULT_OPTIONAL_INFRA));
+    rawProject.optional_infra = rawOptionalInfra;
+  }
 
   if (
     typeof rawOptionalInfra !== "object" ||

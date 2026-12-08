@@ -16,6 +16,7 @@ import * as path from "node:path";
 import type { ProjectConfig, RepoConfig } from "../types/index.js";
 import { PROJECT_JSON } from "../utils/constants.js";
 import { ConfigInvalidError, NotInProjectError } from "../utils/errors.js";
+import { PROJECT_FEATURES } from "../utils/project-features.js";
 
 /**
  * Type guard to validate if an unknown value is a valid ProjectConfig.
@@ -34,6 +35,45 @@ export type NormalizedProjectConfig =
   | { ok: false; problems: ProjectConfigProblem[]; problem: ProjectConfigProblem };
 
 const PHASE_NAMES = ["pre_alpha", "alpha", "beta", "out_of_scope"] as const;
+
+/**
+ * The phase table a project.json without `phases` (or legacy `stacks`) falls back to (#119). It is
+ * the same table `flisk project --yes` writes: the core stacks enabled by default. A local-runtime
+ * project.json omits the table because its phases enable stacks that cannot run locally; the
+ * fallback keeps every reader working on the trimmed file, and nothing changes at runtime.
+ */
+export const DEFAULT_PHASES: ProjectConfig["phases"] = {
+  pre_alpha: {
+    name: "Pre-Alpha",
+    description: "Core infrastructure and MVP services",
+    enabledStacks: Object.values(PROJECT_FEATURES)
+      .filter((f) => f.enabled_by_default && f.category === "core")
+      .map((f) => f.name),
+  },
+  alpha: { name: "Alpha", description: "Essential business services", enabledStacks: [] },
+  beta: { name: "Beta", description: "Extended features", enabledStacks: [] },
+  out_of_scope: { name: "Out of Scope", description: "Future releases", enabledStacks: [] },
+};
+
+/**
+ * The infra flags a project.json without `optional_infra` falls back to (#119): everything off
+ * except `golden_image`, which is the default for a project with no Docker.
+ */
+export const DEFAULT_OPTIONAL_INFRA: ProjectConfig["optional_infra"] = {
+  monitoring: false,
+  elk: false,
+  debezium: false,
+  golden_image: true,
+  verdaccio: false,
+};
+
+/** The discovery block a project.json without `discovery` falls back to (#119). */
+export const DEFAULT_DISCOVERY: ProjectConfig["discovery"] = { paths: ["services/*/*"] };
+
+/** A deep copy of a default block, so a caller mutating the normalized config never mutates the shared default. */
+export function copyDefault<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
 
 /** Every part of `value` that does not have the shape of the phase table, named by field path. */
 function phaseShapeProblems(
@@ -154,6 +194,9 @@ export function normalizeProjectConfig(value: unknown): NormalizedProjectConfig 
         enabledStacks: legacyStacks.out_of_scope.services,
       },
     };
+  } else if (config.phases === undefined && config.stacks === undefined) {
+    // A local-runtime project.json omits the phase table (#119): fall back to empty phases.
+    phases = copyDefault(DEFAULT_PHASES);
   } else {
     // A file that has neither shape is a `phases` problem unless it is written in the legacy `stacks` form.
     const problems =
@@ -161,19 +204,24 @@ export function normalizeProjectConfig(value: unknown): NormalizedProjectConfig 
     for (const problem of problems) addProblem(problem.field, problem.expected, problem.got);
   }
 
-  if (
+  let optionalInfra: ProjectConfig["optional_infra"] | null = null;
+  if (config.optional_infra === undefined) {
+    // A local-runtime project.json omits the infra flags (#119): fall back to the defaults.
+    optionalInfra = copyDefault(DEFAULT_OPTIONAL_INFRA);
+  } else if (
     !config.optional_infra ||
     typeof config.optional_infra !== "object" ||
     Array.isArray(config.optional_infra)
   ) {
     addProblem("optional_infra", "an object with boolean flags", config.optional_infra);
   } else {
-    const optionalInfra = config.optional_infra as Record<string, unknown>;
+    const optionalInfraRaw = config.optional_infra as Record<string, unknown>;
     for (const flag of ["monitoring", "elk", "debezium", "golden_image", "verdaccio"]) {
-      if (typeof optionalInfra[flag] !== "boolean") {
-        addProblem(`optional_infra.${flag}`, "a boolean", optionalInfra[flag]);
+      if (typeof optionalInfraRaw[flag] !== "boolean") {
+        addProblem(`optional_infra.${flag}`, "a boolean", optionalInfraRaw[flag]);
       }
     }
+    optionalInfra = config.optional_infra as ProjectConfig["optional_infra"];
   }
 
   if (config.always_enabled_infra !== undefined) {
@@ -188,16 +236,22 @@ export function normalizeProjectConfig(value: unknown): NormalizedProjectConfig 
     }
   }
 
-  if (
+  let discovery: ProjectConfig["discovery"] | null = null;
+  if (config.discovery === undefined) {
+    // A project.json without `discovery` falls back to the default paths (#119).
+    discovery = copyDefault(DEFAULT_DISCOVERY);
+  } else if (
     !config.discovery ||
     typeof config.discovery !== "object" ||
     Array.isArray(config.discovery)
   ) {
     addProblem("discovery", "an object", config.discovery);
   } else {
-    const discovery = config.discovery as Record<string, unknown>;
-    if (!Array.isArray(discovery.paths)) {
-      addProblem("discovery.paths", "an array", discovery.paths);
+    const discoveryRaw = config.discovery as Record<string, unknown>;
+    if (!Array.isArray(discoveryRaw.paths)) {
+      addProblem("discovery.paths", "an array", discoveryRaw.paths);
+    } else {
+      discovery = config.discovery as ProjectConfig["discovery"];
     }
   }
 
@@ -293,8 +347,8 @@ export function normalizeProjectConfig(value: unknown): NormalizedProjectConfig 
       project: config.project as ProjectConfig["project"],
       phases: phases as ProjectConfig["phases"],
       always_enabled_infra: config.always_enabled_infra as string[] | undefined,
-      optional_infra: config.optional_infra as ProjectConfig["optional_infra"],
-      discovery: config.discovery as ProjectConfig["discovery"],
+      optional_infra: optionalInfra as ProjectConfig["optional_infra"],
+      discovery: discovery as ProjectConfig["discovery"],
       overrides: config.overrides as ProjectConfig["overrides"],
       orchestration: config.orchestration as ProjectConfig["orchestration"],
       ...(capabilities ? { capabilities } : {}),

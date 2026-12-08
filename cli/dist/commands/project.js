@@ -5,7 +5,7 @@ import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { cwd } from "node:process";
 import chalk from "chalk";
 import { Command } from "commander";
-import { validateProjectConfig } from "../generator/project-config.js";
+import { normalizeProjectConfig, validateProjectConfig } from "../generator/project-config.js";
 import { generateMasterConfigs, readProjectConfig } from "../generator/template-engine.js";
 import { claudeGuardHookNeedsWiring, installAgentSkills, PROJECT_CLAUDE_SETTINGS, } from "../utils/agent-skills.js";
 import { writeTextFileAtomic } from "../utils/atomic-write.js";
@@ -25,7 +25,7 @@ import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
 import { promptConfirm, promptMultiSelect, promptText } from "../utils/prompt.js";
 import { cleanStaleVolumesForScaffold } from "../utils/scaffold-volume-cleanup.js";
 import { deriveProjectName, isTargetDirSafe, validateProjectName } from "../utils/validation.js";
-import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, lastLine, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
+import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, isLocalRuntimeProject, LOCAL_DEFAULT_PROJECT_JSON, lastLine, rawConfigHasDockerContent, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
 import { backupProjectJson, formatProjectConfigChanges, projectConfigChanges, } from "./project/force-reset.js";
 import { ACTION_WORD_HINTS, actionWordHint, exitUnknownTemplate, formatProjectPaths, printTemplateCatalog, } from "./project/template-catalog.js";
 // The catalog, clone and config helpers moved into commands/project/ (#4891); this
@@ -67,7 +67,21 @@ function readProjectConfigInput(filePath) {
     }
     // Preserve extra user fields while adding normalized phases for older files.
     const retry = `\`flisk project --config-file ${shellQuote(filePath)}\``;
-    return { ...input, ...validateProjectConfig(input, filePath, retry) };
+    const normalized = validateProjectConfig(input, filePath, retry);
+    const config = { ...input, ...normalized };
+    // Validate the file but write back the user's own shape: a trimmed local-runtime file (#119)
+    // must stay trimmed instead of gaining the defaults the readers fill in at read time. A
+    // legacy `stacks` file keeps its normalized phases, since the input did carry that shape.
+    if (input?.phases === undefined && input?.stacks === undefined) {
+        config.phases = undefined;
+    }
+    if (input?.optional_infra === undefined) {
+        config.optional_infra = undefined;
+    }
+    if (input?.discovery === undefined) {
+        config.discovery = undefined;
+    }
+    return config;
 }
 /** Verdaccio is a paid, off-by-default service; only a project that asks for it gets its URL keys (#3711). */
 function envKeyOptions(projectRoot) {
@@ -308,7 +322,9 @@ export const projectCommand = addYesOption(new Command("project"))
             }
             const discoveredStacks = discoverExistingServiceStacks(projectRoot);
             const autoEnabledStacks = syncDiscoveredStacksToPreAlpha(projectConfig, discoveredStacks);
-            const shouldRewriteProjectConfig = autoEnabledStacks.length > 0 || !rawProjectConfig.phases;
+            // Rewrite only when stacks were auto-enabled or the file is in the legacy `stacks` form.
+            // A trimmed local-runtime file has neither `phases` nor `stacks` and stays trimmed (#119).
+            const shouldRewriteProjectConfig = autoEnabledStacks.length > 0 || rawProjectConfig.stacks !== undefined;
             if (shouldRewriteProjectConfig) {
                 writeTextFileAtomic(projectJsonPath, `${JSON.stringify(projectConfig, null, 2)}\n`);
             }
@@ -389,7 +405,18 @@ export const projectCommand = addYesOption(new Command("project"))
                     showSuccess(`Loaded config from: ${configFilePath}`);
             }
             else if (yes) {
-                projectConfig = JSON.parse(JSON.stringify(DEFAULT_PROJECT_JSON));
+                // A local-runtime project gets the trimmed file, unless the file being replaced
+                // already carries Docker content (a --force reset keeps the full shape, #119).
+                let existingHasDockerContent = false;
+                try {
+                    existingHasDockerContent = rawConfigHasDockerContent(projectJsonBefore ? JSON.parse(projectJsonBefore) : undefined);
+                }
+                catch {
+                    existingHasDockerContent = false;
+                }
+                projectConfig = JSON.parse(JSON.stringify(isLocalRuntimeProject(projectRoot) && !existingHasDockerContent
+                    ? LOCAL_DEFAULT_PROJECT_JSON
+                    : DEFAULT_PROJECT_JSON));
                 projectConfig.project.name =
                     requestedName ?? deriveProjectName(basename(projectRoot), projectRoot);
                 if (!quiet)
@@ -488,6 +515,15 @@ export const projectCommand = addYesOption(new Command("project"))
                     parsedDiscoveryPaths.length > 0
                         ? parsedDiscoveryPaths
                         : DEFAULT_PROJECT_JSON.discovery.paths;
+            }
+            // Validate the config before syncing: a --config-file missing required fields (or with
+            // a wrong-typed block) fails here, inside the cleanup. A trimmed local-runtime file
+            // (#119) normalizes fine, since missing blocks fall back to the current defaults.
+            const normalized = normalizeProjectConfig(projectConfig);
+            if (!normalized.ok) {
+                throw new ConfigInvalidError(`Invalid project configuration: ${normalized.problems
+                    .map((p) => `${p.field || "config"}: expected ${p.expected}`)
+                    .join("; ")}`, ["Fix the config file, or drop --config-file to use the defaults"]);
             }
             autoEnabledStacks = syncDiscoveredStacksToPreAlpha(projectConfig, discoveredStacks);
             if (autoEnabledStacks.length > 0 && !quiet) {

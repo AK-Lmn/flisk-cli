@@ -486,7 +486,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--after <cursor>",
-                description: "Only lines with a sequence number greater than this cursor, returned as data.nextCursor by a previous --json read",
+                description: "Only lines with a sequence number greater than this cursor (0 to 9007199254740991), returned as data.nextCursor by a previous --json read",
             },
             {
                 flags: "--source <source>",
@@ -866,6 +866,10 @@ export const COMMAND_SPECS = [
                 flags: "--stacks",
                 description: "Show stack information",
                 defaultValue: true,
+            },
+            {
+                flags: "--no-stacks",
+                description: "Hide stack information",
             },
             {
                 flags: "--stack <name>",

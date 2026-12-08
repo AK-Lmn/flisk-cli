@@ -136,6 +136,7 @@ import {
 } from "../utils/resource-port-reservation.js";
 import {
   BASE_PATH_PATTERN,
+  HEALTH_PATH_PATTERN,
   healthCheckPathOf,
   isHealthCheckDisabled,
   SERVICE_MANIFEST_SCHEMA_URL,
@@ -358,6 +359,21 @@ function suggestBasePath(value: string): string {
  */
 function isValidBasePath(value: string): boolean {
   return BASE_PATH_PATTERN.test(value) && !value.includes("//");
+}
+
+/**
+ * `--health-path` checked against the same pattern the service schema applies to `healthCheckPath`, so a bring-your-own
+ * resource this command creates is never reported invalid by `flisk config verify`. A missing leading slash is suggested
+ * (`health` -> `/health`) rather than added, so the file says what the user typed.
+ */
+export function resolveHealthPath(value: string): string {
+  if (HEALTH_PATH_PATTERN.test(value)) return value;
+  const withSlash = value.startsWith("/") ? value : `/${value}`;
+  const suggestion = HEALTH_PATH_PATTERN.test(withSlash) ? withSlash : "/health";
+  throw new FliskError(
+    `--health-path must be a path such as /health (no spaces, line breaks or YAML syntax), not ${JSON.stringify(value)}.`,
+    [`Try --health-path ${suggestion}`],
+  );
 }
 
 export function resolveBasePath(value: string | undefined): string | undefined {
@@ -2679,7 +2695,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         const healthCheckPath =
           isInference && command.getOptionValueSource("healthPath") !== "cli"
             ? INFERENCE_HEALTH_PATH
-            : options.healthPath || "/health";
+            : resolveHealthPath(options.healthPath || "/health");
         const dockerfilePath = resolve(fullPath, dockerfile);
         const dockerfileRelativePath = relative(fullPath, dockerfilePath);
         if (

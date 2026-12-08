@@ -34,7 +34,7 @@ import { getDefaultFeaturesForResourceType, RESOURCE_COMMAND_FEATURES, } from ".
 import { applyLocalScaffold, isLocalScaffoldType, LOCAL_SCAFFOLD_TYPE_LIST, localFrontendWiring, localResourcePort, unwiredLocalFrontends, } from "../utils/resource-local.js";
 import { ResourceFilePlan } from "../utils/resource-plan.js";
 import { findPortOwner, reserveResourcePort, resourcePortReservation, } from "../utils/resource-port-reservation.js";
-import { BASE_PATH_PATTERN, healthCheckPathOf, isHealthCheckDisabled, SERVICE_MANIFEST_SCHEMA_URL, SERVICE_MANIFEST_SCHEMA_VERSION, } from "../utils/service-manifest.js";
+import { BASE_PATH_PATTERN, HEALTH_PATH_PATTERN, healthCheckPathOf, isHealthCheckDisabled, SERVICE_MANIFEST_SCHEMA_URL, SERVICE_MANIFEST_SCHEMA_VERSION, } from "../utils/service-manifest.js";
 import { discoverResources, discoverServiceManifestPaths } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import { trimChars, trimEndChars, trimStartChars } from "../utils/trim-chars.js";
@@ -207,6 +207,18 @@ function suggestBasePath(value) {
  */
 function isValidBasePath(value) {
     return BASE_PATH_PATTERN.test(value) && !value.includes("//");
+}
+/**
+ * `--health-path` checked against the same pattern the service schema applies to `healthCheckPath`, so a bring-your-own
+ * resource this command creates is never reported invalid by `flisk config verify`. A missing leading slash is suggested
+ * (`health` -> `/health`) rather than added, so the file says what the user typed.
+ */
+export function resolveHealthPath(value) {
+    if (HEALTH_PATH_PATTERN.test(value))
+        return value;
+    const withSlash = value.startsWith("/") ? value : `/${value}`;
+    const suggestion = HEALTH_PATH_PATTERN.test(withSlash) ? withSlash : "/health";
+    throw new FliskError(`--health-path must be a path such as /health (no spaces, line breaks or YAML syntax), not ${JSON.stringify(value)}.`, [`Try --health-path ${suggestion}`]);
 }
 export function resolveBasePath(value) {
     if (value === undefined || value === "")
@@ -2013,7 +2025,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
                 (isInference && !options.dockerfile ? INFERENCE_DEFAULT_IMAGE : undefined);
             const healthCheckPath = isInference && command.getOptionValueSource("healthPath") !== "cli"
                 ? INFERENCE_HEALTH_PATH
-                : options.healthPath || "/health";
+                : resolveHealthPath(options.healthPath || "/health");
             const dockerfilePath = resolve(fullPath, dockerfile);
             const dockerfileRelativePath = relative(fullPath, dockerfilePath);
             if (isAbsolute(dockerfileRelativePath) ||

@@ -5,6 +5,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - `flisk logs --after` (and the MCP `logs` tool's `after` argument) now reports an out-of-range integer cursor above `9007199254740991` with a range error instead of the non-negative integer message, and `flisk logs --help` documents the accepted cursor range `0` to `9007199254740991` (#615).
+- `flisk agent list --no-stack --stack <name>` now fails as a usage error (exit 2, also under `--json`) naming both flags, as `flisk resources` does, instead of silently ignoring `--no-stack` (#646).
 - `flisk networks` and `flisk status --json` in a local-process project address a database or cache container as `localhost:<port>` instead of `http://localhost:<port>`, and the "Click any URL" hint appears only when a listed address is an http(s) URL (#529).
 - `flisk distribute status --init` no longer plans app entries or consumer channels (Product Hunt, Toolradar, Apify) for infrastructure such as a MySQL or Redis `bring-your-own` resource or a `database` resource, and `distribute status` shows that infrastructure as n/a (#532).
 - `flisk mcp check example.com` (or `host/path`) that is not a resource name now reports that the target is not a resource name or a URL and suggests the `https://` form, instead of listing resources (#545).

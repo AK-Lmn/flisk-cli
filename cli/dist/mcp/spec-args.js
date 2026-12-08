@@ -21,7 +21,7 @@
 import { COMMAND_SPECS } from "../commands/command-specs.generated.js";
 import { FliskError } from "../utils/errors.js";
 import { JsonCommandError } from "../utils/json-command.js";
-import { isValidCursor } from "../utils/log-cursors.js";
+import { isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
 import { flag, names, optionalChoice, optionalName, optionalPath, optionalPort, optionalProjectName, } from "./tools/shared.js";
 export { flag, names, optionalChoice, optionalName, optionalPath, optionalPort, optionalProjectName, };
 const SINCE = /^(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$/;
@@ -215,7 +215,10 @@ function readValue(binding, raw) {
         case "cursor": {
             const cursor = typeof value === "number" ? String(value) : value;
             if (typeof cursor !== "string" || !isValidCursor(cursor)) {
-                throw new JsonCommandError("USAGE", row.invalid ?? `${arg} must be a non-negative integer cursor`, [...(row.suggestions ?? [])], 2);
+                const message = typeof cursor === "string" && isOutOfRangeCursor(cursor)
+                    ? `${arg} is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)`
+                    : `${arg} must be a non-negative integer cursor`;
+                throw new JsonCommandError("USAGE", row.invalid ?? message, [...(row.suggestions ?? [])], 2);
             }
             value = cursor;
             break;

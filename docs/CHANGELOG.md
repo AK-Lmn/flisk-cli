@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk project --check --config-file <file>` is refused with a message that `--config-file` does not apply to `--check`, instead of ignoring the file and reporting the project on disk as valid. Drop `--check` to create a project from the file, or drop `--config-file` to check the project on disk (#643).
 - `flisk networks` and `flisk status --json` in a local-process project address a database or cache container as `localhost:<port>` instead of `http://localhost:<port>`, and the "Click any URL" hint appears only when a listed address is an http(s) URL (#529).
 - `flisk distribute status --init` no longer plans app entries or consumer channels (Product Hunt, Toolradar, Apify) for infrastructure such as a MySQL or Redis `bring-your-own` resource or a `database` resource, and `distribute status` shows that infrastructure as n/a (#532).
 - `flisk mcp check example.com` (or `host/path`) that is not a resource name now reports that the target is not a resource name or a URL and suggests the `https://` form, instead of listing resources (#545).

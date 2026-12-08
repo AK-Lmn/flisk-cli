@@ -498,6 +498,18 @@ describe("project command action", () => {
     ).rejects.toThrow("`--name` does not apply to `--check`, which only reports");
   });
 
+  it("refuses --config-file with --check instead of checking the project on disk (#643)", async () => {
+    const missingPath = join(root, "definitely-nope.json");
+    const wrongShapePath = join(root, "wrong-shape.json");
+    writeFileSync(wrongShapePath, JSON.stringify({ bogus: true }));
+
+    for (const configFile of [missingPath, wrongShapePath]) {
+      await expect(
+        runProject({ check: true, force: false, yes: true, configFile }),
+      ).rejects.toThrow("`--config-file` does not apply to `--check`, which only reports");
+    }
+  });
+
   it("refuses --name with --config-file", async () => {
     const customPath = join(root, "custom-config.json");
     writeFileSync(customPath, JSON.stringify(projectConfig([]), null, 2));

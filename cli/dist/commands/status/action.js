@@ -485,15 +485,20 @@ export async function statusAction(options, command) {
                     gateway: gatewayEnabled,
                     native: nativeProject,
                 }),
-                stacks: discovery.stacks.map((stack, index) => ({
-                    name: stack.name,
-                    resourceCount: stack.resourceCount,
-                    resources: stack.resources.map((resource) => resource.name),
-                    healthyCount: stack.resources.filter((resource) => healthNames.has(resource.name) && serviceStates?.[resource.name]?.status === "ready").length,
-                    // What healthyCount is out of: countable resources less any database with no process of its own, and less
-                    // locally disabled services that the native launch never starts.
-                    healthTotal: healthCountedResources(healthStacks[index]?.resources ?? stack.resources, serviceStates).length,
-                })),
+                ...(options.stacks === false
+                    ? {}
+                    : {
+                        stacks: discovery.stacks.map((stack, index) => ({
+                            name: stack.name,
+                            resourceCount: stack.resourceCount,
+                            resources: stack.resources.map((resource) => resource.name),
+                            healthyCount: stack.resources.filter((resource) => healthNames.has(resource.name) &&
+                                serviceStates?.[resource.name]?.status === "ready").length,
+                            // What healthyCount is out of: countable resources less any database with no process of its own, and less
+                            // locally disabled services that the native launch never starts.
+                            healthTotal: healthCountedResources(healthStacks[index]?.resources ?? stack.resources, serviceStates).length,
+                        })),
+                    }),
                 unassignedResources: discovery.unassignedResources.map((resource) => resource.name),
                 // The service.json files discovery skipped (invalid JSON or fields), so `resources` is not silently short.
                 ...skippedServiceFiles(discovery.problems, projectRoot),
@@ -519,7 +524,9 @@ export async function statusAction(options, command) {
             return;
         }
         console.log(chalk.bold("Resources:"), `${discovery.resources.length} discovered`);
-        console.log(chalk.bold("Stacks:"), `${discovery.stacks.length} defined`);
+        if (options.stacks !== false) {
+            console.log(chalk.bold("Stacks:"), `${discovery.stacks.length} defined`);
+        }
         const hasStates = serviceStates !== null && Object.keys(serviceStates).length > 0;
         const unhealthyOnly = Boolean(options.unhealthy);
         // When the Tiltfile cannot be re-run (a cycle, a wrong-typed field in a service.json just edited), Tilt keeps the last good
@@ -538,7 +545,7 @@ export async function statusAction(options, command) {
             console.log();
         }
         // With service states the grouped "Services:" section below replaces the plain per-stack counts.
-        if (!hasStates && !unhealthyOnly) {
+        if (!hasStates && !unhealthyOnly && options.stacks !== false) {
             for (const stack of discovery.stacks) {
                 showDetail(`${stack.name}: ${formatCount(stack.resources.length, "resource")}`);
                 if (options.verbose) {
@@ -588,7 +595,19 @@ export async function statusAction(options, command) {
             console.log(chalk.bold(unhealthyOnly ? "Unhealthy services:" : "Services:"));
             const unhealthy = new Set(unhealthyServiceNames(healthResources, states));
             if (unhealthyOnly && unhealthy.size === 0) {
-                showDetail(chalk.green("All services are healthy."));
+                // Stopped, unknown, or missing states are not failing, but they are not healthy.
+                // A database with no process of its own is neither.
+                const notRunning = healthResources.filter((resource) => {
+                    const state = states[resource.name];
+                    return !hasNoOwnProcess(resource, state) && state?.status !== "ready";
+                });
+                if (notRunning.length === 0) {
+                    showDetail(chalk.green("All services are healthy."));
+                }
+                else {
+                    const names = notRunning.map((resource) => resource.name).join(", ");
+                    showDetail(chalk.yellow(`No services are failing or still starting. Not running: ${names}.`));
+                }
             }
             for (const group of groupServicesByStack(healthStacks, healthUnassigned, states)) {
                 const shown = group.resources.filter((resource) => states[resource.name] && (!unhealthyOnly || unhealthy.has(resource.name)));
@@ -678,7 +697,9 @@ export async function statusAction(options, command) {
             showDetail("none. Tilt is not running, and projects that run as local processes do not use it. Start the stack with: flisk up");
         }
         console.log();
-        showDetail('Run "flisk stacks" to see all stacks.');
+        if (options.stacks !== false) {
+            showDetail('Run "flisk stacks" to see all stacks.');
+        }
         // "Start a stack" is the next step only while nothing runs: `strictNotReady` is null then, and also when no
         // service that can be healthy exists at all. A started stack needs open/logs when healthy, logs when not.
         const notReady = strictNotReadyForRun(healthResources, serviceStates, discovery.resources.length);

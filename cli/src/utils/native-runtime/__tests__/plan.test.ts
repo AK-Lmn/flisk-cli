@@ -169,6 +169,29 @@ describe("planNativeRun", () => {
     expect(migrate?.env.FLISK_OUTPUT).toContain("migrate");
   });
 
+  it("gives a local service the provides of each dependsOn service, below its own env and params", () => {
+    const plan = planNativeRun(
+      [
+        makeResource("mysql", "bring-your-own", {
+          image: "mysql:8.4",
+          port: 3306,
+          provides: { MYSQL_URL: "mysql://root:flisk@mysql:3306/app", SHARED: "from provider" },
+        }),
+        makeResource("api", "backend", {
+          command: "node s.js",
+          port: 4100,
+          dependsOn: ["mysql"],
+          env: { SHARED: "from env" },
+        }),
+      ],
+      {},
+    );
+    expect(plan.errors).toEqual([]);
+    const api = plan.services.find((s) => s.name === "api");
+    expect(api?.env.MYSQL_URL).toBe("mysql://root:flisk@mysql:3306/app");
+    expect(api?.env.SHARED).toBe("from env");
+  });
+
   it("passes params to a command service literally, below env and the generated values", () => {
     const plan = planNativeRun(
       [

@@ -45,6 +45,7 @@ import {
   checkDockerfilePorts,
   checkServicePorts,
   checkUnknownDependsOn,
+  checkUnknownFeatures,
   postgresVolumeWarnings,
   unsetEnvReferences,
   unsetEnvWarning,
@@ -285,13 +286,15 @@ export const configCommand = addProjectOption(new Command("config"), "config")
           const prismaOk =
             prismaConsistency.isSkipped === true || prismaConsistency.didPass === true;
           // A duplicate appName, a wrong-typed dependsOn, a circular dependsOn, an unknown dependsOn name
-          // and an invalid port are what `flisk up` refuses, so verify says the same.
+          // and an invalid port are what `flisk up` refuses, so verify says the same. An unknown featuresEnabled
+          // entry generates nothing, so verify fails on it rather than calling the project in sync (#602).
           const graphErrors = [
             checkDuplicateResourceNames(projectRoot, resources),
             checkDuplicateBasePaths(projectRoot, resources),
             checkDependsOnShape(projectRoot, resources),
             checkCircularDependencies(projectRoot, resources),
             checkUnknownDependsOn(projectRoot, resources),
+            checkUnknownFeatures(projectRoot, resources),
             checkServicePorts(projectRoot, resources),
             checkDockerfilePorts(projectRoot, resources),
             // A service.json pointing at a Dockerfile that is not there passed verify and failed only at build time (#605).

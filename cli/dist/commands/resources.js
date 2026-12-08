@@ -140,7 +140,7 @@ export async function runResourcesList(options) {
                 console.log(`  ${resource.name}${stackInfo}${disabledTag}`);
             }
             showDetail(options.agentList
-                ? "\nRun with --verbose for more details or \"flisk agent sessions <resource>\" to list an agent's sessions."
+                ? '\nRun with --verbose for more details or "flisk agent sessions <resource>" to list an agent\'s sessions.'
                 : "\nRun with --verbose for more details or --ports to see port assignments.", 0);
         }
         const withoutStackCount = stackName || options.type !== undefined

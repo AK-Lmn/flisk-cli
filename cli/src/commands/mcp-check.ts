@@ -69,6 +69,14 @@ async function resolveResourceUrl(name: string): Promise<string> {
   const { resources } = createDiscoveryContext();
   const resource = resources.find((candidate) => candidate.name === name);
   if (!resource) {
+    // A host or host/path written without its scheme: a dotted hostname, optionally followed by a path.
+    // Resource names are kebab-case, so a dot or slash never belongs to one; a trailing-dot typo does not match.
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(name)) {
+      throw new FliskError(`"${name}" is not a resource name or a URL`, [
+        `Include the scheme, for example https://${name}${name.includes("/") ? "" : "/mcp"}`,
+        "Pass the full endpoint of the MCP server, or a resource name from `flisk resources`",
+      ]);
+    }
     const validNames = resources.map((candidate) => candidate.name);
     throw new FliskError(`No resource named "${name}"`, [
       ...(validNames.length > 0

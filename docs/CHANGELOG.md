@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The MCP `status` tool accepts `strict` and `usage`, the `logs` tool accepts `port` (the Tilt UI port for a Docker runtime), and the `doctor` tool accepts `all`, so they no longer fail with `Unknown argument`. The tool descriptions for `doctor` and `up` name the CLI-only flags they do not expose (for example `doctor --fix` and `up --verbose`) (#618).
 - `flisk agent list --no-stack --stack <name>` now fails as a usage error (exit 2, also under `--json`) naming both flags, as `flisk resources` does, instead of silently ignoring `--no-stack` (#646).
 - `flisk networks` and `flisk status --json` in a local-process project address a database or cache container as `localhost:<port>` instead of `http://localhost:<port>`, and the "Click any URL" hint appears only when a listed address is an http(s) URL (#529).
 - `flisk distribute status --init` no longer plans app entries or consumer channels (Product Hunt, Toolradar, Apify) for infrastructure such as a MySQL or Redis `bring-your-own` resource or a `database` resource, and `distribute status` shows that infrastructure as n/a (#532).

@@ -9,7 +9,7 @@ import { dependsOnOf } from "../utils/dependency-graph.js";
 import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, runCommand, showErrorAndExit } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
-import { applyLogCursor, isValidCursor } from "../utils/log-cursors.js";
+import { applyLogCursor, isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { isValidNativeRun } from "../utils/native-log.js";
 import { isNativeRunSupervisorAlive, nativeServiceStates, nativeUnhealthyServices, readNativeLogLines, readNativeRunState, recordedNativeServiceNames, } from "../utils/native-runtime.js";
@@ -107,7 +107,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     .option("--since <duration>", "Only logs newer than this duration, using real event times, for example 30s, 5m, 1h")
     .option("--grep <text>", "Filter log content (plain text; case-insensitive unless the pattern contains uppercase)")
     .option("--context <n>", "Include n lines before and after each match within the same service")
-    .option("--after <cursor>", "Only lines with a sequence number greater than this cursor, returned as data.nextCursor by a previous --json read")
+    .option("--after <cursor>", "Only lines with a sequence number greater than this cursor (0 to 9007199254740991), returned as data.nextCursor by a previous --json read")
     .option("--source <source>", "Only runtime output (what the service printed) or build output (image build steps); a crash cause is in runtime")
     .option("--run <run>", "Only one run of each local-process service: current, previous, or a run id")
     .option("--unhealthy", "Only services that are failing or still starting", false)
@@ -143,6 +143,9 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         ]);
     }
     if (options.after !== undefined && !isValidCursor(String(options.after))) {
+        if (isOutOfRangeCursor(String(options.after))) {
+            fail("USAGE", "--after is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)", 2);
+        }
         fail("USAGE", "--after must be a non-negative integer cursor from a previous logs read", 2);
     }
     if (options.source !== undefined && !isValidLogSource(options.source)) {

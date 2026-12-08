@@ -180,6 +180,10 @@ export function nativeServiceStates(projectRoot, services) {
             : [name, withExitCode({ status: "pending", reason: NATIVE_STARTING_REASON })];
     }));
 }
+/** The run ids each given service recorded (rotated logs included), numeric order oldest first; no log means []. */
+export function nativeRunIdsByService(projectRoot, services) {
+    return new Map(services.map((resource) => [resource, nativeRunIds(nativeLogPath(projectRoot, resource))]));
+}
 /** Resolves `current`, `previous` and an explicit id against one service's run ids. */
 function selectedRunIds(path, selector) {
     if (selector === undefined)

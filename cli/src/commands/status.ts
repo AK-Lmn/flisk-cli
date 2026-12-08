@@ -17,6 +17,7 @@ export const statusCommand = addProjectOption(
   .option("--json", "Output a versioned JSON status report", false)
   .option("-v, --verbose", "Show detailed information", false)
   .option("--stacks", "Show stack information", true)
+  .option("--no-stacks", "Hide stack information")
   .option("--stack <name>", "Only report services in this stack")
   .option("--resources", "Show all discovered resources", false)
   .option("--tilt", "Show Tilt resource status (Docker/Tilt stacks only)", false)

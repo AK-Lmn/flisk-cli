@@ -120,6 +120,8 @@ describe("networksCommand and helpers", () => {
       webUi?: boolean;
       command?: string;
       dockerfile?: string;
+      image?: string;
+      healthCheck?: Record<string, unknown>;
       /** Override the conventional `services/<stack>/<name>` folder, e.g. `api` for a `flisk create` layout. */
       dir?: string;
     }> = [],
@@ -166,6 +168,8 @@ describe("networksCommand and helpers", () => {
             ...(r.webUi !== undefined ? { webUi: r.webUi } : {}),
             ...(r.command ? { command: r.command } : {}),
             ...(r.dockerfile ? { dockerfile: r.dockerfile } : {}),
+            ...(r.image ? { image: r.image } : {}),
+            ...(r.healthCheck ? { healthCheck: r.healthCheck } : {}),
           },
           null,
           2,
@@ -731,6 +735,61 @@ describe("networksCommand and helpers", () => {
           status: "stopped",
         });
         expect(warnSpy).not.toHaveBeenCalled();
+      });
+
+      it("does not advertise a database container as an http URL", async () => {
+        setupProject("app", [
+          ...commandServices,
+          {
+            name: "mysql",
+            appType: "bring-your-own",
+            image: "mysql:8.4",
+            port: 3306,
+            healthCheck: { command: ["mysqladmin", "ping"] },
+          },
+        ]);
+        writeNativeRun({
+          "app-api": { pid: process.pid, port: 4000, ready: true },
+          "app-web": { pid: process.pid, port: 3001, ready: true },
+          mysql: { pid: process.pid, port: 3306, ready: true },
+        });
+        const lines = captureLogLines();
+
+        await networksCommand.parseAsync(["node", "flisk", "--json"], { from: "node" });
+
+        const envelope = parseEnvelope(lines.join("\n"));
+        const mysql = (envelope.data.services as Array<{ name: string; url: string }>).find(
+          (service) => service.name === "mysql",
+        );
+        expect(mysql?.url).toBe("localhost:3306");
+      });
+
+      it("keeps a web container with a command health check as an http URL", async () => {
+        setupProject("app", [
+          ...commandServices,
+          {
+            name: "web-ui",
+            appType: "bring-your-own",
+            image: "nginx:alpine",
+            port: 8080,
+            webUi: true,
+            healthCheck: { command: ["curl", "-f", "http://localhost:8080/"] },
+          },
+        ]);
+        writeNativeRun({
+          "app-api": { pid: process.pid, port: 4000, ready: true },
+          "app-web": { pid: process.pid, port: 3001, ready: true },
+          "web-ui": { pid: process.pid, port: 8080, ready: true },
+        });
+        const lines = captureLogLines();
+
+        await networksCommand.parseAsync(["node", "flisk", "--json"], { from: "node" });
+
+        const envelope = parseEnvelope(lines.join("\n"));
+        const webUi = (envelope.data.services as Array<{ name: string; url: string }>).find(
+          (service) => service.name === "web-ui",
+        );
+        expect(webUi?.url).toBe("http://localhost:8080");
       });
 
       it("shows every service stopped when no native run is on record", async () => {

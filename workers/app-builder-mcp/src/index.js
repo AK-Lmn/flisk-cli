@@ -85,6 +85,7 @@ code{font:13px ui-monospace,Menlo,monospace;word-break:break-all}
 <p class="sub">Bring a new product, internal tool, or website to life.</p>
 <form action="https://chat.flisk.si/" method="get">
 <textarea name="q" required maxlength="2000" rows="1" aria-label="What do you want to build?" placeholder="Ask Flisk to create a landing page for my..."></textarea>
+<input type="hidden" name="submit" value="1">
 <div class="row">
 <a class="ic plus" href="https://chat.flisk.si/" aria-label="Add files in chat"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></a>
 <select aria-label="Mode"><option value="">Build</option><option value="Plan only, do not build yet: ">Plan</option></select><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>

@@ -262,6 +262,7 @@ type ExistingServiceConfig = {
     $schema?: string;
     schemaVersion?: number;
     appName?: string;
+    name?: unknown;
     appType?: string;
     stack?: string;
     port?: number;
@@ -314,6 +315,8 @@ export interface ResourceReport {
     framework: string | null;
     language: string | null;
     discovered: boolean;
+    /** The previous resource name when `--force` renames an existing manifest at `--path`. */
+    renamedFrom?: string;
     /** The route prefix a frontend is served on (--base-path), normalized with a leading slash. */
     basePath?: string;
     /** Non-fatal notes, such as a stack name that looks like a typo of an existing one (#4378). */

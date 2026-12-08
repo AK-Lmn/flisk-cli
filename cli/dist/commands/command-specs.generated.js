@@ -1083,6 +1083,11 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
+                flags: "--force",
+                description: "Rename or overwrite an existing resource at the target path",
+                defaultValue: false,
+            },
+            {
                 flags: "--dry-run",
                 description: "Preview the resource and files without writing or reserving a port",
                 defaultValue: false,

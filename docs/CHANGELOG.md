@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk resource <name> --path <dir>` now refuses by default when `<dir>/service.json` already belongs to a different resource, naming the existing resource and suggesting `--force`. Passing `--force` performs a consistent rename (updating both `appName` and legacy `name`, and retargeting generated server-framework `healthCheckPath`), and `--dry-run` explicitly states which existing resource will be renamed/replaced (#553).
 - Documented in `docs/reference/machine-readable-cli.md`, `docs/reference/doctor-contract.md`, and `flisk doctor --help` that `--json` `schemaVersion` is per command (`1` for other commands, `2` for `flisk doctor --json` and the MCP `doctor` tool, with consumers keying on `(command, schemaVersion)`), and added contract tests verifying documentation, help text, and CLI/MCP `doctor` version parity.
 - Local `flisk up --only` reports when a requested service is outside the currently running selection (#482).
 - Unknown commands now exit 2 under `--json`, matching text mode. JSON parser errors include a help hint and a plain message (#468).

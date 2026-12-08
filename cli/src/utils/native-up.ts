@@ -55,6 +55,7 @@ import {
 import { installGuidance } from "./package-script-programs.js";
 import { findPortOccupant } from "./port-occupant.js";
 import { readProjectNameOrUndefined } from "./project-reader.js";
+import { readProjectRecords } from "./project-registry.js";
 import { runDatabaseUses, writeRunDatabases } from "./run-databases.js";
 import { databaseResourceNames, namesSharedPlatformPostgres } from "./shared-platform-postgres.js";
 import { describeToolchainFinding, findToolchainMismatches } from "./toolchain.js";
@@ -330,6 +331,23 @@ export function nativeUpPreflight(
  * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
  * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
  */
+function findNativePortOwner(
+  pid: number,
+): { projectRoot: string; serviceName: string } | undefined {
+  for (const record of readProjectRecords()) {
+    for (const root of record.roots) {
+      const state = readNativeRunState(root);
+      if (!state?.services) continue;
+      for (const [serviceName, info] of Object.entries(state.services)) {
+        if (info.pid === pid) {
+          return { projectRoot: root, serviceName };
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
 export async function nativeUpPortPreflight(
   services: readonly NativeServicePlan[],
 ): Promise<UpPreflightProblem[]> {
@@ -337,10 +355,14 @@ export async function nativeUpPortPreflight(
   for (const service of services) {
     if (service.port === undefined || !(await isPortListening(service.port))) continue;
     const occupant = findPortOccupant(service.port);
+    const owner = occupant ? findNativePortOwner(occupant.pid) : undefined;
+    const message = owner
+      ? `Port ${service.port} for service "${service.name}" is used by "${owner.serviceName}" in ${owner.projectRoot} (pid ${occupant?.pid}). Run \`flisk down\` there, or change "port" in the service.json.`
+      : `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`;
     problems.push({
       code: "PORT_IN_USE",
       failure: { name: service.name, exitCode: null },
-      message: `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`,
+      message,
     });
   }
   return problems;

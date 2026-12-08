@@ -106,10 +106,6 @@ export declare function nativeUpPreflight(selected: readonly DiscoveredResource[
     services: readonly NativeServicePlan[];
     errors: string[];
 }): UpPreflightProblem[];
-/**
- * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
- * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
- */
 export declare function nativeUpPortPreflight(services: readonly NativeServicePlan[]): Promise<UpPreflightProblem[]>;
 interface UpLock {
     /** Set when another live `flisk up` owns the project; the caller answers from the existing already-running branch. */

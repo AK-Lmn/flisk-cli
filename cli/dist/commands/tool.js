@@ -278,8 +278,10 @@ export function addTool(words, options, run = (args, json) => runResource(args, 
                 json: options.json,
                 local: view.native && (tool.group === "backend" || tool.group === "frontend"),
             });
-            if (!options.json)
+            // The delegated command is internal: show it only with --verbose (FLISK_VERBOSE).
+            if (!options.json && process.env.FLISK_VERBOSE) {
                 console.log(chalk.gray(`$ flisk ${args.join(" ")}`));
+            }
             const resource = run(args, Boolean(options.json));
             if (!options.json && tool.next)
                 console.log(`\nNext: ${tool.next}`);

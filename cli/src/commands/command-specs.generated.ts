@@ -925,6 +925,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         defaultValue: true,
       },
       {
+        flags: "--no-stacks",
+        description: "Hide stack information",
+      },
+      {
         flags: "--stack <name>",
         description: "Only report services in this stack",
       },

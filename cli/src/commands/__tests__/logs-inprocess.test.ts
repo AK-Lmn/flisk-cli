@@ -31,6 +31,10 @@ const nativeRuntime = vi.hoisted(() => ({
   readNativeLogLines: vi.fn((): NativeLogLine[] => []),
   readNativeRunState: vi.fn((): NativeRunState | null => null),
   recordedNativeServiceNames: vi.fn((): string[] => []),
+  nativeRunIdsByService: vi.fn(
+    (_root: string, services: readonly string[]): Map<string, string[]> =>
+      new Map(services.map((name) => [name, ["1", "2"]])),
+  ),
 }));
 const orchestration = vi.hoisted(() => ({
   isTiltfileOrchestration: vi.fn<(projectRoot: string) => boolean>(() => false),
@@ -450,6 +454,34 @@ describe("flisk logs (in-process)", () => {
         sinceMs: undefined,
         run: "previous",
       });
+    });
+
+    it("rejects a numeric --run id that no selected service recorded, naming the runs that exist", async () => {
+      const result = await runLogs(["--json", "--service", "api", "--run", "999"]);
+      const envelope = parseEnvelope(result.stdout);
+
+      expect(result.status).toBe(1);
+      expect(envelope.errors[0]?.code).toBe("UNKNOWN_RUN");
+      expect(envelope.errors[0]?.message).toBe(
+        'No run "999" for api; runs: api: 1 (previous), 2 (current)',
+      );
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+    });
+
+    it("labels current and previous against each service's own runs", async () => {
+      nativeRuntime.nativeRunIdsByService.mockReturnValue(
+        new Map([
+          ["api", ["1", "2"]],
+          ["frontend", ["1", "2", "3"]],
+        ]),
+      );
+
+      const result = await runLogs(["--json", "--service", "api", "frontend", "--run", "999"]);
+      const envelope = parseEnvelope(result.stdout);
+
+      expect(envelope.errors[0]?.message).toBe(
+        'No run "999" for api, frontend; runs: api: 1 (previous), 2 (current); frontend: 1, 2 (previous), 3 (current)',
+      );
     });
 
     it("rejects a --run value that is not current, previous or a run id", async () => {

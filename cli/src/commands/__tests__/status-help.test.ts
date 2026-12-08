@@ -20,4 +20,5 @@ it("prints the --stacks default once in status help", () => {
   expect(stacksLine).toContain("Show stack information");
   expect(stacksLine).toContain("(default: true)");
   expect(stacksLine?.match(/\(default/g)).toHaveLength(1);
+  expect(help).toContain("--no-stacks");
 });

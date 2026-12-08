@@ -44,6 +44,11 @@ export declare function explainUnopenableName(name: string, { targets, resources
     targets: FrontendTarget[];
     resources: DiscoveredResource[];
 }): NamedResourceProblem | undefined;
+/**
+ * In a native run, a named frontend whose recorded process has exited is stopped, even though the run
+ * still lists it. Waiting for it would only end in "No frontend answered yet", which blames the wrong thing.
+ */
+export declare function explainFrontendStopped(projectRoot: string, selected: readonly FrontendTarget[]): NamedResourceProblem | null;
 /** Explains why `flisk open` is failing immediately when the target frontend is excluded from the active run. */
 export declare function explainFrontendNotInRun(selected: readonly FrontendTarget[]): NamedResourceProblem;
 /** True when the URL answers. A booting frontend needs a moment, so this is asked more than once. */

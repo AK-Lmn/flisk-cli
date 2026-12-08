@@ -16,6 +16,7 @@ import { createMachineEnvelope, toMachineError } from "../utils/machine-output.j
 import { isValidNativeRun } from "../utils/native-log.js";
 import {
   isNativeRunSupervisorAlive,
+  nativeRunIdsByService,
   nativeServiceStates,
   nativeUnhealthyServices,
   readNativeLogLines,
@@ -361,6 +362,36 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
           unhealthy = nativeUnhealthyServices(resources, states, run).filter((entry) =>
             selectedNames.has(entry.name),
           );
+        }
+        // A numeric id no selected service recorded is a typo, not an empty run: fail and name the runs that exist.
+        if (options.run !== undefined && /^\d+$/.test(options.run)) {
+          const wanted = String(Number(options.run));
+          const byService = nativeRunIdsByService(projectRoot, selected);
+          if (![...byService.values()].some((ids) => ids.includes(wanted))) {
+            // Each service's own runs, labelled against that service: its last run is current, the one before previous.
+            const listed = [...byService]
+              .filter(([, ids]) => ids.length > 0)
+              .map(([name, ids]) => {
+                const labelled = ids.map((id, index) =>
+                  index === ids.length - 1
+                    ? `${id} (current)`
+                    : index === ids.length - 2
+                      ? `${id} (previous)`
+                      : id,
+                );
+                return `${name}: ${labelled.join(", ")}`;
+              });
+            fail(
+              "UNKNOWN_RUN",
+              `No run "${options.run}" for ${selected.join(", ")}; ${
+                listed.length === 0 ? "no runs are recorded yet" : `runs: ${listed.join("; ")}`
+              }`,
+              1,
+              listed.length === 0
+                ? []
+                : ["Use --run current, --run previous, or one of the run ids listed above"],
+            );
+          }
         }
         // Lines were masked when written; masking again covers a log from before a secret was added, and the guard masks a
         // private key that spans lines.

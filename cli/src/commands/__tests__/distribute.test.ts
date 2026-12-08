@@ -127,7 +127,8 @@ describe("distribute board", () => {
     const scope = board.rows[0]?.cells;
     expect(scope?.What.text).toBe("2 resources: api (backend), helper (mcp)");
     expect(scope?.Who.isMissing).toBe(true);
-    expect(scope?.Who.text).toContain("flisk distribute status --init");
+    expect(scope?.Who.text).toBe("Missing: no distribution.json");
+    expect(board.hint).toContain("flisk distribute status --init");
     const system = board.rows[2]?.cells;
     expect(system?.Where.text).toBe("api:3100, helper:4100");
     expect(system?.How.text).toBe("MCP routes: helper /mcp");
@@ -171,8 +172,17 @@ describe("distribute board", () => {
     });
   });
 
+  it("exits 1 like status when there is no distribution.json, and 0 when there is one", async () => {
+    const { distributeCommand } = await import("../distribute.js");
+    const missing = await runCommandInProcess(distributeCommand, ["board"], project());
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain("flisk distribute status --init");
+    const present = await runCommandInProcess(distributeCommand, ["board"], project(fullDist));
+    expect(present.status).toBeUndefined();
+  });
+
   it("--json prints one envelope with six rows of six columns", async () => {
-    const out = await runDistribute(project(), ["board", "--json"]);
+    const out = await runDistribute(project(fullDist), ["board", "--json"]);
     const envelope = JSON.parse(out);
     expect(Object.keys(envelope).sort()).toEqual(["data", "errors", "schemaVersion"]);
     expect(envelope.data.board.rows).toHaveLength(6);

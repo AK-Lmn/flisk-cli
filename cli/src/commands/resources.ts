@@ -192,7 +192,7 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
 
       showDetail(
         options.agentList
-          ? "\nRun with --verbose for more details or \"flisk agent sessions <resource>\" to list an agent's sessions."
+          ? '\nRun with --verbose for more details or "flisk agent sessions <resource>" to list an agent\'s sessions.'
           : "\nRun with --verbose for more details or --ports to see port assignments.",
         0,
       );

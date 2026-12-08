@@ -195,9 +195,7 @@ export function buildToolAddArgs(args) {
  */
 function dockerImageName(value) {
     if (typeof value !== "string" || value === "" || value.startsWith("-") || /\s/.test(value)) {
-        throw new FliskError("image must be a Docker image reference with no spaces, not starting with \"-\"", [
-            "Pass an image such as nginx, nginx:1.27 or ghcr.io/org/app:1.2",
-        ]);
+        throw new FliskError('image must be a Docker image reference with no spaces, not starting with "-"', ["Pass an image such as nginx, nginx:1.27 or ghcr.io/org/app:1.2"]);
     }
     return value;
 }

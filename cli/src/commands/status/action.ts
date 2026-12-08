@@ -739,7 +739,20 @@ export async function statusAction(options: StatusActionOptions, command: Comman
       console.log(chalk.bold(unhealthyOnly ? "Unhealthy services:" : "Services:"));
       const unhealthy = new Set(unhealthyServiceNames(healthResources, states));
       if (unhealthyOnly && unhealthy.size === 0) {
-        showDetail(chalk.green("All services are healthy."));
+        // Stopped, unknown, or missing states are not failing, but they are not healthy.
+        // A database with no process of its own is neither.
+        const notRunning = healthResources.filter((resource) => {
+          const state = states[resource.name];
+          return !hasNoOwnProcess(resource, state) && state?.status !== "ready";
+        });
+        if (notRunning.length === 0) {
+          showDetail(chalk.green("All services are healthy."));
+        } else {
+          const names = notRunning.map((resource) => resource.name).join(", ");
+          showDetail(
+            chalk.yellow(`No services are failing or still starting. Not running: ${names}.`),
+          );
+        }
       }
       for (const group of groupServicesByStack(healthStacks, healthUnassigned, states)) {
         const shown = group.resources.filter(

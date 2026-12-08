@@ -335,6 +335,24 @@ describe("resources command", () => {
     expect(output).toContain("Path:");
   });
 
+  it("labels the manifest and the resource folder so text agrees with JSON (#624)", async () => {
+    setupProject([{ name: "orders", type: "backend", stack: "shop", port: 4001 }]);
+
+    const text = await runResourcesText(["--verbose"]);
+    // JSON via the spawned CLI: a second in-process parse would share the
+    // first run's console spy, and the JSON branch is untouched by this fix.
+    const cli = runFlisk(["resources", "--json"], { cwd: tempDir });
+    expect(cli.status).toBe(0);
+    const envelope = parseEnvelope(cli.stdout);
+    const jsonResource = (envelope.data.resources as Array<{ path: string; manifest: string }>)[0];
+
+    expect(jsonResource.path).toBe("services/shop/orders");
+    expect(jsonResource.manifest).toBe("services/shop/orders/service.json");
+    expect(text).toContain(`Path: ${jsonResource.path}`);
+    expect(text).toContain(`Manifest: ${jsonResource.manifest}`);
+    expect(text).not.toContain(`Path: ${jsonResource.manifest}`);
+  });
+
   it("warns about unassigned resources when listing without filters", async () => {
     setupProject([
       { name: "orders", type: "backend", stack: "shop", port: 4001 },

@@ -234,6 +234,11 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
                 const error = errorFactories.unknownServices(unknown, available);
                 fail("UNKNOWN_SERVICE", error.message, error.exitCode, error.suggestions);
             }
+            // A local process has no image build step, so build output can never exist. Say so, rather than the
+            // "may not have started" message an empty build read would print (#626).
+            if (source === "build") {
+                fail("BUILD_LOGS_UNAVAILABLE", "Build logs are not available: local-process services have no build step. Use --source runtime for what they printed.", 2);
+            }
             // A local-process project has no Tilt to reach, so an idle run is not a "Tilt not running" error.
             // Report the actual state instead, with a runtime-neutral code and command to start the stack.
             const states = nativeServiceStates(projectRoot, available);

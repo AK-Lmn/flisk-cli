@@ -215,6 +215,14 @@ export const projectCommand = addYesOption(new Command("project"))
                     "Drop --check to create the project with that name",
                 ]);
             }
+            // --check reads the project on disk; it never loads a config file, so a file the user
+            // named would be ignored while the command reports the current project as valid (#643).
+            if (options.configFile) {
+                throw new FliskError("`--config-file` does not apply to `--check`, which only reports", [
+                    "Drop --check to create the project from that file",
+                    "Drop --config-file to check the project on disk",
+                ]);
+            }
             // Recovery commands must point at the same destination the user
             // selected: without --path they would initialise or regenerate the
             // caller's project instead of the checked one (#5035).

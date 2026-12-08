@@ -42,6 +42,8 @@ export interface BoardRow {
 
 export interface Board {
   rows: BoardRow[];
+  /** Set once when there is no distribution.json, so cells do not repeat the suggestion. */
+  hint?: string;
 }
 
 const filled = (text: string): BoardCell => ({ text, isMissing: false });
@@ -66,7 +68,7 @@ export function buildBoard(resources: DiscoveredResource[], dist: DistributionFi
   const apps = dist?.apps ?? {};
   const appOf = (name: string): DistributionApp => apps[name] ?? {};
   const mcp = sorted.filter(isMcpResource);
-  const noDist = `no ${DISTRIBUTION_FILE}; run flisk distribute status --init`;
+  const noDist = `no ${DISTRIBUTION_FILE}`;
   const distHint = (field: string) => (dist ? `add "${field}" to ${DISTRIBUTION_FILE}` : noDist);
   const appHint = (field: string) =>
     dist ? `add "${field}" to each app in ${DISTRIBUTION_FILE}` : noDist;
@@ -242,6 +244,9 @@ export function buildBoard(resources: DiscoveredResource[], dist: DistributionFi
         BOARD_COLUMNS.map((c, j) => [c, (rows[i] as BoardCell[])[j] as BoardCell]),
       ) as Record<BoardColumn, BoardCell>,
     })),
+    ...(dist
+      ? {}
+      : { hint: `Create ${DISTRIBUTION_FILE} with: flisk distribute status --init` }),
   };
 }
 
@@ -250,6 +255,7 @@ export function formatBoard(board: Board): string {
     "Zachman board: rows are the six perspectives, columns the six questions",
     "",
   ];
+  if (board.hint) lines.push(board.hint, "");
   for (const { perspective, view, stage, cells } of board.rows) {
     lines.push(`${perspective} / ${view}  (stage: ${stage})`);
     for (const column of BOARD_COLUMNS) {

@@ -82,6 +82,28 @@ export function assertCompatibleStackOptions(stackName, options) {
     }
 }
 /**
+ * --json needs --list, <stack> --resources, or --remove --resources before anything
+ * is printed. Checked up front so a bare `flisk stack <name> --json` fails as a usage
+ * error instead of rendering the human screen and then failing on the prompt it
+ * would need. --move and --remove are skipped: assertCompatibleStackOptions already
+ * rejects them without --resources, with its own messages, and those stay unchanged.
+ */
+export function assertJsonStackMode(stackName, options) {
+    if (!options.json)
+        return;
+    if (options.move || options.remove)
+        return;
+    if (options.list || isBareStackListRequest(stackName))
+        return;
+    if (options.resources !== undefined)
+        return;
+    throw new JsonCommandError("USAGE", "--json needs --list, <stack> --resources <name...>, or --remove --resources <name...>", [
+        "flisk stack --list --json",
+        "flisk stack <stack> --resources <name...> --json",
+        "flisk stack --remove --resources <name...> --json",
+    ], 2);
+}
+/**
  * --json never prompts: it takes the same arguments as a run without a
  * terminal. Without a TTY (or under --json) the invocation must carry every
  * answer the interactive flow would have asked for.

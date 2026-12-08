@@ -138,14 +138,19 @@ describe("flisk stack --json", () => {
     expect(readJson(configPath).stack).toBe("api");
   }, 120_000);
 
-  it("refuses to prompt for resources and changes nothing", () => {
+  it("refuses a missing mode as a usage error before printing the screen", () => {
     const root = withUnassigned();
     const result = json(["stack", "api"], root);
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(2);
+    // The screen is never drawn; stderr carries only the plain error message the JSON wrapper repeats.
+    expect(result.stderr.trim()).toBe(
+      "--json needs --list, <stack> --resources <name...>, or --remove --resources <name...>",
+    );
     expect(parseEnvelope(result.stdout).errors).toEqual([
       expect.objectContaining({
-        code: "COMMAND_FAILED",
-        message: "Interactive resource selection requires a TTY.",
+        code: "USAGE",
+        message:
+          "--json needs --list, <stack> --resources <name...>, or --remove --resources <name...>",
       }),
     ]);
     expect(readJson(join(root, "services", "web", "service.json")).stack).toBeUndefined();

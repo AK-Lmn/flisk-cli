@@ -46,6 +46,7 @@ declare const native: {
     NATIVE_STARTING_REASON: "starting";
     nativeControlDir: typeof runtime.nativeControlDir;
     nativeLogPath: typeof runtime.nativeLogPath;
+    nativeRunIdsByService: typeof runtime.nativeRunIdsByService;
     nativeRunStatePath: typeof runtime.nativeRunStatePath;
     nativeRuntimePorts: typeof runtime.nativeRuntimePorts;
     nativeRuntimeUrls: typeof runtime.nativeRuntimeUrls;

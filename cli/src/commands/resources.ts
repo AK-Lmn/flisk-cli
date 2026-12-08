@@ -174,7 +174,12 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
         if (options.verbose) {
           console.log(chalk.gray(`  Type: ${resource.type || "unknown"}`));
           if (resource.port) console.log(chalk.gray(`  Port: ${resource.port}`));
-          console.log(chalk.gray(`  Path: ${resource.configPath}`));
+          console.log(
+            chalk.gray(`  Path: ${relativeResourceFolder(projectRoot, resource.configPath)}`),
+          );
+          console.log(
+            chalk.gray(`  Manifest: ${relativeResourceManifest(projectRoot, resource.configPath)}`),
+          );
         } else if (options.ports && resource.port) {
           console.log(chalk.gray(`  Port: ${resource.port}`));
         }

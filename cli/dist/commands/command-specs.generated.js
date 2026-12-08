@@ -2057,7 +2057,7 @@ export const COMMAND_SPECS = [
                     },
                     {
                         flags: "--json",
-                        description: "Output one JSON object and exit",
+                        description: "Output one JSON object and exit; its resources array lists agent resources only",
                         defaultValue: false,
                     },
                 ],

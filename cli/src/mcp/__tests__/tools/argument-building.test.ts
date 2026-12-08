@@ -129,6 +129,7 @@ describe("argument building", () => {
     for (const bad of ["-1", "1.5", "abc", {}, -1]) {
       expect(() => logsArgs.build({ after: bad })).toThrow("after must be a non-negative integer");
     }
+    expect(() => logsArgs.build({ after: "9999999999999999" })).toThrow("out of range");
   });
 
   it("passes the logs source filter and rejects any other value", () => {

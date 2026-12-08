@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk create --extras worker,worker` plans each resource once: a repeated extra is dropped, with a note naming it, instead of printing and creating the same `flisk resource` command twice (#582).
 - `flisk resources --verbose` now labels the service.json file `Manifest:` and the resource folder `Path:`, matching the `manifest` and `path` fields of `resources --json` (#624).
 - `flisk logs --run <id>` for a local-process project now exits 1 with `UNKNOWN_RUN` when no selected service recorded that numeric run id, naming the runs each selected service recorded (for example `No run "999" for web; runs: web: 1 (previous), 2 (current)`), instead of printing an empty success. `--json` returns the same error envelope. Scripts that query an old run id whose log files were rotated away now get this error too, where they previously got an empty read; query `--run current` or `--run previous` or retain the logs if you depend on that. `--run current`, `--run previous` and a recorded id are unchanged (#614).
 - `flisk import` names each explicit Compose `restart` value (`on-failure`, `"no"`, `always`, ...) in its coverage summary, as `restart "on-failure" for <service> is not carried over; Flisk restarts services unless-stopped`, under the same by-design row as the existing `restart not set` note. Text and `--json` report the same set (#630).

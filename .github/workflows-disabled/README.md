@@ -24,6 +24,7 @@ The files currently live in `.github/workflows/` are:
 - `pr-area-labels.yml` — PR area labels from changed paths. It also requests a
   review from `sb123sb123` for JavaScript/TypeScript PRs; that is pre-existing
   behaviour from before the re-enable, preserved as-is.
+- `deploy-app-builder-mcp.yml` — Deploy the Build Me an App worker (build.flisk.si, mcp.flisk.sh) when a merge touches `workers/app-builder-mcp/`.
 - `publish-cli-image.yml` — Publish CLI image.
 - `publish-mcp-registry.yml` — MCP Registry listing.
 - `release-binaries.yml` — Binaries and npm package.

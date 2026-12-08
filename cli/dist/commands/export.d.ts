@@ -32,7 +32,7 @@ export declare function exportInvocation(args: string[], env?: NodeJS.ProcessEnv
  * given, so rerunning it creates the file that was checked. `shown` uses forward slashes on
  * every platform, so the message is the same on Windows and POSIX.
  */
-export declare function composeCheckFile(args: string[], cwd?: string): {
+export declare function composeCheckFile(args: string[], cwd?: string, platform?: NodeJS.Platform): {
     file: string;
     shown: string;
     hint: string;

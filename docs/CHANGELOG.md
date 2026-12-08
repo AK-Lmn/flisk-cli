@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk resource <name> --type bring-your-own --health-path <path>` now checks the path with the service schema's rule before writing anything: `--health-path "bad path"` or a path without a leading slash such as `health` exits 1 with `Try --health-path /health`, and no service.json is written (#628).
 - `flisk networks` and `flisk status --json` in a local-process project address a database or cache container as `localhost:<port>` instead of `http://localhost:<port>`, and the "Click any URL" hint appears only when a listed address is an http(s) URL (#529).
 - `flisk distribute status --init` no longer plans app entries or consumer channels (Product Hunt, Toolradar, Apify) for infrastructure such as a MySQL or Redis `bring-your-own` resource or a `database` resource, and `distribute status` shows that infrastructure as n/a (#532).
 - `flisk mcp check example.com` (or `host/path`) that is not a resource name now reports that the target is not a resource name or a URL and suggests the `https://` form, instead of listing resources (#545).

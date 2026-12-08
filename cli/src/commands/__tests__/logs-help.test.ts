@@ -38,6 +38,14 @@ it("documents --run for reading one run of a local service", () => {
   expect(help).toContain("flisk logs --service orders-api --run previous");
 });
 
+it("documents the accepted --after cursor range", () => {
+  let help = "";
+  logsCommand.configureOutput({ writeOut: (text) => (help += text) });
+  logsCommand.outputHelp();
+  expect(help).toContain("--after <cursor>");
+  expect(help).toContain("9007199254740991");
+});
+
 it.each(["-f", "--follow"])("rejects the unsupported %s option", (flag) => {
   const cwd = createTempDir("logs-options");
   const result = runFlisk(["logs", flag], { cwd });

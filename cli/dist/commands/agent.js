@@ -4,6 +4,7 @@ import chalk from "chalk";
 import { Command } from "commander";
 import { formatAge } from "../utils/agent-format.js";
 import { agentSessionListRequest, agentSessionRequest, fetchAgent, formatAgentToolCalls, parseAgentSessionList, } from "../utils/agent-sessions.js";
+import { routeUsageErrorsToJson } from "../utils/command-helpers.js";
 import { byCodeUnit } from "../utils/compare.js";
 import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { errorFactories, FliskError, runCommand } from "../utils/errors.js";
@@ -13,7 +14,7 @@ import { createMachineEnvelope, writeMachineError } from "../utils/machine-outpu
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { buildServicePorts } from "../utils/status-ports.js";
-import { runResourcesList } from "./resources.js";
+import { createNoStackOption, runResourcesList } from "./resources.js";
 export { formatAge } from "../utils/agent-format.js";
 export { agentSessionRequest, httpGet } from "../utils/agent-sessions.js";
 const WATCH_INTERVAL_MS = 2_000;
@@ -49,12 +50,11 @@ function isEmptySessionPayload(body) {
 export const agentCommand = new Command("agent")
     .description("Inspect and operate AI agent resources")
     .addHelpText("after", "\nExamples:\n  flisk agent list\n  flisk agent list --json\n  flisk agent sessions <resource>");
-agentCommand
-    .command("list")
+routeUsageErrorsToJson(agentCommand.command("list"))
     .description("List AI agent resources in the project")
     .option("-v, --verbose", "Show detailed information about each agent resource", false)
     .option("-s, --stack <stack>", "Filter agent resources by stack name")
-    .option("--no-stack", "Show only agent resources without a stack")
+    .addOption(createNoStackOption("Show only agent resources without a stack"))
     .option("--ports", "Show port assignments", false)
     .option("--json", "Output one JSON object and exit; its resources array lists agent resources only", false)
     .addHelpText("after", "\nExamples:\n  flisk agent list\n  flisk agent list --stack shop\n  flisk agent list --json")

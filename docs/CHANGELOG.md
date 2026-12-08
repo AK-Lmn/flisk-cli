@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk status` now accepts `--no-stacks` to omit the stack section in both text and JSON output (#616).
 - `flisk restart` explains how to start a service outside the current local-process run and skips logs from earlier runs (#483).
 - `flisk create --extras worker,worker` plans each resource once: a repeated extra is dropped, with a note naming it, instead of printing and creating the same `flisk resource` command twice (#582).
 - `flisk resources --verbose` now labels the service.json file `Manifest:` and the resource folder `Path:`, matching the `manifest` and `path` fields of `resources --json` (#624).

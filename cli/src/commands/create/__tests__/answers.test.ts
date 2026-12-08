@@ -46,7 +46,11 @@ describe("collectAnswers", () => {
   });
 
   it("de-duplicates repeated --extras so each resource is planned once", async () => {
-    const answers = await collectAnswers("dupx", { runtime: "docker", extras: "worker,worker" }, false);
+    const answers = await collectAnswers(
+      "dupx",
+      { runtime: "docker", extras: "worker,worker" },
+      false,
+    );
     expect(answers.extras).toEqual(["worker"]);
   });
 

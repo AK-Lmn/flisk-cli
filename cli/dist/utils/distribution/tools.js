@@ -6,9 +6,22 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { DATABASE_RESOURCE_TYPE } from "../../types/infra.js";
+import { isInfraFramework } from "../infra-presets.js";
 import { CHANNELS } from "./channels.js";
 export function isMcpResource(resource) {
     return resource.config?.appType === "mcp";
+}
+/**
+ * True for infrastructure: the `database` resource type (the shared Postgres or `--framework mysql`) and
+ * bring-your-own resources with an infra framework such as mysql. These are servers the project depends on,
+ * not products anyone browses, so they have no listings.
+ */
+export function isInfrastructureResource(resource) {
+    const type = resource.config?.appType;
+    if (type === DATABASE_RESOURCE_TYPE)
+        return true;
+    return type === "bring-your-own" && isInfraFramework(resource.config?.framework);
 }
 const GENERAL_CHANNEL_IDS = new Set(["toolradar", "product-hunt", "awesome-lists"]);
 const NON_JS_LANGUAGES = new Set([
@@ -67,6 +80,8 @@ export function hasPluginSurface(resource) {
 }
 /** Channels that fit this resource's type, plugin/skill surface and packaging. */
 export function channelsForResource(resource) {
+    if (isInfrastructureResource(resource))
+        return [];
     const type = resource.config?.appType;
     const hasPlugin = hasPluginSurface(resource);
     const hasSkills = hasSkillFiles(resource.path);

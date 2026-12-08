@@ -40,6 +40,7 @@ import { findProjectRoot } from "../utils/paths.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import {
   checkCircularDependencies,
+  checkCustomDockerfiles,
   checkDependsOnShape,
   checkDockerfilePorts,
   checkServicePorts,
@@ -293,6 +294,8 @@ export const configCommand = addProjectOption(new Command("config"), "config")
             checkUnknownDependsOn(projectRoot, resources),
             checkServicePorts(projectRoot, resources),
             checkDockerfilePorts(projectRoot, resources),
+            // A service.json pointing at a Dockerfile that is not there passed verify and failed only at build time (#605).
+            checkCustomDockerfiles(projectRoot, resources),
           ]
             .filter((check) => check.didPass === false)
             .map((check) =>

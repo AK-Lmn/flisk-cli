@@ -265,6 +265,7 @@ export async function collectAnswers(
   options: CreateOptions,
   interactive: boolean,
   onExtrasRuntimeSwitch?: () => void,
+  onDuplicateExtra?: (id: string) => void,
 ): Promise<CreateAnswers> {
   if (nameArg !== undefined && !isValidProjectName(nameArg)) {
     const { message, suggestions } = projectNameError(nameArg);
@@ -388,7 +389,8 @@ export async function collectAnswers(
   // 6. Extras: infrastructure. Empty keeps the app on your computer; a pick makes it a Docker project.
   let extras: string[] = [];
   if (options.extras !== undefined) {
-    extras =
+    // Resolve every entry first, so a repeat is found by its resolved id; each repeated resource is planned once.
+    const picked =
       options.extras === "none"
         ? []
         : options.extras
@@ -403,6 +405,10 @@ export async function collectAnswers(
                 ["none"],
               ),
             );
+    for (const id of picked) {
+      if (extras.includes(id)) onDuplicateExtra?.(id);
+      else extras.push(id);
+    }
   } else if (interactive && advanced && !starter) {
     extras = await arrowMultiSelect<string>({
       message: "Add anything else?  Leaving it empty runs the app on this computer.",

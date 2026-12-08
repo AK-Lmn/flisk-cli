@@ -11,7 +11,7 @@ import { dependsOnOf } from "../utils/dependency-graph.js";
 import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, runCommand, showErrorAndExit } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
-import { applyLogCursor, isValidCursor } from "../utils/log-cursors.js";
+import { applyLogCursor, isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { isValidNativeRun } from "../utils/native-log.js";
 import {
@@ -161,7 +161,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
   .option("--context <n>", "Include n lines before and after each match within the same service")
   .option(
     "--after <cursor>",
-    "Only lines with a sequence number greater than this cursor, returned as data.nextCursor by a previous --json read",
+    "Only lines with a sequence number greater than this cursor (0 to 9007199254740991), returned as data.nextCursor by a previous --json read",
   )
   .option(
     "--source <source>",
@@ -220,6 +220,13 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
       ]);
     }
     if (options.after !== undefined && !isValidCursor(String(options.after))) {
+      if (isOutOfRangeCursor(String(options.after))) {
+        fail(
+          "USAGE",
+          "--after is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)",
+          2,
+        );
+      }
       fail("USAGE", "--after must be a non-negative integer cursor from a previous logs read", 2);
     }
     if (options.source !== undefined && !isValidLogSource(options.source)) {

@@ -498,7 +498,7 @@ describe("import coverage summary reports explicit restart policies", () => {
     expect(coverage.byDesign).toEqual([
       {
         label:
-          'restart not set for d: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot',
+          "restart not set for d: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot",
         anchor: "cov-no-restart",
       },
       {
@@ -507,13 +507,11 @@ describe("import coverage summary reports explicit restart policies", () => {
         anchor: "cov-no-restart",
       },
       {
-        label:
-          'restart "no" for b is not carried over; Flisk restarts services unless-stopped',
+        label: 'restart "no" for b is not carried over; Flisk restarts services unless-stopped',
         anchor: "cov-no-restart",
       },
       {
-        label:
-          'restart "always" for c is not carried over; Flisk restarts services unless-stopped',
+        label: 'restart "always" for c is not carried over; Flisk restarts services unless-stopped',
         anchor: "cov-no-restart",
       },
     ]);

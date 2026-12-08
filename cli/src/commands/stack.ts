@@ -23,6 +23,7 @@ import { writeStackAssignments } from "./stack/assign.js";
 import { confirmStackUpdate, promptForResources, promptForStackName } from "./stack/prompt.js";
 import {
   assertCompatibleStackOptions,
+  assertJsonStackMode,
   assertNoExtraStackArguments,
   assertNonInteractiveInputs,
   isBareStackListRequest,
@@ -78,6 +79,7 @@ export const stackCommand = addYesOption(new Command("stack"))
           }
         },
       });
+      assertJsonStackMode(stackName, options);
 
       const projectRoot = options.json ? findProjectRoot() : requireProjectRoot();
 

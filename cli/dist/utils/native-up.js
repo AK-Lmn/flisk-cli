@@ -18,6 +18,7 @@ import { dependencyWaves, findMissingPrograms, formatPrefix, isPortListening, is
 import { installGuidance } from "./package-script-programs.js";
 import { findPortOccupant } from "./port-occupant.js";
 import { readProjectNameOrUndefined } from "./project-reader.js";
+import { readProjectRecords } from "./project-registry.js";
 import { runDatabaseUses, writeRunDatabases } from "./run-databases.js";
 import { databaseResourceNames, namesSharedPlatformPostgres } from "./shared-platform-postgres.js";
 import { describeToolchainFinding, findToolchainMismatches } from "./toolchain.js";
@@ -191,16 +192,35 @@ export function nativeUpPreflight(selected, plan) {
  * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
  * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
  */
-export async function nativeUpPortPreflight(services) {
+export function findNativePortOwner(pid, records = readProjectRecords(), readState = readNativeRunState) {
+    for (const record of records) {
+        for (const root of record.roots) {
+            const state = readState(root);
+            if (!state?.services)
+                continue;
+            for (const [serviceName, info] of Object.entries(state.services)) {
+                if (info.pid === pid) {
+                    return { projectRoot: root, serviceName };
+                }
+            }
+        }
+    }
+    return undefined;
+}
+export async function nativeUpPortPreflight(services, lookupOwner = (pid) => findNativePortOwner(pid)) {
     const problems = [];
     for (const service of services) {
         if (service.port === undefined || !(await isPortListening(service.port)))
             continue;
         const occupant = findPortOccupant(service.port);
+        const owner = occupant ? lookupOwner(occupant.pid) : undefined;
+        const message = owner
+            ? `Port ${service.port} for service "${service.name}" is used by "${owner.serviceName}" in ${owner.projectRoot} (pid ${occupant?.pid}). Run \`flisk down\` there, or change "port" in the service.json.`
+            : `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`;
         problems.push({
             code: "PORT_IN_USE",
             failure: { name: service.name, exitCode: null },
-            message: `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`,
+            message,
         });
     }
     return problems;
@@ -219,6 +239,11 @@ function readLockPid(path) {
     catch {
         return undefined;
     }
+}
+/** The supervisor may still be starting before it has written run state. */
+export function isNativeUpStarting(projectRoot) {
+    const pid = readLockPid(nativeUpLockPath(projectRoot));
+    return pid !== undefined && isProcessAlive(pid);
 }
 /**
  * Take the lock with `wx` so two starts cannot both win. A lock whose pid is alive means a start is in progress; a lock
@@ -369,7 +394,19 @@ export function nativeUpStaticPreflight(run) {
  * Check for a live run before printing the start banner: a second `flisk up` starts nothing, so it must not
  * claim to (#4642). Dry runs never enter this step, so they still print their plan.
  */
-function reportAlreadyRunning(run, pid) {
+function reportAlreadyRunning(run, pid, services) {
+    if (run.input.only?.length) {
+        const missing = run.input.selected
+            .map((service) => service.name)
+            .filter((name) => !services || !Object.hasOwn(services, name) || services[name]?.failed);
+        if (missing.length > 0) {
+            run.fail("NATIVE_SELECTION_NOT_RUNNING", services
+                ? `Requested services are not running in this run: ${missing.join(", ")}.`
+                : `Cannot confirm the starting run includes: ${missing.join(", ")}.`, { alreadyRunning: true, pid, missing }, [
+                "If the services remain stopped, rerun the command with --force to replace the current run.",
+            ]);
+        }
+    }
     const message = `This project is already running as local processes (flisk up, pid ${pid}).`;
     run.input.emit?.({ ok: true, alreadyRunning: true, runtime: "native", pid });
     if (!run.quiet) {
@@ -383,16 +420,17 @@ export async function nativeUpExistingRun(run) {
     // The lock makes the check exclusive, so two starts racing on empty run state cannot both begin (#3727).
     const lock = acquireNativeUpLock(projectRoot, isProcessAlive);
     if (lock.busyPid !== undefined) {
-        reportAlreadyRunning(run, lock.busyPid);
+        const running = run.input.only?.length ? readNativeRunState(projectRoot) : undefined;
+        reportAlreadyRunning(run, lock.busyPid, running?.pid === lock.busyPid ? running.services : undefined);
         return;
     }
     run.upLock = lock;
     const running = readNativeRunState(projectRoot);
     if (running && running.pid !== process.pid && isProcessAlive(running.pid)) {
         if (!run.input.force) {
-            reportAlreadyRunning(run, running.pid);
             lock.release();
             run.upLock = undefined;
+            reportAlreadyRunning(run, running.pid, running.services);
             return;
         }
     }

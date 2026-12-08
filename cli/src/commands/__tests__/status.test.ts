@@ -1328,6 +1328,13 @@ describe("flisk status in a local-process project", () => {
     expect(output).not.toContain("unknown");
   });
 
+  it("--unhealthy does not call stopped services healthy", async () => {
+    const output = await runStatus(["--unhealthy"]);
+
+    expect(output).not.toContain("All services are healthy");
+    expect(output).toContain("Not running: api, web");
+  });
+
   it("fails --strict with nothing is running when every service is stopped", async () => {
     const errors: string[] = [];
     const err = vi.spyOn(console, "error").mockImplementation((...parts: unknown[]) => {

@@ -618,6 +618,10 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
+                flags: "--json",
+                description: "Print one JSON envelope with the exporter output",
+            },
+            {
                 flags: "-V, --version",
                 description: "Print the flisk version",
             },
@@ -1076,6 +1080,11 @@ export const COMMAND_SPECS = [
             {
                 flags: "--local",
                 description: "Scaffold to run on your computer as a plain process: no Dockerfile, a plain Vite config and a `command` in service.json, so it needs no Docker or Tilt (frontend, backend, worker, mcp and agent)",
+                defaultValue: false,
+            },
+            {
+                flags: "--force",
+                description: "Rename or overwrite an existing resource at the target path",
                 defaultValue: false,
             },
             {
@@ -1804,7 +1813,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--json",
-                description: "Output a versioned JSON readiness report",
+                description: "Output a versioned JSON readiness report (schemaVersion 2)",
                 defaultValue: false,
             },
             {
@@ -1870,7 +1879,7 @@ export const COMMAND_SPECS = [
         arguments: [],
         helpTexts: {
             after: [
-                "\nExamples:\n  flisk doctor\n  flisk doctor --all\n  flisk doctor --agents\n  flisk doctor --fix --dry-run\n  flisk doctor --json",
+                "\nJSON envelope:\n  --json uses per-command schemaVersion 2 (other commands use 1); see docs/reference/doctor-contract.md\n\nExamples:\n  flisk doctor\n  flisk doctor --all\n  flisk doctor --agents\n  flisk doctor --fix --dry-run\n  flisk doctor --json",
             ],
         },
         subcommands: [],
@@ -2053,7 +2062,7 @@ export const COMMAND_SPECS = [
                     },
                     {
                         flags: "--json",
-                        description: "Output one JSON object and exit",
+                        description: "Output one JSON object and exit; its resources array lists agent resources only",
                         defaultValue: false,
                     },
                 ],

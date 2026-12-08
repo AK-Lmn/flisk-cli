@@ -13,6 +13,11 @@ import { type NpxInvocation, type PackageRunnerRuntime } from "../utils/npx-invo
  */
 export declare const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.10.0";
 type SpawnFn = (command: string, args: string[], options: SpawnOptions) => ReturnType<typeof spawn>;
+interface ExportCapture {
+    stdout: string;
+    stderr: string;
+    json: boolean;
+}
 export declare function exportInvocation(args: string[], env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, runtime?: Omit<PackageRunnerRuntime, "platform">): NpxInvocation & {
     pkg: string;
 };
@@ -33,7 +38,7 @@ export declare function composeCheckFile(args: string[], cwd?: string): {
     hint: string;
 } | null;
 /** Runs flisk-export with the caller's terminal and resolves to its exit code. */
-export declare function runExport(args: string[], spawnFn?: SpawnFn, env?: NodeJS.ProcessEnv, runtime?: PackageRunnerRuntime): Promise<number>;
+export declare function runExport(args: string[], spawnFn?: SpawnFn, env?: NodeJS.ProcessEnv, runtime?: PackageRunnerRuntime, capture?: ExportCapture): Promise<number>;
 /** Every argument goes to flisk-export as given; --dry-run is declared here so it shows in help and is put back. */
 export declare function buildForwardedExportArgs(args: string[], options?: {
     dryRun?: boolean;

@@ -44,15 +44,21 @@ const boardCommand = new Command("board")
     .option("--json", "Output the board as a versioned JSON envelope", false)
     .addHelpText("after", "\nExamples:\n  flisk distribute board\n  flisk distribute board --json")
     .action(async (options) => {
+    let isMissingDistribution = false;
     await run(Boolean(options.json), async () => {
         const root = projectRootOrThrow();
-        const board = buildBoard(discoverResourcesFromRoot(root), readDistribution(root));
+        const dist = readDistribution(root);
+        isMissingDistribution = !dist;
+        const board = buildBoard(discoverResourcesFromRoot(root), dist);
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({ board })));
             return;
         }
         console.log(formatBoard(board));
     });
+    // After the board is printed, fail like `distribute status` does without distribution.json.
+    if (isMissingDistribution)
+        process.exit(1);
 });
 const kitCommand = new Command("kit")
     .description("Write a listing kit for one resource (plugin.json, .mcp.json, server.json, listing.md)")

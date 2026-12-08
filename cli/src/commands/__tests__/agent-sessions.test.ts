@@ -20,9 +20,12 @@ import {
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const cliPath = path.join(repoRoot, "cli", "bin", "flisk.js");
+// The launcher prefers the gitignored cli/dist-bundle/ when it exists, which can be a stale
+// local build. Tests that check the committed build run cli/dist/cli.js directly instead.
+const distCliPath = path.join(repoRoot, "cli", "dist", "cli.js");
 
-function runFlisk(args: string[], cwd: string) {
-  return spawnSync(process.execPath, [cliPath, ...args], {
+function runFlisk(args: string[], cwd: string, entry: string = cliPath) {
+  return spawnSync(process.execPath, [entry, ...args], {
     cwd,
     encoding: "utf-8",
   });
@@ -900,6 +903,27 @@ describe("flisk agent list", () => {
     }
   });
 
+  it("uses agent wording and an agent sessions hint in the text view, not generic resource wording", () => {
+    const tmp = createTempProject({
+      stacks: {
+        shop: {
+          bot: { appType: "agent", port: 4999 },
+          api: { appType: "backend", port: 4000 },
+        },
+      },
+    });
+    try {
+      const humanRes = runFlisk(["agent", "list"], tmp, distCliPath);
+      expect(humanRes.status).toBe(0);
+      expect(humanRes.stdout).toContain("Found 1 agent resource:");
+      expect(humanRes.stdout).not.toContain("Found 1 resource");
+      expect(humanRes.stdout).toContain('"flisk agent sessions <resource>"');
+      expect(humanRes.stdout).not.toContain("--ports");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("prints an empty list and exits 0 in a project with no agents", () => {
     const tmp = createTempProject({
       stacks: {
@@ -918,7 +942,7 @@ describe("flisk agent list", () => {
 
       const humanRes = runFlisk(["agent", "list"], tmp);
       expect(humanRes.status).toBe(0);
-      expect(humanRes.stdout).toContain('No resources found with type "agent".');
+      expect(humanRes.stdout).toContain("No agents found.");
       expect(humanRes.stdout).toContain("flisk resource <name> --type agent");
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

@@ -386,6 +386,7 @@ describe("--base-path validation", () => {
           "services/shop/old-web",
           "--base-path",
           "/shop",
+          "--force",
           "--yes",
         );
         expect(exitCode, errorText).toBeUndefined();
@@ -401,6 +402,7 @@ describe("--base-path validation", () => {
           "services/shop/other",
           "--base-path",
           "",
+          "--force",
           "--yes",
         );
         expect(exitCode).toBe(1);
@@ -860,7 +862,7 @@ describe("--base-path validation", () => {
       expectZeroPrompts();
     });
 
-    it("ignores --base-path on backend creation and registration without writing basePath", async () => {
+    it("rejects --base-path on backend creation and registration without writing", async () => {
       const { exitCode: createExit, errorText: createErr } = await runFreshResource([
         "api",
         "--type",
@@ -871,12 +873,12 @@ describe("--base-path validation", () => {
         "Bad Path/x y",
         "--yes",
       ]);
-      expect(createExit, createErr).toBeUndefined();
+      expect(createExit).toBe(1);
+      expect(createErr).toContain("--base-path can only be used with --type frontend");
       const createdManifest = join(tempDir, "services", "shop", "api", "service.json");
-      expect("basePath" in JSON.parse(readFileSync(createdManifest, "utf-8"))).toBe(false);
-      expectVerifiable(createdManifest);
+      expect(existsSync(createdManifest)).toBe(false);
 
-      const { serviceJsonPath } = writeExistingManifest("services/shop/worker-api", {
+      const { serviceJsonPath, raw } = writeExistingManifest("services/shop/worker-api", {
         appName: "worker-api",
         appType: "backend",
         stack: "shop",
@@ -894,9 +896,9 @@ describe("--base-path validation", () => {
         "/ignored",
         "--yes",
       ]);
-      expect(regExit, regErr).toBeUndefined();
-      expect("basePath" in JSON.parse(readFileSync(serviceJsonPath, "utf-8"))).toBe(false);
-      expectVerifiable(serviceJsonPath);
+      expect(regExit).toBe(1);
+      expect(regErr).toContain("--base-path can only be used with --type frontend");
+      expect(readFileSync(serviceJsonPath, "utf-8")).toBe(raw);
     });
   });
 });

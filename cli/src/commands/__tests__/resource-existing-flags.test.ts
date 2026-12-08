@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createTempProject, parseEnvelope } from "../../test-support/index.js";
 import { runCommandInProcess } from "../../test-support/run-in-process.js";
-import { createTempProject, projectJsonFixture } from "../../test-support/temp-project.js";
+import { projectJsonFixture } from "../../test-support/temp-project.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
 
 /**
@@ -33,6 +34,30 @@ function projectWithService(
 function readManifest(projectRoot: string, stack: string, name: string) {
   return readFileSync(join(projectRoot, "services", stack, name, "service.json"));
 }
+
+it("rejects unknown resource features before scaffolding", async () => {
+  const root = createTempProject({ projectJson: projectJsonFixture("test") });
+  const result = await runResource(["api", "--feature", "prsima", "--json"], root);
+  expect(result.status).toBe(1);
+  expect(JSON.parse(result.stdout).errors[0].message).toContain(
+    'Unknown resource feature: "prsima"',
+  );
+  expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
+});
+
+it.each([
+  { args: ["--health-path", "/ready"] },
+  { args: ["--no-proxy"] },
+  { args: ["--image", "nginx"] },
+  { args: ["--dockerfile", "./Dockerfile"] },
+  { args: ["--base-path", "/x"] },
+])("refuses ignored backend flags $args before writing", async ({ args }) => {
+  const root = createTempProject({ projectJson: projectJsonFixture("test") });
+  const result = await runResource(["api", "--type", "backend", ...args, "--json"], root);
+  expect(result.status).toBe(1);
+  expect(JSON.parse(result.stdout).errors[0].message).toContain(`${args[0]} can only be used`);
+  expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
+});
 
 describe("re-running resource on an existing resource (#178)", () => {
   beforeEach(() => {
@@ -189,5 +214,247 @@ describe("re-running resource on an existing resource (#178)", () => {
     expect(JSON.parse(result.stdout).data.action).toBe("registered");
     const manifest = JSON.parse(readManifest(projectRoot, "main", "web").toString("utf8"));
     expect(manifest).toMatchObject({ appType: "frontend", framework: "vue" });
+  });
+});
+
+describe("existing resource directory with a different appName (#553)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  function projectWithWebFrontend(extraManifest: Record<string, unknown> = {}): string {
+    return createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "web/service.json": JSON.stringify(
+          {
+            appName: "d4-web",
+            name: "d4-web",
+            appType: "frontend",
+            type: "frontend",
+            stack: "main",
+            port: 3000,
+            command: "bun run dev",
+            ...extraManifest,
+          },
+          null,
+          2,
+        ),
+      },
+    });
+  }
+
+  it.each([
+    [
+      "with --yes",
+      ["pb", "--type", "frontend", "--local", "--path", "web", "--stack", "main", "--yes"],
+    ],
+    [
+      "with --dry-run",
+      [
+        "pb",
+        "--type",
+        "frontend",
+        "--local",
+        "--path",
+        "web",
+        "--stack",
+        "main",
+        "--dry-run",
+        "--yes",
+      ],
+    ],
+    [
+      "with --json",
+      ["pb", "--type", "frontend", "--local", "--path", "web", "--stack", "main", "--json"],
+    ],
+  ])("refuses by default (%s) and names the existing resource", async (_label, args) => {
+    const projectRoot = projectWithWebFrontend();
+    const manifestPath = join(projectRoot, "web", "service.json");
+    const before = readFileSync(manifestPath);
+
+    const result = await runResource(args, projectRoot);
+
+    expect(result.status).toBe(1);
+    const output = args.includes("--json")
+      ? parseEnvelope(result.stdout)
+          .errors.map((e: { message: string }) => e.message)
+          .join("\n")
+      : `${result.stdout}${result.stderr}`;
+    expect(output).toContain('Directory "web" already belongs to resource "d4-web"');
+    if (!args.includes("--json")) {
+      expect(output).toContain("--force");
+    }
+    expect(readFileSync(manifestPath).equals(before)).toBe(true);
+  });
+
+  it("refuses when an existing manifest only has legacy name differing from the requested name", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "web/service.json": JSON.stringify({
+          name: "d4-web",
+          appType: "frontend",
+          stack: "main",
+          port: 3000,
+        }),
+      },
+    });
+    const manifestPath = join(projectRoot, "web", "service.json");
+    const before = readFileSync(manifestPath);
+
+    const result = await runResource(
+      ["pb", "--type", "frontend", "--path", "web", "--stack", "main", "--yes", "--json"],
+      projectRoot,
+    );
+
+    expect(result.status).toBe(1);
+    expect(parseEnvelope(result.stdout).errors[0].message).toContain(
+      'Directory "web" already belongs to resource "d4-web"',
+    );
+    expect(readFileSync(manifestPath).equals(before)).toBe(true);
+  });
+
+  it("states in --dry-run that the existing resource will be renamed/replaced when --force is passed", async () => {
+    const projectRoot = projectWithWebFrontend();
+    const manifestPath = join(projectRoot, "web", "service.json");
+    const before = readFileSync(manifestPath);
+
+    const textPreview = await runResource(
+      [
+        "pb",
+        "--type",
+        "frontend",
+        "--local",
+        "--path",
+        "web",
+        "--stack",
+        "main",
+        "--force",
+        "--dry-run",
+        "--yes",
+      ],
+      projectRoot,
+    );
+    expect(textPreview.status, textPreview.stderr).toBeUndefined();
+    expect(textPreview.stdout).toContain("Rename: d4-web -> pb");
+    expect(textPreview.stdout).toContain('existing resource "d4-web" will be replaced');
+    expect(readFileSync(manifestPath).equals(before)).toBe(true);
+
+    const jsonPreview = await runResource(
+      [
+        "pb",
+        "--type",
+        "frontend",
+        "--local",
+        "--path",
+        "web",
+        "--stack",
+        "main",
+        "--force",
+        "--dry-run",
+        "--json",
+      ],
+      projectRoot,
+    );
+    expect(jsonPreview.status, jsonPreview.stderr).toBeUndefined();
+    const envelope = parseEnvelope(jsonPreview.stdout);
+    expect(envelope.errors).toEqual([]);
+    expect(envelope.data.dryRun).toBe(true);
+    expect(envelope.data.resource).toMatchObject({
+      action: "registered",
+      name: "pb",
+      renamedFrom: "d4-web",
+    });
+    expect(envelope.data.resource.warnings).toContain(
+      'Existing resource "d4-web" at web will be renamed to "pb"',
+    );
+    expect(readFileSync(manifestPath).equals(before)).toBe(true);
+  });
+
+  it("performs a consistent rename of both appName and name when --force is passed", async () => {
+    const projectRoot = projectWithWebFrontend();
+
+    const result = await runResource(
+      [
+        "pb",
+        "--type",
+        "frontend",
+        "--local",
+        "--path",
+        "web",
+        "--stack",
+        "main",
+        "--force",
+        "--yes",
+        "--json",
+      ],
+      projectRoot,
+    );
+
+    expect(result.status, result.stdout).toBeUndefined();
+    const envelope = parseEnvelope(result.stdout);
+    expect(envelope.errors).toEqual([]);
+    expect(envelope.data).toMatchObject({
+      action: "registered",
+      name: "pb",
+      renamedFrom: "d4-web",
+    });
+
+    const manifest = JSON.parse(readFileSync(join(projectRoot, "web", "service.json"), "utf8"));
+    expect(manifest.appName).toBe("pb");
+    expect(manifest.name).toBe("pb");
+    expect(manifest.port).toBe(3000);
+    expect(manifest.command).toBe("bun run dev");
+
+    vi.resetModules();
+    const { discoverResourcesFromRoot } = await import("../../utils/services.js");
+    clearDiscoveryCache();
+    const names = discoverResourcesFromRoot(projectRoot).map((r) => r.name);
+    expect(names).toEqual(["pb"]);
+  });
+
+  it("retargets a generated server-framework healthCheckPath on rename while keeping custom probes", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "web/service.json": JSON.stringify({
+          appName: "web",
+          name: "web",
+          appType: "frontend",
+          framework: "next",
+          stack: "main",
+          port: 3000,
+          healthCheckPath: "/web/health",
+        }),
+        "site/service.json": JSON.stringify({
+          appName: "site",
+          name: "site",
+          appType: "frontend",
+          framework: "next",
+          stack: "main",
+          port: 3001,
+          healthCheckPath: "/ping",
+        }),
+      },
+    });
+
+    const renamedWeb = await runResource(
+      ["pb", "--type", "frontend", "--path", "web", "--stack", "main", "--force", "--yes"],
+      projectRoot,
+    );
+    expect(renamedWeb.status, renamedWeb.stderr).toBeUndefined();
+    expect(
+      JSON.parse(readFileSync(join(projectRoot, "web", "service.json"), "utf8")).healthCheckPath,
+    ).toBe("/pb/health");
+
+    const renamedSite = await runResource(
+      ["portal", "--type", "frontend", "--path", "site", "--stack", "main", "--force", "--yes"],
+      projectRoot,
+    );
+    expect(renamedSite.status, renamedSite.stderr).toBeUndefined();
+    expect(
+      JSON.parse(readFileSync(join(projectRoot, "site", "service.json"), "utf8")).healthCheckPath,
+    ).toBe("/ping");
   });
 });

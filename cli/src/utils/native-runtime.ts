@@ -59,6 +59,7 @@ export {
   nativeRunStatePath,
   nativeRuntimePorts,
   nativeRuntimeUrls,
+  nativeRunIdsByService,
   nativeServiceStates,
   readNativeLogLines,
   readNativeRunState,

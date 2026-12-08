@@ -49,6 +49,7 @@ declare const native: {
     nativeRunStatePath: typeof runtime.nativeRunStatePath;
     nativeRuntimePorts: typeof runtime.nativeRuntimePorts;
     nativeRuntimeUrls: typeof runtime.nativeRuntimeUrls;
+    nativeRunIdsByService: typeof runtime.nativeRunIdsByService;
     nativeServiceStates: typeof runtime.nativeServiceStates;
     readNativeLogLines: typeof runtime.readNativeLogLines;
     readNativeRunState: typeof runtime.readNativeRunState;

@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk logs --run <id>` for a local-process project now exits 1 with `UNKNOWN_RUN` when no selected service recorded that numeric run id, naming the runs each selected service recorded (for example `No run "999" for web; runs: web: 1 (previous), 2 (current)`), instead of printing an empty success. `--json` returns the same error envelope. Scripts that query an old run id whose log files were rotated away now get this error too, where they previously got an empty read; query `--run current` or `--run previous` or retain the logs if you depend on that. `--run current`, `--run previous` and a recorded id are unchanged (#614).
 - `flisk networks` and `flisk status --json` in a local-process project address a database or cache container as `localhost:<port>` instead of `http://localhost:<port>`, and the "Click any URL" hint appears only when a listed address is an http(s) URL (#529).
 - `flisk distribute status --init` no longer plans app entries or consumer channels (Product Hunt, Toolradar, Apify) for infrastructure such as a MySQL or Redis `bring-your-own` resource or a `database` resource, and `distribute status` shows that infrastructure as n/a (#532).
 - `flisk mcp check example.com` (or `host/path`) that is not a resource name now reports that the target is not a resource name or a URL and suggests the `https://` form, instead of listing resources (#545).

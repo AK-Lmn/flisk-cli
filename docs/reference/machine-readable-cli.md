@@ -2,7 +2,7 @@
 
 The supported agent polling loop uses `flisk status --json`; add `--tilt` to include Tilt's live resource list in `tilt.resources`. Use `flisk resources --json` for the discovered manifest view, `flisk stacks --json` for stack names and counts and `flisk networks --json` for routed URLs and reachability. `flisk doctor --json` reports environment readiness and actionable checks.
 
-Every response uses this envelope:
+Every response uses this envelope (`schemaVersion` is per-command — currently `2` for `flisk doctor --json` and the MCP `doctor` tool, and `1` for other commands; consumers should key on `(command, schemaVersion)`):
 
 ```json
 {

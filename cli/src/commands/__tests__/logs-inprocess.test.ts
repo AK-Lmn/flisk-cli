@@ -604,6 +604,25 @@ describe("flisk logs (in-process)", () => {
       expect(parseEnvelope(run.stdout).errors[0]).toMatchObject({ code: "USAGE" });
       expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
     });
+
+    it("reports an out-of-range --after cursor separately from non-integer cursors", async () => {
+      const outOfRange = await runLogs(["--json", "--after", "9999999999999999"]);
+      const outOfRangeError = parseEnvelope(outOfRange.stdout).errors[0];
+
+      expect(outOfRange.status).toBe(2);
+      expect(outOfRangeError).toMatchObject({ code: "USAGE" });
+      expect(outOfRangeError?.message).toContain("out of range");
+      expect(outOfRangeError?.message).toContain("9007199254740991");
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+
+      const negative = await runLogs(["--json", "--after", "-1"]);
+      const negativeError = parseEnvelope(negative.stdout).errors[0];
+
+      expect(negative.status).toBe(2);
+      expect(negativeError).toMatchObject({ code: "USAGE" });
+      expect(negativeError?.message).toContain("non-negative integer");
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects --run for a Docker project before asking Tilt", async () => {

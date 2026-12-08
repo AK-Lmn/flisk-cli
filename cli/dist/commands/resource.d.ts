@@ -48,6 +48,12 @@ export declare function assertInfraFramework(type: string, framework: string | u
  * (POSIX single quotes are safe for those). isPathSafe already refused `< > : " | ? *` before this runs.
  */
 export declare function quoteNextStepsPath(path: string): string;
+/**
+ * `--health-path` checked against the same pattern the service schema applies to `healthCheckPath`, so a bring-your-own
+ * resource this command creates is never reported invalid by `flisk config verify`. A missing leading slash is suggested
+ * (`health` -> `/health`) rather than added, so the file says what the user typed.
+ */
+export declare function resolveHealthPath(value: string): string;
 export declare function resolveBasePath(value: string | undefined): string | undefined;
 /** The port of an `inference` resource: 11434 unless `--port` says otherwise. It is the port inside the container, so any port is allowed. */
 export declare function resolveInferencePort(value: string | undefined, resources: Array<{

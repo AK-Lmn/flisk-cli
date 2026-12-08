@@ -192,10 +192,10 @@ export function nativeUpPreflight(selected, plan) {
  * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
  * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
  */
-function findNativePortOwner(pid) {
-    for (const record of readProjectRecords()) {
+export function findNativePortOwner(pid, records = readProjectRecords(), readState = readNativeRunState) {
+    for (const record of records) {
         for (const root of record.roots) {
-            const state = readNativeRunState(root);
+            const state = readState(root);
             if (!state?.services)
                 continue;
             for (const [serviceName, info] of Object.entries(state.services)) {
@@ -207,13 +207,13 @@ function findNativePortOwner(pid) {
     }
     return undefined;
 }
-export async function nativeUpPortPreflight(services) {
+export async function nativeUpPortPreflight(services, lookupOwner = (pid) => findNativePortOwner(pid)) {
     const problems = [];
     for (const service of services) {
         if (service.port === undefined || !(await isPortListening(service.port)))
             continue;
         const occupant = findPortOccupant(service.port);
-        const owner = occupant ? findNativePortOwner(occupant.pid) : undefined;
+        const owner = occupant ? lookupOwner(occupant.pid) : undefined;
         const message = owner
             ? `Port ${service.port} for service "${service.name}" is used by "${owner.serviceName}" in ${owner.projectRoot} (pid ${occupant?.pid}). Run \`flisk down\` there, or change "port" in the service.json.`
             : `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`;

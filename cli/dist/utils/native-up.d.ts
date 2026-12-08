@@ -1,6 +1,6 @@
 import type { DiscoveredResource } from "../types/index.js";
 import type { JsonEmitter } from "./json-output.js";
-import { type NativeRunPlan, type NativeServicePlan, NativeSupervisor } from "./native-runtime.js";
+import { type NativeRunPlan, type NativeServicePlan, NativeSupervisor, readNativeRunState } from "./native-runtime.js";
 export interface NativeFailure {
     name: string;
     reason: string;
@@ -106,7 +106,18 @@ export declare function nativeUpPreflight(selected: readonly DiscoveredResource[
     services: readonly NativeServicePlan[];
     errors: string[];
 }): UpPreflightProblem[];
-export declare function nativeUpPortPreflight(services: readonly NativeServicePlan[]): Promise<UpPreflightProblem[]>;
+/**
+ * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
+ * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
+ */
+export declare function findNativePortOwner(pid: number, records?: import("./project-registry.js").ProjectRecord[], readState?: typeof readNativeRunState): {
+    projectRoot: string;
+    serviceName: string;
+} | undefined;
+export declare function nativeUpPortPreflight(services: readonly NativeServicePlan[], lookupOwner?: (pid: number) => {
+    projectRoot: string;
+    serviceName: string;
+} | undefined): Promise<UpPreflightProblem[]>;
 interface UpLock {
     /** Set when another live `flisk up` owns the project; the caller answers from the existing already-running branch. */
     busyPid?: number;

@@ -297,14 +297,24 @@ describe("runNativeUp failures before anything starts", () => {
     runtime.isPortListening.mockResolvedValue(true);
     occupant.findPortOccupant.mockReturnValue({ command: "bun", pid: 73027 });
     const projectA = createTempDir();
-    const owner = findNativePortOwner(73027, [{ name: "project-a", roots: [projectA] }], (root) =>
-      root === projectA
-        ? {
-            pid: 70000,
-            startedAt: "2026-12-08T00:00:00Z",
-            services: { "d2-api": { pid: 73027, port: 4100 } },
-          }
-        : null,
+    const owner = findNativePortOwner(
+      73027,
+      [
+        {
+          name: "project-a",
+          roots: [projectA],
+          stacks: [],
+          updatedAt: "2026-12-08T00:00:00Z",
+        },
+      ],
+      (root) =>
+        root === projectA
+          ? {
+              pid: 70000,
+              startedAt: "2026-12-08T00:00:00Z",
+              services: { "d2-api": { pid: 73027, port: 4100 } },
+            }
+          : null,
     );
     expect(owner).toEqual({ projectRoot: projectA, serviceName: "d2-api" });
 
@@ -312,12 +322,12 @@ describe("runNativeUp failures before anything starts", () => {
       [
         {
           name: "a1",
-          root: createTempDir(),
           cwd: createTempDir(),
           command: "bun run dev",
           port: 4100,
           dependsOn: [],
           env: {},
+          restart: true,
         },
       ],
       () => owner,

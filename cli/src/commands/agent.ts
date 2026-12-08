@@ -78,13 +78,17 @@ agentCommand
   .option("-s, --stack <stack>", "Filter agent resources by stack name")
   .option("--no-stack", "Show only agent resources without a stack")
   .option("--ports", "Show port assignments", false)
-  .option("--json", "Output one JSON object and exit", false)
+  .option(
+    "--json",
+    "Output one JSON object and exit; its resources array lists agent resources only",
+    false,
+  )
   .addHelpText(
     "after",
     "\nExamples:\n  flisk agent list\n  flisk agent list --stack shop\n  flisk agent list --json",
   )
   .action(async (options: ListResourcesOptions) => {
-    await runResourcesList({ ...options, type: "agent" });
+    await runResourcesList({ ...options, type: "agent", agentList: true });
   });
 
 agentCommand

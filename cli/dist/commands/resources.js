@@ -93,6 +93,14 @@ export async function runResourcesList(options) {
             })));
             return;
         }
+        if (resources.length === 0 && options.agentList) {
+            const scope = (stackName ? ` in stack "${stackName}"` : "") +
+                (withoutStackFilter && !stackName ? " without a stack" : "");
+            console.log(chalk.yellow(`No agents found${scope}.`));
+            console.log(chalk.gray("\nTo create an agent:"));
+            console.log(chalk.gray("  flisk resource <name> --type agent"));
+            return;
+        }
         if (resources.length === 0) {
             const stackContext = stackName ? ` in stack "${stackName}"` : "";
             const noStackContext = withoutStackFilter && !stackName ? " without a stack" : "";
@@ -101,7 +109,7 @@ export async function runResourcesList(options) {
             showEmptyState(stackName ? "stack-services" : "resources", stackContext + noStackContext + typeContext, creatable ? options.type : undefined);
             return;
         }
-        showStep(`Found ${formatCount(resources.length, "resource")}:\n`);
+        showStep(`Found ${formatCount(resources.length, options.agentList ? "agent resource" : "resource")}:\n`);
         if (options.verbose || options.ports) {
             for (const resource of resources) {
                 console.log(chalk.bold(`${resource.name}`));
@@ -131,7 +139,9 @@ export async function runResourcesList(options) {
                 const disabledTag = resource.config?.enabled === false ? chalk.dim(" [disabled]") : "";
                 console.log(`  ${resource.name}${stackInfo}${disabledTag}`);
             }
-            showDetail("\nRun with --verbose for more details or --ports to see port assignments.", 0);
+            showDetail(options.agentList
+                ? '\nRun with --verbose for more details or "flisk agent sessions <resource>" to list an agent\'s sessions.'
+                : "\nRun with --verbose for more details or --ports to see port assignments.", 0);
         }
         const withoutStackCount = stackName || options.type !== undefined
             ? resources.filter((r) => !r.stack).length

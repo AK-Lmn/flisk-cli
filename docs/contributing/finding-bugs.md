@@ -59,7 +59,7 @@ Each row is one promise. Run the command. If the output does not match the middl
 
 | Run | You should see | Real example |
 |---|---|---|
-| `flisk <command> --json` for each command that has it | Only JSON on stdout, shaped `{"schemaVersion":1,"data":…,"errors":[]}`. Pipe it to `jq .` to check it parses. | issue 707 in the source repository |
+| `flisk <command> --json` for each command that has it | Only JSON on stdout, shaped `{"schemaVersion":<n>,"data":…,"errors":[]}` (`1` for most commands, `2` for `doctor`). Pipe it to `jq .` to check it parses. | issue 707 in the source repository |
 | The same `--json` command when it fails (for example outside a project) | Still the envelope, with the problem in `errors`. Not a plain text error. | issue 722 in the source repository |
 
 ### Running services **(Docker)**

@@ -42,6 +42,10 @@ Then try it once: run the [quick setup](../../.github/CONTRIBUTING.md#quick-setu
 4. On the PR, click **Files changed**, then **Review changes** (top right; on some layouts **Submit review**).
 5. Write your comment, choose **Comment**, **Approve**, or **Request changes**, and click **Submit review**.
 
+## Ready to merge
+
+Merge only a pull request that meets the [ready to merge rules](../../.github/CONTRIBUTING.md#ready-to-merge). The readiness comment on the PR shows each one.
+
 ## The AI is your helper, not the reviewer
 
 The AI buttons open a chat with an AI assistant. That assistant is yours: it answers you, in your own account, and the chat is not shared with the PR author or other reviewers. It does not post anything on GitHub, approve anything, or change any code.

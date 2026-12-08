@@ -189,6 +189,16 @@ export const toolAddArgs = argSpec(["tool", "add"], [
 export function buildToolAddArgs(args) {
     return toolAddArgs.build(args);
 }
+/**
+ * A Docker image reference as `flisk resource --image` takes it. Not the NAME pattern: a real reference carries "/", ":"
+ * and "@" (ghcr.io/org/app:1.2, nginx@sha256:...). It must not start with "-" (it would read as a flag) or hold spaces.
+ */
+function dockerImageName(value) {
+    if (typeof value !== "string" || value === "" || value.startsWith("-") || /\s/.test(value)) {
+        throw new FliskError('image must be a Docker image reference with no spaces, not starting with "-"', ["Pass an image such as nginx, nginx:1.27 or ghcr.io/org/app:1.2"]);
+    }
+    return value;
+}
 /** The `resource_create` tool's arguments, bound to the `flisk resource` spec. */
 export const resourceCreateArgs = argSpec(["resource"], [
     positional("name", {
@@ -231,6 +241,27 @@ export const resourceCreateArgs = argSpec(["resource"], [
     option("--durability", {
         as: "name",
         description: "Where agent sessions are checkpointed (type agent only): files or postgres",
+    }),
+    // The create-defining options a bring-your-own (or frontend) resource needs, so the tool writes the same
+    // service.json as `flisk resource` instead of falling back to a starter Dockerfile (#605).
+    option("--image", {
+        as: "raw",
+        coerce: (value) => dockerImageName(value),
+        description: "Bring-your-own: a ready-made Docker image to run instead of building one, for example nginx or ghcr.io/org/app:1.2",
+    }),
+    option("--dockerfile", {
+        as: "path",
+        description: "Bring-your-own: the Dockerfile to build, relative to the resource directory (default ./Dockerfile)",
+    }),
+    option("--health-path", {
+        arg: "healthPath",
+        as: "path",
+        description: "Bring-your-own: the HTTP path its health check probes (default /health)",
+    }),
+    option("--base-path", {
+        arg: "basePath",
+        as: "path",
+        description: "Frontend: the base path it is routed on, for example /storefront (default /<name>)",
     }),
     option("--local", {
         description: "Frontend, backend, worker, mcp or agent: scaffold it to run on this computer with no Docker or Tilt (a command in service.json; a plain Vite config for a frontend), the way flisk create does by default",

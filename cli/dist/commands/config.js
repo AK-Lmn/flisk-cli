@@ -21,7 +21,7 @@ import { createMachineEnvelope, machineError, writeMachineError } from "../utils
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { addProjectOption } from "../utils/project-resolution.js";
-import { checkCircularDependencies, checkDependsOnShape, checkDockerfilePorts, checkServicePorts, checkUnknownDependsOn, postgresVolumeWarnings, unsetEnvReferences, unsetEnvWarning, } from "../utils/service-config-checks.js";
+import { checkCircularDependencies, checkCustomDockerfiles, checkDependsOnShape, checkDockerfilePorts, checkServicePorts, checkUnknownDependsOn, checkUnknownFeatures, postgresVolumeWarnings, unsetEnvReferences, unsetEnvWarning, } from "../utils/service-config-checks.js";
 import { applyServiceLocalOverrides } from "../utils/service-local-overrides.js";
 import { SERVICE_MANIFEST_SCHEMA_VERSION } from "../utils/service-manifest.js";
 import { discoverResourcesWithProblems, warnAboutSkippedFiles } from "../utils/services.js";
@@ -191,15 +191,19 @@ export const configCommand = addProjectOption(new Command("config"), "config")
         // Skipped Prisma (`didPass: null`) is not a failure — projects without Prisma stay valid (#214).
         const prismaOk = prismaConsistency.isSkipped === true || prismaConsistency.didPass === true;
         // A duplicate appName, a wrong-typed dependsOn, a circular dependsOn, an unknown dependsOn name
-        // and an invalid port are what `flisk up` refuses, so verify says the same.
+        // and an invalid port are what `flisk up` refuses, so verify says the same. An unknown featuresEnabled
+        // entry generates nothing, so verify fails on it rather than calling the project in sync (#602).
         const graphErrors = [
             checkDuplicateResourceNames(projectRoot, resources),
             checkDuplicateBasePaths(projectRoot, resources),
             checkDependsOnShape(projectRoot, resources),
             checkCircularDependencies(projectRoot, resources),
             checkUnknownDependsOn(projectRoot, resources),
+            checkUnknownFeatures(projectRoot, resources),
             checkServicePorts(projectRoot, resources),
             checkDockerfilePorts(projectRoot, resources),
+            // A service.json pointing at a Dockerfile that is not there passed verify and failed only at build time (#605).
+            checkCustomDockerfiles(projectRoot, resources),
         ]
             .filter((check) => check.didPass === false)
             .map((check) => check.fix ? `${check.message}\n    Fix: ${check.fix}` : check.message);

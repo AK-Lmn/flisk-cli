@@ -36,6 +36,14 @@ export declare function assertNoExtraStackArguments(stackName: string | undefine
  */
 export declare function assertCompatibleStackOptions(stackName: string | undefined, options: StackOptionValues): void;
 /**
+ * --json needs --list, <stack> --resources, or --remove --resources before anything
+ * is printed. Checked up front so a bare `flisk stack <name> --json` fails as a usage
+ * error instead of rendering the human screen and then failing on the prompt it
+ * would need. --move and --remove are skipped: assertCompatibleStackOptions already
+ * rejects them without --resources, with its own messages, and those stay unchanged.
+ */
+export declare function assertJsonStackMode(stackName: string | undefined, options: StackOptionValues): void;
+/**
  * --json never prompts: it takes the same arguments as a run without a
  * terminal. Without a TTY (or under --json) the invocation must carry every
  * answer the interactive flow would have asked for.

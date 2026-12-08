@@ -174,6 +174,32 @@ Do not bump the version in `package.json` or `cli/package.json`. CI opens a `Rel
 5. Push the branch to your fork and open a pull request against `flisk-sh/flisk:main`. Fill in the [PR template](../.github/pull_request_template.md): say what changed and why, list the checks you actually ran, and end the description with `Fixes #123`.
 6. Answer review comments by pushing more signed-off commits to the same branch — the PR updates itself. [04-review-a-pr.md](../docs/contributing/04-review-a-pr.md) explains what reviewers look for and how to use the AI review buttons on your own PR.
 
+### Ready to merge
+
+A pull request is merged only when all of these hold. Maintainers, bots and AI merge passes use the same rules.
+
+- **Not a draft.** A draft means "not ready", even one opened as a draft by habit: its author marks it ready before anyone merges it.
+- **No merge conflicts** with the base branch. A push to the base branch does not refresh the comment; run the command or the workflow again before merging.
+- **CI is green on the current head commit.** `📋 Summary` passed, and `🧪 Test`, `🧰 Repo script checks` and `📦 Pack CLI` are not running or red (skipped is fine). A cancelled check that is not required, such as SonarCloud, does not count.
+- **No unresolved review threads or change requests**, and at least one approval.
+- **Definition of done:** the PR description answers every item of every issue it links, under `## Definition of done`. Items are the boxes (or bullets) under that heading in the issue, else under "Acceptance criteria", numbered from 1. Ticks in the issue are not read.
+  - `- #123.1 done: <proof>`: the proof is a file the PR changes, or a link to a run, PR, commit, issue or comment in this repository. The same text on three or more items does not count.
+  - `- #123.2 later: <reason>`: not in this PR, or only true after merge.
+  - `Fixes #n` needs every item done. With items left, write `Related to #n` (at least one item done); the comment then says how much is done, for example `1 of 7 done`.
+  - The bot checks that each item was answered and points at something real, not that the claim is true. The reviewer checks that. Editing the issue renumbers items and does not refresh the comment; re-run it.
+- **Tests added, or a reason** on the `Tests added or why not:` line. For documentation write `Not needed: docs only`; for another exception, `Not needed: <reason>`.
+- **Evidence** section filled in with the command you ran and its output.
+- **DCO:** every commit is [signed off](#sign-your-commits).
+- **Issue linked** (`Fixes #n`, `Related to #n`, `Part of #n`, or a `Trivial: <reason>` line when there is no issue), and no other open PR closes the same issue.
+
+The PR readiness workflow posts one comment with each rule as pass, fail or pending and the commit it looked at, and edits it on later events. It informs and never blocks. After resolving a review thread, refresh it from **Actions → PR readiness → Run workflow**, or run it yourself:
+
+```bash
+node scripts/pr-readiness.mjs 123
+```
+
+An automated merge pass runs that command and merges only on exit code 0 (1 means not ready, 2 means it could not tell).
+
 ### What CI runs, and how to reproduce it
 
 [03-open-a-pr.md](../docs/contributing/03-open-a-pr.md#what-github-runs) has the current job list. In short:

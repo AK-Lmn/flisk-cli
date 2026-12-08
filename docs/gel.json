@@ -134,7 +134,6 @@
       "scripts/audit-codebase.sh": 10,
       "scripts/e2e/collect-evidence.sh": 7,
       "scripts/e2e/select-journeys.sh": 7,
-      "scripts/e2e/verify-byo-template.sh": 5,
       "scripts/measure-idle-footprint.sh": 5,
       "scripts/package-lifecycle-smoke.sh": 5,
       "scripts/release/push-flisk-image.sh": 8,

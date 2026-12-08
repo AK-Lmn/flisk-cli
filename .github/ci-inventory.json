@@ -266,6 +266,14 @@
 			"owner": "maintainers"
 		},
 		{
+			"workflow": "deploy-app-builder-mcp.yml",
+			"job": "deploy",
+			"tier": "release",
+			"required": false,
+			"reason": "Deploys workers/app-builder-mcp to Cloudflare when a push to main touches the folder; the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets it needs are documented in the workflow",
+			"owner": "maintainers"
+		},
+		{
 			"workflow": "code-health.yml",
 			"job": "health",
 			"tier": "report",

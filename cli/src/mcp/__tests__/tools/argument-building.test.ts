@@ -184,6 +184,24 @@ describe("argument building", () => {
     }
   });
 
+  it("advertises the read-only CLI flags of status, logs and doctor (#618)", () => {
+    const tools = createFliskTools();
+    const props = (name: string) => {
+      const schema = tools.find((tool) => tool.name === name)?.inputSchema as unknown as
+        | { properties: Record<string, { type?: string }> }
+        | undefined;
+      return schema?.properties ?? {};
+    };
+    expect(props("status").strict?.type).toBe("boolean");
+    expect(props("status").usage?.type).toBe("boolean");
+    expect(props("logs").port).toBeDefined();
+    expect(props("doctor").all?.type).toBe("boolean");
+    expect(statusArgs.build({ strict: true, usage: true })).toEqual(
+      expect.arrayContaining(["status", "--json", "--strict", "--usage"]),
+    );
+    expect(logsArgs.build({ port: 10350 })).toContain("--port=10350");
+  });
+
   it("advertises the doctor tool's fresh-worktree dependency and .env findings", () => {
     const doctor = createFliskTools().find((tool) => tool.name === "doctor");
     expect(doctor?.description).toContain("missing node_modules/.venv");

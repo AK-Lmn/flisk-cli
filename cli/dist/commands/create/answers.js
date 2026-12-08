@@ -197,7 +197,7 @@ function resolveBackend(framework, language) {
  * Collects the answers. A flag wins over a question, and a question is only asked for a part the chosen shape uses. Without a
  * terminal the registries' defaults fill what a flag did not.
  */
-export async function collectAnswers(nameArg, options, interactive, onExtrasRuntimeSwitch) {
+export async function collectAnswers(nameArg, options, interactive, onExtrasRuntimeSwitch, onDuplicateExtra) {
     if (nameArg !== undefined && !isValidProjectName(nameArg)) {
         const { message, suggestions } = projectNameError(nameArg);
         throw new FliskError(message, suggestions);
@@ -304,14 +304,20 @@ export async function collectAnswers(nameArg, options, interactive, onExtrasRunt
     // 6. Extras: infrastructure. Empty keeps the app on your computer; a pick makes it a Docker project.
     let extras = [];
     if (options.extras !== undefined) {
-        extras =
-            options.extras === "none"
-                ? []
-                : options.extras
-                    .split(",")
-                    .map((value) => value.trim())
-                    .filter(Boolean)
-                    .map((value) => oneOf("extras", value, extrasCatalog.map((extra) => extra.id), ["none"]));
+        // Resolve every entry first, so a repeat is found by its resolved id; each repeated resource is planned once.
+        const picked = options.extras === "none"
+            ? []
+            : options.extras
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean)
+                .map((value) => oneOf("extras", value, extrasCatalog.map((extra) => extra.id), ["none"]));
+        for (const id of picked) {
+            if (extras.includes(id))
+                onDuplicateExtra?.(id);
+            else
+                extras.push(id);
+        }
     }
     else if (interactive && advanced && !starter) {
         extras = await arrowMultiSelect({

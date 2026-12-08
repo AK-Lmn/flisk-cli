@@ -11,11 +11,12 @@ import { dependsOnOf } from "../utils/dependency-graph.js";
 import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, runCommand, showErrorAndExit } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
-import { applyLogCursor, isValidCursor } from "../utils/log-cursors.js";
+import { applyLogCursor, isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { isValidNativeRun } from "../utils/native-log.js";
 import {
   isNativeRunSupervisorAlive,
+  nativeRunIdsByService,
   nativeServiceStates,
   nativeUnhealthyServices,
   readNativeLogLines,
@@ -161,7 +162,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
   .option("--context <n>", "Include n lines before and after each match within the same service")
   .option(
     "--after <cursor>",
-    "Only lines with a sequence number greater than this cursor, returned as data.nextCursor by a previous --json read",
+    "Only lines with a sequence number greater than this cursor (0 to 9007199254740991), returned as data.nextCursor by a previous --json read",
   )
   .option(
     "--source <source>",
@@ -220,6 +221,13 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
       ]);
     }
     if (options.after !== undefined && !isValidCursor(String(options.after))) {
+      if (isOutOfRangeCursor(String(options.after))) {
+        fail(
+          "USAGE",
+          "--after is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)",
+          2,
+        );
+      }
       fail("USAGE", "--after must be a non-negative integer cursor from a previous logs read", 2);
     }
     if (options.source !== undefined && !isValidLogSource(options.source)) {
@@ -354,6 +362,36 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
           unhealthy = nativeUnhealthyServices(resources, states, run).filter((entry) =>
             selectedNames.has(entry.name),
           );
+        }
+        // A numeric id no selected service recorded is a typo, not an empty run: fail and name the runs that exist.
+        if (options.run !== undefined && /^\d+$/.test(options.run)) {
+          const wanted = String(Number(options.run));
+          const byService = nativeRunIdsByService(projectRoot, selected);
+          if (![...byService.values()].some((ids) => ids.includes(wanted))) {
+            // Each service's own runs, labelled against that service: its last run is current, the one before previous.
+            const listed = [...byService]
+              .filter(([, ids]) => ids.length > 0)
+              .map(([name, ids]) => {
+                const labelled = ids.map((id, index) =>
+                  index === ids.length - 1
+                    ? `${id} (current)`
+                    : index === ids.length - 2
+                      ? `${id} (previous)`
+                      : id,
+                );
+                return `${name}: ${labelled.join(", ")}`;
+              });
+            fail(
+              "UNKNOWN_RUN",
+              `No run "${options.run}" for ${selected.join(", ")}; ${
+                listed.length === 0 ? "no runs are recorded yet" : `runs: ${listed.join("; ")}`
+              }`,
+              1,
+              listed.length === 0
+                ? []
+                : ["Use --run current, --run previous, or one of the run ids listed above"],
+            );
+          }
         }
         // Lines were masked when written; masking again covers a log from before a secret was added, and the guard masks a
         // private key that spans lines.

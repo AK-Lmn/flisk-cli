@@ -260,6 +260,16 @@ export interface NativeLogLine {
   run: string | null;
 }
 
+/** The run ids each given service recorded (rotated logs included), numeric order oldest first; no log means []. */
+export function nativeRunIdsByService(
+  projectRoot: string,
+  services: readonly string[],
+): Map<string, string[]> {
+  return new Map(
+    services.map((resource) => [resource, nativeRunIds(nativeLogPath(projectRoot, resource))]),
+  );
+}
+
 /** Resolves `current`, `previous` and an explicit id against one service's run ids. */
 function selectedRunIds(path: string, selector: string | undefined): Set<string> | null {
   if (selector === undefined) return null;

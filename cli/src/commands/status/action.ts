@@ -607,21 +607,26 @@ export async function statusAction(options: StatusActionOptions, command: Comman
           gateway: gatewayEnabled,
           native: nativeProject,
         }),
-        stacks: discovery.stacks.map((stack, index) => ({
-          name: stack.name,
-          resourceCount: stack.resourceCount,
-          resources: stack.resources.map((resource) => resource.name),
-          healthyCount: stack.resources.filter(
-            (resource) =>
-              healthNames.has(resource.name) && serviceStates?.[resource.name]?.status === "ready",
-          ).length,
-          // What healthyCount is out of: countable resources less any database with no process of its own, and less
-          // locally disabled services that the native launch never starts.
-          healthTotal: healthCountedResources(
-            healthStacks[index]?.resources ?? stack.resources,
-            serviceStates,
-          ).length,
-        })),
+        ...(options.stacks === false
+          ? {}
+          : {
+              stacks: discovery.stacks.map((stack, index) => ({
+                name: stack.name,
+                resourceCount: stack.resourceCount,
+                resources: stack.resources.map((resource) => resource.name),
+                healthyCount: stack.resources.filter(
+                  (resource) =>
+                    healthNames.has(resource.name) &&
+                    serviceStates?.[resource.name]?.status === "ready",
+                ).length,
+                // What healthyCount is out of: countable resources less any database with no process of its own, and less
+                // locally disabled services that the native launch never starts.
+                healthTotal: healthCountedResources(
+                  healthStacks[index]?.resources ?? stack.resources,
+                  serviceStates,
+                ).length,
+              })),
+            }),
         unassignedResources: discovery.unassignedResources.map((resource) => resource.name),
         // The service.json files discovery skipped (invalid JSON or fields), so `resources` is not silently short.
         ...skippedServiceFiles(discovery.problems, projectRoot),
@@ -650,7 +655,9 @@ export async function statusAction(options: StatusActionOptions, command: Comman
     }
 
     console.log(chalk.bold("Resources:"), `${discovery.resources.length} discovered`);
-    console.log(chalk.bold("Stacks:"), `${discovery.stacks.length} defined`);
+    if (options.stacks !== false) {
+      console.log(chalk.bold("Stacks:"), `${discovery.stacks.length} defined`);
+    }
 
     const hasStates = serviceStates !== null && Object.keys(serviceStates).length > 0;
     const unhealthyOnly = Boolean(options.unhealthy);
@@ -679,7 +686,7 @@ export async function statusAction(options: StatusActionOptions, command: Comman
     }
 
     // With service states the grouped "Services:" section below replaces the plain per-stack counts.
-    if (!hasStates && !unhealthyOnly) {
+    if (!hasStates && !unhealthyOnly && options.stacks !== false) {
       for (const stack of discovery.stacks) {
         showDetail(`${stack.name}: ${formatCount(stack.resources.length, "resource")}`);
         if (options.verbose) {
@@ -859,7 +866,9 @@ export async function statusAction(options: StatusActionOptions, command: Comman
     }
 
     console.log();
-    showDetail('Run "flisk stacks" to see all stacks.');
+    if (options.stacks !== false) {
+      showDetail('Run "flisk stacks" to see all stacks.');
+    }
     // "Start a stack" is the next step only while nothing runs: `strictNotReady` is null then, and also when no
     // service that can be healthy exists at all. A started stack needs open/logs when healthy, logs when not.
     const notReady = strictNotReadyForRun(

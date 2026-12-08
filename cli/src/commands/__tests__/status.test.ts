@@ -352,6 +352,18 @@ describe("flisk status", () => {
     expect(await runStatus(["--stacks"])).toBe(await runStatus());
   });
 
+  it("omits the stack section in text and JSON output with --no-stacks", async () => {
+    const text = await runStatus(["--no-stacks"]);
+    expect(text).toContain("Resources: 4 discovered");
+    expect(text).not.toContain("Stacks:");
+    expect(text).not.toContain("api: 2 resources");
+    expect(text).not.toContain('Run "flisk stacks" to see all stacks.');
+
+    const json = JSON.parse(await runStatus(["--no-stacks", "--json"]));
+    expect(json.data.resources).toHaveLength(4);
+    expect(json.data.stacks).toBeUndefined();
+  });
+
   it("prints the default summary with --resources", async () => {
     // The text report does not read --resources yet; its resource count line is
     // part of the default output. Update this test if the flag gains a listing.

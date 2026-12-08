@@ -31,6 +31,10 @@ const nativeRuntime = vi.hoisted(() => ({
   readNativeLogLines: vi.fn((): NativeLogLine[] => []),
   readNativeRunState: vi.fn((): NativeRunState | null => null),
   recordedNativeServiceNames: vi.fn((): string[] => []),
+  nativeRunIdsByService: vi.fn(
+    (_root: string, services: readonly string[]): Map<string, string[]> =>
+      new Map(services.map((name) => [name, ["1", "2"]])),
+  ),
 }));
 const orchestration = vi.hoisted(() => ({
   isTiltfileOrchestration: vi.fn<(projectRoot: string) => boolean>(() => false),
@@ -452,6 +456,34 @@ describe("flisk logs (in-process)", () => {
       });
     });
 
+    it("rejects a numeric --run id that no selected service recorded, naming the runs that exist", async () => {
+      const result = await runLogs(["--json", "--service", "api", "--run", "999"]);
+      const envelope = parseEnvelope(result.stdout);
+
+      expect(result.status).toBe(1);
+      expect(envelope.errors[0]?.code).toBe("UNKNOWN_RUN");
+      expect(envelope.errors[0]?.message).toBe(
+        'No run "999" for api; runs: api: 1 (previous), 2 (current)',
+      );
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+    });
+
+    it("labels current and previous against each service's own runs", async () => {
+      nativeRuntime.nativeRunIdsByService.mockReturnValue(
+        new Map([
+          ["api", ["1", "2"]],
+          ["frontend", ["1", "2", "3"]],
+        ]),
+      );
+
+      const result = await runLogs(["--json", "--service", "api", "frontend", "--run", "999"]);
+      const envelope = parseEnvelope(result.stdout);
+
+      expect(envelope.errors[0]?.message).toBe(
+        'No run "999" for api, frontend; runs: api: 1 (previous), 2 (current); frontend: 1, 2 (previous), 3 (current)',
+      );
+    });
+
     it("rejects a --run value that is not current, previous or a run id", async () => {
       const result = await runLogs(["--json", "--run", "latest"]);
       const envelope = parseEnvelope(result.stdout);
@@ -602,6 +634,25 @@ describe("flisk logs (in-process)", () => {
 
       expect(run.status).toBe(2);
       expect(parseEnvelope(run.stdout).errors[0]).toMatchObject({ code: "USAGE" });
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+    });
+
+    it("reports an out-of-range --after cursor separately from non-integer cursors", async () => {
+      const outOfRange = await runLogs(["--json", "--after", "9999999999999999"]);
+      const outOfRangeError = parseEnvelope(outOfRange.stdout).errors[0];
+
+      expect(outOfRange.status).toBe(2);
+      expect(outOfRangeError).toMatchObject({ code: "USAGE" });
+      expect(outOfRangeError?.message).toContain("out of range");
+      expect(outOfRangeError?.message).toContain("9007199254740991");
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+
+      const negative = await runLogs(["--json", "--after", "-1"]);
+      const negativeError = parseEnvelope(negative.stdout).errors[0];
+
+      expect(negative.status).toBe(2);
+      expect(negativeError).toMatchObject({ code: "USAGE" });
+      expect(negativeError?.message).toContain("non-negative integer");
       expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
     });
   });

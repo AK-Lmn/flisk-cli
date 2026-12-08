@@ -229,6 +229,7 @@ export function importCoverageSummary(importerStdout, options = {}) {
         coverage.approximated.unshift(finding);
     coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
     coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
+    coverage.dropped.push(...serviceSecretsConfigsFindings(options.dir, files, options.readFile));
     coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir));
     return coverage;
 }
@@ -327,6 +328,110 @@ export function restartPolicyFindings(dir, files, readFile = (path) => existsSyn
                 continue;
             seen.add(label);
             findings.push({ label, anchor: "cov-no-restart" });
+        }
+    }
+    return findings;
+}
+const FIELD_LINE = /^\s*([A-Za-z_]+)\s*:\s*(.*)$/;
+const LIST_ITEM = /^\s*-\s*(?:source\s*:\s*)?["']?([^"'\s#:]+)["']?\s*$/;
+/**
+ * The entries a service's `secrets:` or `configs:` list references, per service, read from the
+ * Compose file. Handles `- name`, `- source: name` and the inline `[a, b]` form; the top-level
+ * `secrets:` and `configs:` declarations are not service references and are left out.
+ */
+export function composeServiceReferences(composeText, field) {
+    const references = [];
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let service = "";
+    let current = null;
+    for (const rawLine of composeText.split("\n")) {
+        const line = stripYamlComment(rawLine).trimEnd();
+        if (!line.trim())
+            continue;
+        const indent = line.length - line.trimStart().length;
+        if (indent === 0) {
+            inServices = SERVICES_KEY.test(line);
+            serviceIndent = -1;
+            fieldIndent = -1;
+            service = "";
+            current = null;
+            continue;
+        }
+        if (!inServices)
+            continue;
+        if (serviceIndent === -1)
+            serviceIndent = indent;
+        if (indent === serviceIndent) {
+            const key = SERVICE_KEY.exec(line);
+            service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+            fieldIndent = -1;
+            current = null;
+            continue;
+        }
+        if (!service)
+            continue;
+        if (fieldIndent === -1)
+            fieldIndent = indent;
+        if (indent === fieldIndent && !line.trimStart().startsWith("-")) {
+            current = null;
+            const keyMatch = FIELD_LINE.exec(line);
+            if (!keyMatch || keyMatch[1] !== field)
+                continue;
+            const entry = { service, names: [] };
+            const inline = keyMatch[2].trim();
+            if (inline.startsWith("[")) {
+                for (const name of inline.replace(/[[\]]/g, "").split(",")) {
+                    if (name.trim())
+                        entry.names.push(name.trim());
+                }
+            }
+            else {
+                current = entry;
+            }
+            references.push(entry);
+            continue;
+        }
+        if (!current)
+            continue;
+        const item = LIST_ITEM.exec(line);
+        if (item)
+            current.names.push(item[1]);
+    }
+    return references.filter((reference) => reference.names.length > 0);
+}
+/**
+ * The service-level `secrets:` and `configs:` a Compose file references (#590). The importer does
+ * not translate them, so each is a dropped finding naming the service and entries, with the Flisk
+ * mechanism to use instead.
+ */
+export function serviceSecretsConfigsFindings(dir, files, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
+    const findings = [];
+    const seen = new Set();
+    const add = (label) => {
+        if (seen.has(label))
+            return;
+        seen.add(label);
+        findings.push({ label, anchor: "cov-service-secrets-configs" });
+    };
+    for (const file of files) {
+        const text = readFile(join(dir, file));
+        if (!text)
+            continue;
+        for (const { service, names } of composeServiceReferences(text, "secrets")) {
+            const list = names.map((name) => `"${name}"`).join(", ");
+            const noun = names.length === 1 ? "secret" : "secrets";
+            const verb = names.length === 1 ? "is" : "are";
+            add(`${service}: ${noun} ${list} ${verb} not translated; ` +
+                "use secrets.required in service.json and the project .env instead");
+        }
+        for (const { service, names } of composeServiceReferences(text, "configs")) {
+            const list = names.map((name) => `"${name}"`).join(", ");
+            const noun = names.length === 1 ? "config" : "configs";
+            const verb = names.length === 1 ? "is" : "are";
+            add(`${service}: ${noun} ${list} ${verb} not translated; ` +
+                "Flisk does not mount Compose configs, so pass their values as env in service.json");
         }
     }
     return findings;

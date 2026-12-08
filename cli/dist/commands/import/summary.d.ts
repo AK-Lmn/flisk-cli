@@ -59,6 +59,21 @@ export declare function composeRestartPolicies(composeText: string): {
  */
 export declare function restartPolicyFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
+ * The entries a service's `secrets:` or `configs:` list references, per service, read from the
+ * Compose file. Handles `- name`, `- source: name` and the inline `[a, b]` form; the top-level
+ * `secrets:` and `configs:` declarations are not service references and are left out.
+ */
+export declare function composeServiceReferences(composeText: string, field: "secrets" | "configs"): {
+    service: string;
+    names: string[];
+}[];
+/**
+ * The service-level `secrets:` and `configs:` a Compose file references (#590). The importer does
+ * not translate them, so each is a dropped finding naming the service and entries, with the Flisk
+ * mechanism to use instead.
+ */
+export declare function serviceSecretsConfigsFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/**
  * The one block `flisk import` prints after the plan (#3108): each finding with the anchor of
  * its row in docs/project/ADOPTER-COVERAGE.md. Empty when nothing was dropped, approximated or
  * skipped by design.

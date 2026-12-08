@@ -18,6 +18,7 @@ import {
   dockerRunArgs,
   dockerRunLine,
   isNativeContainerService,
+  isNonHttpNativeContainer,
   nativeContainerName,
 } from "../native-container.js";
 import { paramsOf } from "../native-service.js";
@@ -369,7 +370,7 @@ export function planNativeRun(
       url:
         port === undefined
           ? undefined
-          : containerName && !healthPath
+          : containerName && isNonHttpNativeContainer(resource)
             ? `localhost:${port}`
             : localUrl(port),
       restart: config.restart !== "no" && !job,

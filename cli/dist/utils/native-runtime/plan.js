@@ -9,7 +9,7 @@ import { expandEnvValue } from "../env-expand.js";
 import { parseEnv } from "../env-validator.js";
 import { FliskError } from "../errors.js";
 import { getMigratorOutputPath, resolveMigratorOutputsInEnv, validateMigratorOutputReferences, } from "../migrator-output.js";
-import { dockerRunArgs, dockerRunLine, isNativeContainerService, nativeContainerName, } from "../native-container.js";
+import { dockerRunArgs, dockerRunLine, isNativeContainerService, isNonHttpNativeContainer, nativeContainerName, } from "../native-container.js";
 import { paramsOf } from "../native-service.js";
 import { hasLocalBin, pendingInstall, programsForServiceCommand, } from "../package-script-programs.js";
 import { findProjectRoot } from "../paths.js";
@@ -278,7 +278,7 @@ export function planNativeRun(selected, vars = process.env, projectRoot, project
             // A container with no HTTP health path is a database or a cache: print its address, not a web link.
             url: port === undefined
                 ? undefined
-                : containerName && !healthPath
+                : containerName && isNonHttpNativeContainer(resource)
                     ? `localhost:${port}`
                     : localUrl(port),
             restart: config.restart !== "no" && !job,

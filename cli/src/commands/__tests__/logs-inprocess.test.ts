@@ -289,6 +289,19 @@ describe("flisk logs (in-process)", () => {
       expect(run.stdout).not.toContain("in the last");
     });
 
+    it("says local processes have no build step for --source build, instead of that the service may not have started (#626)", async () => {
+      nativeRuntime.readNativeLogLines.mockReturnValue([]);
+
+      const run = await runLogs(["--json", "--service", "api", "--source", "build"]);
+      const envelope = parseEnvelope(run.stdout);
+
+      expect(run.status).toBe(2);
+      expect(envelope.errors[0]).toMatchObject({ code: "BUILD_LOGS_UNAVAILABLE" });
+      expect(envelope.errors[0]?.message).toContain("local-process services have no build step");
+      expect(envelope.errors[0]?.message).not.toContain("may not have started");
+      expect(tilt.runTilt).not.toHaveBeenCalled();
+    });
+
     it("rejects a service the project does not declare with UNKNOWN_SERVICE and exit 2", async () => {
       const run = await runLogs(["--json", "--service", "apii"]);
       const envelope = parseEnvelope(run.stdout);

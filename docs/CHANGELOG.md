@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk logs --source build` in a local-process project now fails with `BUILD_LOGS_UNAVAILABLE` (exit 2) explaining that local-process services have no build step, instead of "No log lines yet ... It may not have started". `--source runtime` and Docker/Tilt build logs are unchanged (#626).
 - `flisk logs --after` (and the MCP `logs` tool's `after` argument) now reports an out-of-range integer cursor above `9007199254740991` with a range error instead of the non-negative integer message, and `flisk logs --help` documents the accepted cursor range `0` to `9007199254740991` (#615).
 - `flisk status` now accepts `--no-stacks` to omit the stack section in both text and JSON output (#616).
 - `flisk restart` explains how to start a service outside the current local-process run and skips logs from earlier runs (#483).

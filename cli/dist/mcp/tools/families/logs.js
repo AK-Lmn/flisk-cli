@@ -75,6 +75,10 @@ export const logsArgs = argSpec(["logs"], [
         // `flag` owns the boolean check for the MCP-only shape: strings and numbers are refused.
         flag(args.unhealthy, "unhealthy");
     }),
+    option("--port", {
+        as: "port",
+        description: "Tilt UI port for a Docker runtime (default: TILT_PORT, then the project's saved port, then 10350). Use it when Tilt runs on a non-default port.",
+    }),
     option("--run", {
         as: "raw",
         coerce: (value, arg) => {

@@ -167,8 +167,12 @@ export async function runResourcesList(options) {
 // typings, ^15), so it is cleared here to give `--no-stack` its own `noStack` key and let
 // `.conflicts("stack")` work. `resources-options.test.ts` pins this coupling: a Commander change
 // that breaks it fails the tests instead of silently dropping the conflict check.
-const noStackOption = new Option("--no-stack", "Show only resources without a stack").conflicts("stack");
-noStackOption.negate = false;
+export function createNoStackOption(description) {
+    const option = new Option("--no-stack", description).conflicts("stack");
+    option.negate = false;
+    return option;
+}
+const noStackOption = createNoStackOption("Show only resources without a stack");
 export const resourcesCommand = addProjectOption(attachNoPositionalHint(new Command("resources")), "resources")
     .description("List all resources (services) in the project")
     .option("-v, --verbose", "Show resource details including the port in text view (JSON output is unchanged)", false)

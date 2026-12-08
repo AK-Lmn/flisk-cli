@@ -465,3 +465,57 @@ describe("flisk import --json reports the summary", () => {
     });
   });
 });
+
+describe("import coverage summary reports explicit restart policies", () => {
+  it("names each explicit restart value by service and keeps the absent-restart note", () => {
+    const compose = [
+      "services:",
+      "  a:",
+      "    image: nginx",
+      '    restart: "on-failure"',
+      "  b:",
+      "    image: nginx",
+      '    restart: "no"',
+      "  c:",
+      "    image: nginx",
+      "    restart: always # kept",
+      "  d:",
+      "    image: nginx",
+      "",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are the plan.",
+      "Plan for . (stack app):",
+      "  d   compose   services/app/d/service.json",
+      "Skipped / not fully imported:",
+      "  docker-compose.yml [compose]: restart not set for d: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.byDesign).toEqual([
+      {
+        label:
+          'restart not set for d: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot',
+        anchor: "cov-no-restart",
+      },
+      {
+        label:
+          'restart "on-failure" for a is not carried over; Flisk restarts services unless-stopped',
+        anchor: "cov-no-restart",
+      },
+      {
+        label:
+          'restart "no" for b is not carried over; Flisk restarts services unless-stopped',
+        anchor: "cov-no-restart",
+      },
+      {
+        label:
+          'restart "always" for c is not carried over; Flisk restarts services unless-stopped',
+        anchor: "cov-no-restart",
+      },
+    ]);
+  });
+});

@@ -189,6 +189,8 @@ async function runCreate(
     console.error(
       "--extras needs Docker, so the runtime is docker (omit --extras to run locally).",
     );
+  }, (id) => {
+    console.error(`--extras lists ${id} more than once; it is planned once.`);
   });
   if (!isValidProjectName(answers.name)) {
     const { message, suggestions } = projectNameError(answers.name);

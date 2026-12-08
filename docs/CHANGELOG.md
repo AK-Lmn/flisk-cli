@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk create --extras worker,worker` plans each resource once: a repeated extra is dropped, with a note naming it, instead of printing and creating the same `flisk resource` command twice (#582).
 - The `resource_create` MCP tool now accepts `image`, `dockerfile`, `healthPath` and `basePath`, the create options of `flisk resource`, so an agent can add a bring-your-own service from a ready-made image (for example `nginx`) and gets the same service.json as the CLI. `flisk config verify` now also fails when a service.json names a `dockerfile` that does not exist, which `flisk up` already refused (#605).
 - Documented in `docs/reference/machine-readable-cli.md`, `docs/reference/doctor-contract.md`, and `flisk doctor --help` that `--json` `schemaVersion` is per command (`1` for other commands, `2` for `flisk doctor --json` and the MCP `doctor` tool, with consumers keying on `(command, schemaVersion)`), and added contract tests verifying documentation, help text, and CLI/MCP `doctor` version parity.
 - `flisk agent list` text output names agents ("Found 1 agent resource:") and hints at `flisk agent sessions <resource>` instead of the generic resources wording and the `--ports` hint (#562). The `--json` envelope is unchanged; its `resources` array lists agent resources only (#562).

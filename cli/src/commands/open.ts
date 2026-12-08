@@ -239,6 +239,27 @@ function findNamedResourceProblem(options: {
   });
 }
 
+/**
+ * In a native run, a named frontend whose recorded process has exited is stopped, even though the run
+ * still lists it. Waiting for it would only end in "No frontend answered yet", which blames the wrong thing.
+ */
+export function explainFrontendStopped(
+  projectRoot: string,
+  selected: readonly FrontendTarget[],
+): NamedResourceProblem | null {
+  const first = selected[0];
+  if (selected.length !== 1 || !first) return null;
+  const state = readNativeRunState(projectRoot);
+  const recorded = state?.services[first.name];
+  if (!recorded || recorded.job || recorded.pid === undefined || isProcessAlive(recorded.pid)) {
+    return null;
+  }
+  return {
+    message: `${first.name} is stopped.`,
+    suggestions: [`Start it with \`flisk restart ${first.name}\` (or \`flisk up\`) and try again.`],
+  };
+}
+
 /** Explains why `flisk open` is failing immediately when the target frontend is excluded from the active run. */
 export function explainFrontendNotInRun(selected: readonly FrontendTarget[]): NamedResourceProblem {
   const first = selected[0];
@@ -347,6 +368,11 @@ export async function openFirstFrontend(
   }
   const shouldWait = runState.status === "running";
   const activeTargets = runState.activeTargets;
+  const stoppedProblem = shouldWait ? explainFrontendStopped(projectRoot, selected) : null;
+  if (stoppedProblem) {
+    new FliskError(stoppedProblem.message, stoppedProblem.suggestions).display();
+    return null;
+  }
 
   if (options.isPrintOnly) {
     const first = await pickReadyFrontend(activeTargets, shouldWait ? 120000 : 0);
@@ -496,6 +522,14 @@ export const openCommand = new Command("open")
         }
         const shouldWait = runState.status === "running";
         const activeTargets = runState.activeTargets;
+        const stoppedProblem = shouldWait ? explainFrontendStopped(projectRoot, selected) : null;
+        if (stoppedProblem) {
+          throw new JsonCommandError(
+            "FRONTEND_NOT_READY",
+            stoppedProblem.message,
+            stoppedProblem.suggestions,
+          );
+        }
         const first = await pickReadyFrontend(activeTargets, shouldWait ? 120000 : 0);
         if (!first) {
           const target = activeTargets[0];

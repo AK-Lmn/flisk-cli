@@ -52,7 +52,7 @@ h1{position:absolute;left:0;right:0;top:258px;font-size:52px;line-height:52px;fo
 form{position:absolute;left:50%;transform:translateX(-50%);top:382px;width:659px;max-width:calc(100% - 24px);background:#fff;border-radius:28px;padding:12px;box-shadow:0 10px 30px #1c1c1c1a;text-align:left}
 textarea{display:block;width:100%;height:40px;max-height:176px;overflow-y:auto;margin-bottom:4px;border:0;outline:0;resize:none;background:none;color:inherit;font:16px/24px Figtree,ui-sans-serif,system-ui,sans-serif;padding:8px 8px 0}
 textarea::placeholder{color:#6f6f6b}
-form:focus-within{box-shadow:0 10px 30px #1c1c1c33}
+form:focus-within{box-shadow:0 10px 30px #1c1c1c33;outline:3px solid #086fff;outline-offset:3px}
 .note{font-size:12px;color:#a33;padding:0 8px}
 .row{display:flex;align-items:center;gap:8px;height:32px}
 .ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;cursor:pointer;color:#77776f}
@@ -163,7 +163,9 @@ const app = {
     if (pathname === "/health") return json({ ok: true });
     const hit = STATIC[pathname];
     if (hit && (request.method === "GET" || request.method === "HEAD")) {
-      return new Response(request.method === "HEAD" ? null : hit[1], { headers: { "content-type": hit[0], "cache-control": "public, max-age=86400", "access-control-allow-origin": "*" } });
+      // The page changes with each deploy: never let a returning visitor keep yesterday's version. The icons do not change, so they keep their day.
+      const cache = hit[0].startsWith("text/html") ? "no-cache" : "public, max-age=86400";
+      return new Response(request.method === "HEAD" ? null : hit[1], { headers: { "content-type": hit[0], "cache-control": cache, "access-control-allow-origin": "*" } });
     }
     return json({ error: "not_found", hint: "The MCP server is at /mcp" }, 404);
   },

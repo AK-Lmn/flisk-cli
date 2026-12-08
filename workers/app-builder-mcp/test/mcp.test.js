@@ -236,6 +236,19 @@ test("the landing page leaves room above the heading for the shared Flisk bar", 
   assert.match(html, /<main>\s*<div class="hero">\s*<h1>/);
 });
 
+test("the page is revalidated so a deploy shows at once, while the icons keep their day", async () => {
+  const page = await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} });
+  assert.equal(page.headers.get("cache-control"), "no-cache");
+  const icon = await worker.fetch(new Request("https://build.flisk.si/icon.svg"), env, { waitUntil() {} });
+  assert.equal(icon.headers.get("cache-control"), "public, max-age=86400");
+});
+
+test("keyboard focus on the prompt box has a visible ring", async () => {
+  const res = await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} });
+  const html = await res.text();
+  assert.match(html, /form:focus-within\{[^}]*outline:3px solid/);
+});
+
 // Runs the page's own inline script against a small fake DOM.
 async function pageScript() {
   const html = await (await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} })).text();

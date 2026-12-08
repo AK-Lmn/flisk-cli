@@ -1905,7 +1905,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       },
       {
         flags: "--json",
-        description: "Output a versioned JSON readiness report",
+        description: "Output a versioned JSON readiness report (schemaVersion 2)",
         defaultValue: false,
       },
       {
@@ -1974,7 +1974,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     arguments: [],
     helpTexts: {
       after: [
-        "\nExamples:\n  flisk doctor\n  flisk doctor --all\n  flisk doctor --agents\n  flisk doctor --fix --dry-run\n  flisk doctor --json",
+        "\nJSON envelope:\n  --json uses per-command schemaVersion 2 (other commands use 1); see docs/reference/doctor-contract.md\n\nExamples:\n  flisk doctor\n  flisk doctor --all\n  flisk doctor --agents\n  flisk doctor --fix --dry-run\n  flisk doctor --json",
       ],
     },
     subcommands: [],

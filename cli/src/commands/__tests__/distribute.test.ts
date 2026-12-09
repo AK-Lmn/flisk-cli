@@ -533,6 +533,23 @@ describe("distribute kit", () => {
     expect(out).toContain("flisk distribute kit my-resource --out ./listing");
     expect(out).toContain("flisk distribute kit my-resource --force");
   });
+
+  it("prints an absolute --out path outside the project instead of ../../.. (#540)", async () => {
+    const root = project(fullDist);
+    const outDir = fs.mkdtempSync(path.join(path.dirname(root), "flisk-kit-abs-"));
+    try {
+      await runDistribute(root, ["kit", "helper", "--out", outDir, "--json"]);
+      const envelope = parseEnvelope(logs.join("\n"));
+      const paths = (envelope.data as { writtenFiles: string[] }).writtenFiles;
+      expect(paths.length).toBeGreaterThan(0);
+      for (const p of paths) {
+        expect(p).not.toContain("..");
+        expect(path.isAbsolute(p)).toBe(true);
+      }
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("distribute status", () => {

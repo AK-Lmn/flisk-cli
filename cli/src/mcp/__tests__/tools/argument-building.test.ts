@@ -129,6 +129,7 @@ describe("argument building", () => {
     for (const bad of ["-1", "1.5", "abc", {}, -1]) {
       expect(() => logsArgs.build({ after: bad })).toThrow("after must be a non-negative integer");
     }
+    expect(() => logsArgs.build({ after: "9999999999999999" })).toThrow("out of range");
   });
 
   it("passes the logs source filter and rejects any other value", () => {
@@ -181,6 +182,24 @@ describe("argument building", () => {
     for (const name of ["status", "logs"]) {
       expect(tools.find((tool) => tool.name === name)?.description).toContain("unhealthy: true");
     }
+  });
+
+  it("advertises the read-only CLI flags of status, logs and doctor (#618)", () => {
+    const tools = createFliskTools();
+    const props = (name: string) => {
+      const schema = tools.find((tool) => tool.name === name)?.inputSchema as unknown as
+        | { properties: Record<string, { type?: string }> }
+        | undefined;
+      return schema?.properties ?? {};
+    };
+    expect(props("status").strict?.type).toBe("boolean");
+    expect(props("status").usage?.type).toBe("boolean");
+    expect(props("logs").port).toBeDefined();
+    expect(props("doctor").all?.type).toBe("boolean");
+    expect(statusArgs.build({ strict: true, usage: true })).toEqual(
+      expect.arrayContaining(["status", "--json", "--strict", "--usage"]),
+    );
+    expect(logsArgs.build({ port: 10350 })).toContain("--port=10350");
   });
 
   it("advertises the doctor tool's fresh-worktree dependency and .env findings", () => {

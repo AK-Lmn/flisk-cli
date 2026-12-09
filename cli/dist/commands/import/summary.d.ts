@@ -45,6 +45,20 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
+ * The explicit `restart:` values of each service in a Compose file, read from the file itself.
+ * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`
+ * or `"no"` would otherwise go unreported.
+ */
+export declare function composeRestartPolicies(composeText: string): {
+    service: string;
+    value: string;
+}[];
+/**
+ * The explicit `restart:` values a Compose file sets (the absent case keeps its existing `restart
+ * not set` note from the plan), each as a by-design finding with the cov-no-restart anchor.
+ */
+export declare function restartPolicyFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/**
  * The one block `flisk import` prints after the plan (#3108): each finding with the anchor of
  * its row in docs/project/ADOPTER-COVERAGE.md. Empty when nothing was dropped, approximated or
  * skipped by design.

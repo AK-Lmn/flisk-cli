@@ -575,3 +575,9 @@ it("scaffolds FastAPI as a local service when the project already runs local pro
   }));
   expect(run.mock.calls[0][0]).toEqual(expect.arrayContaining(["--local", "--language", "python"]));
 });
+
+it("does not print the internal `$ flisk resource` command in normal output", () => {
+  const lines = quiet();
+  add(["react"], {}, () => undefined);
+  expect(lines[0] ?? "").not.toMatch(/^\$ flisk resource/);
+});

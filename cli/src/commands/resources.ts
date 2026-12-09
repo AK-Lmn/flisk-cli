@@ -174,7 +174,12 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
         if (options.verbose) {
           console.log(chalk.gray(`  Type: ${resource.type || "unknown"}`));
           if (resource.port) console.log(chalk.gray(`  Port: ${resource.port}`));
-          console.log(chalk.gray(`  Path: ${resource.configPath}`));
+          console.log(
+            chalk.gray(`  Path: ${relativeResourceFolder(projectRoot, resource.configPath)}`),
+          );
+          console.log(
+            chalk.gray(`  Manifest: ${relativeResourceManifest(projectRoot, resource.configPath)}`),
+          );
         } else if (options.ports && resource.port) {
           console.log(chalk.gray(`  Port: ${resource.port}`));
         }
@@ -192,7 +197,7 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
 
       showDetail(
         options.agentList
-          ? "\nRun with --verbose for more details or \"flisk agent sessions <resource>\" to list an agent's sessions."
+          ? '\nRun with --verbose for more details or "flisk agent sessions <resource>" to list an agent\'s sessions.'
           : "\nRun with --verbose for more details or --ports to see port assignments.",
         0,
       );
@@ -227,10 +232,13 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
 // typings, ^15), so it is cleared here to give `--no-stack` its own `noStack` key and let
 // `.conflicts("stack")` work. `resources-options.test.ts` pins this coupling: a Commander change
 // that breaks it fails the tests instead of silently dropping the conflict check.
-const noStackOption = new Option("--no-stack", "Show only resources without a stack").conflicts(
-  "stack",
-);
-noStackOption.negate = false;
+export function createNoStackOption(description: string): Option {
+  const option = new Option("--no-stack", description).conflicts("stack");
+  option.negate = false;
+  return option;
+}
+
+const noStackOption = createNoStackOption("Show only resources without a stack");
 
 export const resourcesCommand = addProjectOption(
   attachNoPositionalHint(new Command("resources")),

@@ -229,6 +229,12 @@ test("the home page has a plain headline, a short lead and a button", async () =
   assert.match(html, /https:\/\/build\.flisk\.si\/mcp/);
 });
 
+test("the prompt is sent from chat, not only typed into its box", async () => {
+  const html = await (await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} })).text();
+  // submit=1 makes chat start the build at once; chat honours it only for trusted senders (build.flisk.si is on that list).
+  assert.match(html, /<input type="hidden" name="submit" value="1">/);
+});
+
 test("the landing page leaves room above the heading for the shared Flisk bar", async () => {
   const res = await worker.fetch(new Request("https://build.flisk.si/"), env, { waitUntil() {} });
   const html = await res.text();

@@ -386,6 +386,7 @@ describe("--base-path validation", () => {
           "services/shop/old-web",
           "--base-path",
           "/shop",
+          "--force",
           "--yes",
         );
         expect(exitCode, errorText).toBeUndefined();
@@ -401,6 +402,7 @@ describe("--base-path validation", () => {
           "services/shop/other",
           "--base-path",
           "",
+          "--force",
           "--yes",
         );
         expect(exitCode).toBe(1);

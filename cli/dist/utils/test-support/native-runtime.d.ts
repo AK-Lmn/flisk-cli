@@ -46,6 +46,7 @@ declare const native: {
     NATIVE_STARTING_REASON: "starting";
     nativeControlDir: typeof runtime.nativeControlDir;
     nativeLogPath: typeof runtime.nativeLogPath;
+    nativeRunIdsByService: typeof runtime.nativeRunIdsByService;
     nativeRunStatePath: typeof runtime.nativeRunStatePath;
     nativeRuntimePorts: typeof runtime.nativeRuntimePorts;
     nativeRuntimeUrls: typeof runtime.nativeRuntimeUrls;
@@ -80,7 +81,14 @@ declare const native: {
         services: readonly runtime.NativeServicePlan[];
         errors: string[];
     }): nativeUp.UpPreflightProblem[];
-    nativeUpPortPreflight(services: readonly runtime.NativeServicePlan[]): Promise<nativeUp.UpPreflightProblem[]>;
+    findNativePortOwner(pid: number, records?: import("../project-registry.js").ProjectRecord[], readState?: typeof runtime.readNativeRunState): {
+        projectRoot: string;
+        serviceName: string;
+    } | undefined;
+    nativeUpPortPreflight(services: readonly runtime.NativeServicePlan[], lookupOwner?: (pid: number) => {
+        projectRoot: string;
+        serviceName: string;
+    } | undefined): Promise<nativeUp.UpPreflightProblem[]>;
     isNativeUpStarting(projectRoot: string): boolean;
     createNativeUpRun(input: nativeUp.NativeUpInput): nativeUp.NativeUpRun;
     nativeUpSecrets(run: nativeUp.NativeUpRun): void;

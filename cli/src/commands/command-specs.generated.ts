@@ -530,7 +530,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "--after <cursor>",
         description:
-          "Only lines with a sequence number greater than this cursor, returned as data.nextCursor by a previous --json read",
+          "Only lines with a sequence number greater than this cursor (0 to 9007199254740991), returned as data.nextCursor by a previous --json read",
       },
       {
         flags: "--source <source>",
@@ -925,6 +925,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         defaultValue: true,
       },
       {
+        flags: "--no-stacks",
+        description: "Hide stack information",
+      },
+      {
         flags: "--stack <name>",
         description: "Only report services in this stack",
       },
@@ -1149,6 +1153,11 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         flags: "--local",
         description:
           "Scaffold to run on your computer as a plain process: no Dockerfile, a plain Vite config and a `command` in service.json, so it needs no Docker or Tilt (frontend, backend, worker, mcp and agent)",
+        defaultValue: false,
+      },
+      {
+        flags: "--force",
+        description: "Rename or overwrite an existing resource at the target path",
         defaultValue: false,
       },
       {

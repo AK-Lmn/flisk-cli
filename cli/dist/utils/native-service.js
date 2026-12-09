@@ -163,6 +163,17 @@ export function isNativeProject(resources) {
     return (resources.some(isNativeService) &&
         resources.every((resource) => isNativeService(resource) || isNativeContainerService(resource)));
 }
+/**
+ * True when a project runs its services as local processes: at least one service declares a
+ * `command` and every other service is a ready-made image container (a mixed run, which still
+ * needs Docker for those). An image-only project is not local-runtime: it takes the Docker path,
+ * so it keeps the full configuration (#119). Vacuously true when there are no services, so a
+ * blank project is local-runtime too. A local-runtime project needs only the `version`, `project`
+ * and `discovery` blocks of `.flisk/project.json` (#119).
+ */
+export function isLocalRuntime(resources) {
+    return resources.length === 0 || isNativeProject(resources);
+}
 /** The program a shell command runs first (`node` for `PORT=1 node server.js`), or null when it cannot be told. */
 export function commandProgram(command) {
     const words = command.trim().split(/\s+/);

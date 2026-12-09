@@ -32,6 +32,9 @@ const FEATURE_ANCHORS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^restart not set for /, "cov-no-restart"],
   [/host port ranges are not supported/, "cov-port-ranges"],
   [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
+  [/^top-level name /, "cov-top-level-name"],
+  [/^profiles for /, "cov-profiles"],
+  [/^include is not supported/, "cov-include"],
   [/it is outside the project\b/, "cov-outside-project"],
 ];
 
@@ -250,6 +253,7 @@ export function importCoverageSummary(
   coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
   coverage.dropped.push(
     ...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir),
+    ...composeStructureFindings(options.dir, files, importerStdout, options.readFile),
   );
   return coverage;
 }
@@ -286,6 +290,135 @@ export function portRangeFindings(
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
+const TOP_NAME_FIELD = /^name\s*:\s*(.+)$/;
+const INCLUDE_KEY = /^include\s*:\s*(.*)$/;
+const PROFILES_FIELD = /^\s*profiles\s*:\s*(.*)$/;
+
+/** Extracts top-level `include:` file paths from a Compose file. */
+export function composeIncludeTargets(composeText: string): string[] {
+  const targets: string[] = [];
+  let inInclude = false;
+  let itemIndent = -1;
+  for (const rawLine of composeText.split("\n")) {
+    const line = stripYamlComment(rawLine).trimEnd();
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inInclude = INCLUDE_KEY.test(line);
+      itemIndent = -1;
+      const inline = INCLUDE_KEY.exec(line)?.[1]?.trim() ?? "";
+      if (inline.startsWith("[")) {
+        for (const item of inline.replace(/[[\]]/g, "").split(",")) {
+          const clean = item.trim().replace(/^["']|["']$/g, "");
+          if (clean) targets.push(clean);
+        }
+      }
+      continue;
+    }
+    if (!inInclude) continue;
+    if (itemIndent === -1) itemIndent = indent;
+    const itemMatch = /^\s*-\s*(.+)$/.exec(line);
+    if (itemMatch) {
+      const value = itemMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (value && !value.startsWith("path:")) targets.push(value);
+      continue;
+    }
+    const pathMatch = /^\s*path\s*:\s*(.+)$/.exec(line);
+    if (pathMatch) {
+      const value = pathMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (value) targets.push(value);
+    }
+  }
+  return targets;
+}
+
+/** Returns any `include:` targets in the root Compose file that do not exist on disk. */
+export function missingComposeIncludeTargets(
+  dir: string,
+  exists: (path: string) => boolean = existsSync,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): string[] {
+  const candidates = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"];
+  const missing: string[] = [];
+  for (const file of candidates) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    for (const target of composeIncludeTargets(text)) {
+      if (!exists(join(dir, target)) && !missing.includes(target)) missing.push(target);
+    }
+    break;
+  }
+  return missing;
+}
+
+/** Reports dropped top-level `name`, `include`, and per-service `profiles` (#641). */
+export function composeStructureFindings(
+  dir: string,
+  files: string[],
+  importerStdout: string,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, anchor: string) => {
+    if (seen.has(label)) return;
+    seen.add(label);
+    findings.push({ label, anchor });
+  };
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let service = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        const nameMatch = TOP_NAME_FIELD.exec(line);
+        if (nameMatch) {
+          const name = nameMatch[1].trim().replace(/^["']|["']$/g, "");
+          if (name) {
+            add(
+              `top-level name "${name}" is not carried over; Flisk names the project from its directory`,
+              "cov-top-level-name",
+            );
+          }
+        }
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        service = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent === fieldIndent && PROFILES_FIELD.test(line) && !/profiles/.test(importerStdout)) {
+        add(
+          `profiles for ${service} is not carried over; every imported service starts on flisk up`,
+          "cov-profiles",
+        );
+      }
+    }
+    const includes = composeIncludeTargets(text);
+    if (includes.length > 0) {
+      add(`include is not supported by flisk import (${includes.join(", ")})`, "cov-include");
+    }
+  }
+  return findings;
+}
 
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.

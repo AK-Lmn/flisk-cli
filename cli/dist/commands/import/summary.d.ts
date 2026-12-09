@@ -45,6 +45,11 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
+ * Reports Compose container-hardening keys (`shm_size`, `read_only`, `tmpfs`, `security_opt`)
+ * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629).
+ */
+export declare function untranslatedContainerKeyFindings(dir: string, files: string[], importerStdout: string, readFile?: (path: string) => string | null): CoverageFinding[];
+/**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`
  * or `"no"` would otherwise go unreported.

@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FRONTEND_FRAMEWORKS } from "../../frontend-frameworks/registry.js";
 import { DATABASE_FRAMEWORKS } from "../../types/index.js";
@@ -580,4 +582,20 @@ it("does not print the internal `$ flisk resource` command in normal output", ()
   const lines = quiet();
   add(["react"], {}, () => undefined);
   expect(lines[0] ?? "").not.toMatch(/^\$ flisk resource/);
+});
+
+describe("bare group command stream and exit code convention (#542)", () => {
+  const cliBin = resolve(import.meta.dirname, "../../../bin/flisk.js");
+
+  it.each([["distribute"], ["tool"], ["config"], ["repos"], ["agent"], ["tool", "add"]])(
+    "flisk %s writes usage to stderr, nothing to stdout, and exits 2",
+    (...args) => {
+      const result = spawnSync(process.execPath, [cliBin, ...args], {
+        encoding: "utf-8",
+      });
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr.length).toBeGreaterThan(0);
+    },
+  );
 });

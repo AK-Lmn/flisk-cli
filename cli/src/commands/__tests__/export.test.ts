@@ -100,6 +100,32 @@ describe("flisk export", () => {
     }
   });
 
+  it("rejects --check together with --force before spawning flisk-export (#627)", async () => {
+    mocks.spawn.mockClear();
+    const root = createTempProject();
+    for (const [extra, json] of [
+      [[], false],
+      [["--json"], true],
+    ] as const) {
+      const result = await runCommandInProcess(
+        exportCommand,
+        ["compose", "--check", "--force", ...extra],
+        root,
+      );
+      expect(result.status).toBe(2);
+      if (json) {
+        expect(parseEnvelope(result.stdout)).toMatchObject({
+          data: null,
+          errors: [{ code: "USAGE" }],
+        });
+      } else {
+        expect(result.stderr).toContain("--check");
+        expect(result.stderr).toContain("--force");
+      }
+    }
+    expect(mocks.spawn).not.toHaveBeenCalled();
+  });
+
   it("runs the exporter from npm at an exact version, not from a git branch", () => {
     expect(EXPORT_PACKAGE).toMatch(/^@flisk-sh\/flisk-export@\d+\.\d+\.\d+$/);
   });

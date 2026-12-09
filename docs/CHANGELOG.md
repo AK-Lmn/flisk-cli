@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.83 (2026-12-09)
+
 - `flisk distribute board` ignores unknown channel IDs in `distribution.json` and truncates long cell values to 160 characters (#544).
 - `flisk distribute kit --out <dir>` now prints an absolute path when `--out` is outside the project instead of `../../..` relative paths (#540).
 - `flisk resource --feature` now splits comma-separated feature names (such as `--feature prisma,drizzle`) instead of treating the combined string as a single unknown feature (#623).

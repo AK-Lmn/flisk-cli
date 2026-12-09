@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import {
   DEFAULT_AGENT_RUNTIME,
   resolveAgentDurability,
@@ -1480,7 +1480,12 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     "--ddd",
     "Scaffold DDD (domain-driven design) folders + path aliases (Premium - requires FLISK_LICENSE_KEY)",
   )
-  .option("--dockerfile <path>", "Path to Dockerfile relative to resource dir (for bring-your-own)")
+  .addOption(
+    new Option(
+      "--dockerfile <path>",
+      "Path to Dockerfile relative to resource dir (for bring-your-own)",
+    ).conflicts("image"),
+  )
   .option(
     "--health-path <path>",
     "HTTP health check path (for bring-your-own; inference defaults to /v1/models)",

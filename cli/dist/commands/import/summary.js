@@ -15,6 +15,7 @@ const FEATURE_ANCHORS = [
     [/^restart not set for /, "cov-no-restart"],
     [/host port ranges are not supported/, "cov-port-ranges"],
     [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
+    [/build\.cache_from/, "cov-build-cache-from"],
     [/it is outside the project\b/, "cov-outside-project"],
 ];
 /** The anchor for the coverage row a plan line belongs to. */
@@ -229,7 +230,7 @@ export function importCoverageSummary(importerStdout, options = {}) {
         coverage.approximated.unshift(finding);
     coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
     coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
-    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir));
+    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir), ...buildCacheFromFindings(options.dir, files, options.readFile));
     return coverage;
 }
 /**
@@ -259,6 +260,73 @@ export function portRangeFindings(dir, files, readFile = (path) => existsSync(pa
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
+const BUILD_FIELD = /^\s*build\s*:\s*(.*)$/;
+const CACHE_FROM_FIELD = /^\s*cache_from\s*:\s*(.*)$/;
+/** Services in a Compose file that declare `build.cache_from`, which the importer drops. */
+export function composeBuildCacheFromServices(composeText) {
+    const services = [];
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let buildIndent = -1;
+    let service = "";
+    for (const rawLine of composeText.split("\n")) {
+        const line = stripYamlComment(rawLine).trimEnd();
+        if (!line.trim())
+            continue;
+        const indent = line.length - line.trimStart().length;
+        if (indent === 0) {
+            inServices = SERVICES_KEY.test(line);
+            serviceIndent = -1;
+            fieldIndent = -1;
+            buildIndent = -1;
+            service = "";
+            continue;
+        }
+        if (!inServices)
+            continue;
+        if (serviceIndent === -1)
+            serviceIndent = indent;
+        if (indent === serviceIndent) {
+            const key = SERVICE_KEY.exec(line);
+            service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+            fieldIndent = -1;
+            buildIndent = -1;
+            continue;
+        }
+        if (!service)
+            continue;
+        if (fieldIndent === -1)
+            fieldIndent = indent;
+        if (indent === fieldIndent) {
+            buildIndent = BUILD_FIELD.test(line) && !BUILD_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
+            continue;
+        }
+        if (buildIndent >= 0 && indent > buildIndent && CACHE_FROM_FIELD.test(line)) {
+            if (!services.includes(service))
+                services.push(service);
+        }
+    }
+    return services;
+}
+/** Dropped findings for `build.cache_from` keys that `flisk-import` omits without a note. */
+export function buildCacheFromFindings(dir, files, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
+    const findings = [];
+    const seen = new Set();
+    for (const file of files) {
+        const text = readFile(join(dir, file));
+        if (!text)
+            continue;
+        for (const service of composeBuildCacheFromServices(text)) {
+            const label = `build.cache_from for ${service} is not carried over; the imported build will not use those cache sources`;
+            if (seen.has(label))
+                continue;
+            seen.add(label);
+            findings.push({ label, anchor: "cov-build-cache-from" });
+        }
+    }
+    return findings;
+}
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`

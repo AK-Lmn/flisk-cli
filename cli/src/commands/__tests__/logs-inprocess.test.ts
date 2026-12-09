@@ -302,6 +302,40 @@ describe("flisk logs (in-process)", () => {
       expect(tilt.runTilt).not.toHaveBeenCalled();
     });
 
+    it("rejects --port with exit 2 in a local-process project in both text and JSON modes (#625)", async () => {
+      const jsonRun = await runLogs(["--json", "--port", "9999"]);
+      const envelope = parseEnvelope(jsonRun.stdout);
+
+      expect(jsonRun.status).toBe(2);
+      expect(envelope.errors[0]).toMatchObject({ code: "USAGE" });
+      expect(envelope.errors[0]?.message).toContain("Docker/Tilt");
+      expect(envelope.errors[0]?.message).toContain("local processes");
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+      expect(tilt.runTilt).not.toHaveBeenCalled();
+
+      const textRun = await runLogs(["--port", "9999"]);
+      expect(textRun.status).toBe(2);
+      expect(textRun.stderr).toContain(
+        "--port applies to Docker/Tilt projects; this project runs local processes",
+      );
+      expect(tilt.runTilt).not.toHaveBeenCalled();
+    });
+
+    it("ignores ambient TILT_PORT when --port is omitted in a local-process project (#625)", async () => {
+      const prevTiltPort = process.env.TILT_PORT;
+      process.env.TILT_PORT = "10359";
+      nativeRuntime.readNativeLogLines.mockReturnValue([line("api", "ready")]);
+      try {
+        const run = await runLogs([]);
+        expect(run.status).toBeUndefined();
+        expect(run.stdout).toBe("api | ready\n");
+        expect(tilt.runTilt).not.toHaveBeenCalled();
+      } finally {
+        if (prevTiltPort === undefined) delete process.env.TILT_PORT;
+        else process.env.TILT_PORT = prevTiltPort;
+      }
+    });
+
     it("rejects a service the project does not declare with UNKNOWN_SERVICE and exit 2", async () => {
       const run = await runLogs(["--json", "--service", "apii"]);
       const envelope = parseEnvelope(run.stdout);

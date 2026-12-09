@@ -67,9 +67,12 @@ function quoteArg(value, platform) {
     const safe = platform === "win32" ? /^[\w./\\:-]+$/ : /^[\w./:-]+$/;
     if (safe.test(value))
         return value;
-    // Windows paths cannot contain a double quote, and cmd.exe ignores single quotes.
+    // The hint is rendered for PowerShell on Windows: single-quoted strings are literal
+    // there, so a directory name containing a literal $ survives. Double quotes would
+    // expand it ($fliskLabel -> the variable's value). A single quote is escaped by
+    // doubling it. Windows paths cannot contain a double quote.
     if (platform === "win32")
-        return `"${value}"`;
+        return `'${value.replaceAll("'", "''")}'`;
     return `'${value.replaceAll("'", "'\\''")}'`;
 }
 /**

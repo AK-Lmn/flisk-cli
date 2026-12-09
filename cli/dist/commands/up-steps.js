@@ -755,16 +755,32 @@ export function createUpRun(stackName, options) {
         },
         guardDisk(isDockerRun) {
             // Before any build or process starts: fail below the hard threshold, warn below the soft one (#3708).
+            // A container warning is held until selection validates the stack (#97): the hard fail still exits
+            // here, but the soft warning must not bury a usage error such as an unknown stack. The native path
+            // already validated its selection before calling this, so it warns immediately.
             if (run.options.dryRun)
                 return;
+            const quiet = run.options.quiet || run.options.json;
             const disk = enforceDiskGuard({
                 vmFreeGib: isDockerRun ? readDockerVmFreeGib() : null,
                 runtime: isDockerRun ? "container" : "native",
                 emit: run.baseEmit,
-                quiet: run.options.quiet || run.options.json,
+                quiet: quiet || isDockerRun,
                 warn: (line) => console.warn(chalk.yellow(line)),
             });
             run.diskWarning = diskWarningField(disk) ?? run.diskWarning;
+            if (isDockerRun && disk.level === "warn" && !quiet) {
+                run.pendingDiskWarning = [
+                    `⚠ ${disk.message}`,
+                    ...(disk.fix ? disk.fix.split("\n").map((line) => `  ${line}`) : []),
+                ];
+            }
+        },
+        flushDiskWarning() {
+            const lines = run.pendingDiskWarning;
+            run.pendingDiskWarning = undefined;
+            for (const line of lines ?? [])
+                console.warn(chalk.yellow(line));
         },
         versionRoot: null,
         hasClonedRepos: false,
@@ -1513,6 +1529,8 @@ export function containerServiceSelection(run) {
     // refused above; a dry run with a repository still pending clone reaches the pending-clone warning instead.
     if (run.noResources)
         refuseNoResources(run);
+    // Selection is valid from here on: a held-back disk warning may print before anything is built (#97).
+    run.flushDiskWarning();
 }
 /**
  * The checkout-host claim, then the "Starting N services" banner with the routed frontend/backend URLs, the

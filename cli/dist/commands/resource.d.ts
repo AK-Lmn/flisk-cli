@@ -48,6 +48,12 @@ export declare function assertInfraFramework(type: string, framework: string | u
  * (POSIX single quotes are safe for those). isPathSafe already refused `< > : " | ? *` before this runs.
  */
 export declare function quoteNextStepsPath(path: string): string;
+/**
+ * `--health-path` checked against the same pattern the service schema applies to `healthCheckPath`, so a bring-your-own
+ * resource this command creates is never reported invalid by `flisk config verify`. A missing leading slash is suggested
+ * (`health` -> `/health`) rather than added, so the file says what the user typed.
+ */
+export declare function resolveHealthPath(value: string): string;
 export declare function resolveBasePath(value: string | undefined): string | undefined;
 /** The port of an `inference` resource: 11434 unless `--port` says otherwise. It is the port inside the container, so any port is allowed. */
 export declare function resolveInferencePort(value: string | undefined, resources: Array<{
@@ -221,6 +227,7 @@ export declare function createResourceTestTsconfig(hasOwnTsconfig?: boolean): Re
  * defaults to tabs and double quotes, so the scaffold failed its own check. The formatter is off (the generated JSON and
  * templates are not in Biome's style) and two style rules are off because the placeholders use them on purpose:
  * `let allReady` is reassigned once you add a dependency check, and the startup logs concatenate the port.
+ * Backends do not get those carve-outs: their templates use `const` and template literals (#153).
  */
 export declare const RESOURCE_BIOME_CONFIG: {
     root: boolean;
@@ -238,6 +245,26 @@ export declare const RESOURCE_BIOME_CONFIG: {
                 useConst: string;
                 useTemplate: string;
             };
+        };
+    };
+};
+/**
+ * The Biome config written next to a scaffolded backend. It is the shared config with the `useConst` and
+ * `useTemplate` carve-outs removed, so a backend scaffold is linted under the recommended rules, and with
+ * `dist/` excluded, so the `tsc` output of `bun run build` is never linted (#153).
+ */
+export declare const BACKEND_BIOME_CONFIG: {
+    root: boolean;
+    files: {
+        includes: string[];
+    };
+    formatter: {
+        enabled: boolean;
+    };
+    linter: {
+        enabled: boolean;
+        rules: {
+            preset: string;
         };
     };
 };
@@ -262,6 +289,7 @@ type ExistingServiceConfig = {
     $schema?: string;
     schemaVersion?: number;
     appName?: string;
+    name?: unknown;
     appType?: string;
     stack?: string;
     port?: number;
@@ -314,6 +342,8 @@ export interface ResourceReport {
     framework: string | null;
     language: string | null;
     discovered: boolean;
+    /** The previous resource name when `--force` renames an existing manifest at `--path`. */
+    renamedFrom?: string;
     /** The route prefix a frontend is served on (--base-path), normalized with a leading slash. */
     basePath?: string;
     /** Non-fatal notes, such as a stack name that looks like a typo of an existing one (#4378). */

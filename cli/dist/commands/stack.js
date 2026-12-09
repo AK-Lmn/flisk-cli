@@ -13,7 +13,7 @@ import { findProjectRoot } from "../utils/paths.js";
 import { validateStackName } from "../utils/validation.js";
 import { writeStackAssignments } from "./stack/assign.js";
 import { confirmStackUpdate, promptForResources, promptForStackName } from "./stack/prompt.js";
-import { assertCompatibleStackOptions, assertNoExtraStackArguments, assertNonInteractiveInputs, isBareStackListRequest, planNamedResourceUpdates, } from "./stack/validate.js";
+import { assertCompatibleStackOptions, assertJsonStackMode, assertNoExtraStackArguments, assertNonInteractiveInputs, isBareStackListRequest, planNamedResourceUpdates, } from "./stack/validate.js";
 export { parseStackResourceConfig } from "./stack/assign.js";
 export { normalizeResourceNames } from "./stack/validate.js";
 export const stackCommand = addYesOption(new Command("stack"))
@@ -40,6 +40,7 @@ export const stackCommand = addYesOption(new Command("stack"))
                 }
             },
         });
+        assertJsonStackMode(stackName, options);
         const projectRoot = options.json ? findProjectRoot() : requireProjectRoot();
         if (!projectRoot)
             throw errorFactories.notInProject();

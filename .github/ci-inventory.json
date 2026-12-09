@@ -266,6 +266,14 @@
 			"owner": "maintainers"
 		},
 		{
+			"workflow": "deploy-app-builder-mcp.yml",
+			"job": "deploy",
+			"tier": "release",
+			"required": false,
+			"reason": "Deploys workers/app-builder-mcp to Cloudflare when a push to main touches the folder; the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets it needs are documented in the workflow",
+			"owner": "maintainers"
+		},
+		{
 			"workflow": "code-health.yml",
 			"job": "health",
 			"tier": "report",
@@ -1115,6 +1123,22 @@
 			"tier": "release",
 			"required": false,
 			"reason": "Fails when a release tag on flisk-sh/flisk-cli has no matching published release in flisk-sh/releases (#211)",
+			"owner": "maintainers"
+		},
+		{
+			"workflow": "fork-ci-notice.yml",
+			"job": "notice",
+			"tier": "bot",
+			"required": false,
+			"reason": "Posts or updates one notice comment on fork PRs waiting for maintainer CI approval, and removes it once runs start; never checks out PR code (#467)",
+			"owner": "maintainers"
+		},
+		{
+			"workflow": "pr-readiness.yml",
+			"job": "readiness",
+			"tier": "bot",
+			"required": false,
+			"reason": "Posts or updates one merge readiness comment; checks out the default branch only (#464)",
 			"owner": "maintainers"
 		}
 	]

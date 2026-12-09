@@ -420,7 +420,9 @@ export const networksCommand = addProjectOption(attachNoPositionalHint(new Comma
                 const statusSymbol = getStatusIcon(service.status);
                 const statusEmoji = colorizeByStatus(statusSymbol, service.status);
                 const namePart = formatPadded(service.name, 22);
-                const urlPart = service.status === "running"
+                // Only an http(s) address opens in a browser; a database's host:port is shown plain.
+                const browserUrl = /^https?:\/\//.test(service.url);
+                const urlPart = service.status === "running" && browserUrl
                     ? chalk.cyan.underline(service.url)
                     : chalk.gray(service.url); // Gray out URL if stopped
                 const statusLabel = service.status !== "running" ? chalk.gray(` [${service.status}]`) : "";
@@ -432,7 +434,9 @@ export const networksCommand = addProjectOption(attachNoPositionalHint(new Comma
         }
         console.log();
         console.log(chalk.gray(formatBoxLine("─", DEFAULT_BOX_WIDTH - 2)));
-        console.log(chalk.gray("🖱️  Click any URL above to open in browser"));
+        if (filteredServices.some((service) => /^https?:\/\//.test(service.url))) {
+            console.log(chalk.gray("🖱️  Click any URL above to open in browser"));
+        }
         console.log(chalk.gray("📊 Status: ") +
             chalk.green("✓ Running") +
             " | " +

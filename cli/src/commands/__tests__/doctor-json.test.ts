@@ -442,6 +442,7 @@ describe("doctor JSON command", () => {
       await expect(doctorCommand.parseAsync(["--json"], { from: "user" })).rejects.toThrow("exit");
       expect(exit).toHaveBeenCalledWith(2);
       const report = parseEnvelope(String(log.mock.calls[0]?.[0]));
+      expect(report.schemaVersion).toBe(2);
       expect(report.data).toBeNull();
       expect(report.errors[0].code).toBe("USAGE");
       expect(report.errors[0].message).toContain('"keychan"');

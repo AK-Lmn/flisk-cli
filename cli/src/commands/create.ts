@@ -47,7 +47,12 @@ import {
   startProject,
   writeProjectReadme,
 } from "./create/install-plan.js";
-import { generatedServices, nextSteps } from "./create/recovery.js";
+import {
+  generatedServices,
+  localInstallPlan,
+  nextSteps,
+  registerLocalWorkspaces,
+} from "./create/recovery.js";
 import { confirmCreate } from "./create/review.js";
 
 // Re-exported so every import that reached the single create.ts file still works unchanged.
@@ -180,11 +185,19 @@ async function runCreate(
     console.log(chalk.dim("Start with a working default. Type to filter a long list.\n"));
   }
 
-  const answers = await collectAnswers(nameArg, options, interactive, () => {
-    console.error(
-      "--extras needs Docker, so the runtime is docker (omit --extras to run locally).",
-    );
-  });
+  const answers = await collectAnswers(
+    nameArg,
+    options,
+    interactive,
+    () => {
+      console.error(
+        "--extras needs Docker, so the runtime is docker (omit --extras to run locally).",
+      );
+    },
+    (id) => {
+      console.error(`--extras lists ${id} more than once; it is planned once.`);
+    },
+  );
   if (!isValidProjectName(answers.name)) {
     const { message, suggestions } = projectNameError(answers.name);
     throw new FliskError(message, suggestions);
@@ -226,6 +239,7 @@ async function runCreate(
     };
   }
 
+  if (answers.runtime === "local") registerLocalWorkspaces(projectDir, services);
   writeProjectReadme(projectDir, answers, services);
 
   const start = await resolveStartIntent(answers, interactive, Boolean(options.start));
@@ -245,8 +259,8 @@ async function runCreate(
       [
         ...installHelp(missing).map((line) => line.trim()),
         `Then, in ${JSON.stringify(projectDir)}: ${[
-          ...services.flatMap((service) =>
-            service.install ? [`(cd ${service.dir} && ${service.install})`] : [],
+          ...localInstallPlan(services).map(({ dir, install }) =>
+            dir === "." ? install : `(cd ${dir} && ${install})`,
           ),
           "flisk up",
         ].join(" ; ")}`,

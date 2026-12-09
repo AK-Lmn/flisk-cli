@@ -8,6 +8,8 @@ export { checkCircularDependencies, checkDependsOnShape, checkUnknownDependsOn, 
 export { checkCustomDockerfiles } from "./service-config-checks/dockerfiles.js";
 // ${VAR} references in service.json env with no default and no value
 export { unsetEnvReferences, unsetEnvWarning, } from "./service-config-checks/env-refs.js";
+// featuresEnabled entries the CLI does not know
+export { checkUnknownFeatures } from "./service-config-checks/features.js";
 // service.json field validation
 export { checkServiceFields } from "./service-config-checks/fields.js";
 // The up-front service config gate

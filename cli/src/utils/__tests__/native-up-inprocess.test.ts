@@ -39,7 +39,9 @@ vi.mock("../errors.js", (importOriginal) =>
 );
 
 const {
+  findNativePortOwner,
   localDatabaseEnv,
+  nativeUpPortPreflight,
   nativeUrlChecks,
   runNativeUp,
   runVariables,
@@ -291,6 +293,52 @@ describe("runNativeUp failures before anything starts", () => {
     expect(runtime.supervisorArgs).toHaveLength(0);
   });
 
+  it("names the owning Flisk project and service when another Flisk local project holds the port (#554)", async () => {
+    runtime.isPortListening.mockResolvedValue(true);
+    occupant.findPortOccupant.mockReturnValue({ command: "bun", pid: 73027 });
+    const projectA = createTempDir();
+    const owner = findNativePortOwner(
+      73027,
+      [
+        {
+          name: "project-a",
+          roots: [projectA],
+          stacks: [],
+          updatedAt: "2026-12-08T00:00:00Z",
+        },
+      ],
+      (root) =>
+        root === projectA
+          ? {
+              pid: 70000,
+              startedAt: "2026-12-08T00:00:00Z",
+              services: { "d2-api": { pid: 73027, port: 4100 } },
+            }
+          : null,
+    );
+    expect(owner).toEqual({ projectRoot: projectA, serviceName: "d2-api" });
+
+    const problems = await nativeUpPortPreflight(
+      [
+        {
+          name: "a1",
+          cwd: createTempDir(),
+          command: "bun run dev",
+          port: 4100,
+          dependsOn: [],
+          env: {},
+          restart: true,
+        },
+      ],
+      () => owner,
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      code: "PORT_IN_USE",
+      message: `Port 4100 for service "a1" is used by "d2-api" in ${projectA} (pid 73027). Run \`flisk down\` there, or change "port" in the service.json.`,
+    });
+  });
+
   it("reports a taken port without an occupant when none is found", async () => {
     runtime.isPortListening.mockResolvedValue(true);
     const emit = vi.fn();
@@ -480,6 +528,32 @@ describe("runNativeUp dry run", () => {
 });
 
 describe("runNativeUp with an existing run", () => {
+  it("fails when the active run omits an explicitly requested service", async () => {
+    runtime.readNativeRunState.mockReturnValue({
+      pid: 999_999,
+      services: { web: { ready: true } },
+    });
+    runtime.isProcessAlive.mockReturnValue(true);
+    const emit = vi.fn();
+    await expect(
+      runNativeUp({
+        projectRoot: createTempDir(),
+        selected: [api],
+        only: ["api"],
+        dependencies: [],
+        emit,
+        exit: throwingExit,
+      }),
+    ).rejects.toThrow();
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ ok: false, missing: ["api"] }), [
+      expect.objectContaining({
+        code: "NATIVE_SELECTION_NOT_RUNNING",
+        message: expect.stringContaining("api"),
+      }),
+    ]);
+    expect(runtime.supervisorArgs).toHaveLength(0);
+  });
+
   it("does not print the Starting banner or service list when a live run already owns the project (#4642)", async () => {
     runtime.readNativeRunState.mockReturnValue({ pid: 999_999 });
     runtime.isProcessAlive.mockReturnValue(true);
@@ -524,13 +598,17 @@ describe("runNativeUp with an existing run", () => {
     expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ alreadyRunning: true }));
   });
 
-  it("reports a live run and returns without starting a second one", async () => {
-    runtime.readNativeRunState.mockReturnValue({ pid: 999_999 });
+  it("reports a live run when it already includes the requested selection", async () => {
+    runtime.readNativeRunState.mockReturnValue({
+      pid: 999_999,
+      services: { api: { ready: true } },
+    });
     runtime.isProcessAlive.mockReturnValue(true);
     const emit = vi.fn();
     await runNativeUp({
       projectRoot: createTempDir(),
       selected: [api],
+      only: ["api"],
       dependencies: [],
       emit,
       exit: throwingExit,

@@ -28,7 +28,7 @@ export function buildBoard(resources, dist) {
     const apps = dist?.apps ?? {};
     const appOf = (name) => apps[name] ?? {};
     const mcp = sorted.filter(isMcpResource);
-    const noDist = `no ${DISTRIBUTION_FILE}; run flisk distribute status --init`;
+    const noDist = `no ${DISTRIBUTION_FILE}`;
     const distHint = (field) => (dist ? `add "${field}" to ${DISTRIBUTION_FILE}` : noDist);
     const appHint = (field) => dist ? `add "${field}" to each app in ${DISTRIBUTION_FILE}` : noDist;
     const svcHint = (field) => `no resource sets "${field}" in service.json`;
@@ -135,6 +135,7 @@ export function buildBoard(resources, dist) {
             ...r,
             cells: Object.fromEntries(BOARD_COLUMNS.map((c, j) => [c, rows[i][j]])),
         })),
+        ...(dist ? {} : { hint: `Create ${DISTRIBUTION_FILE} with: flisk distribute status --init` }),
     };
 }
 export function formatBoard(board) {
@@ -142,6 +143,8 @@ export function formatBoard(board) {
         "Zachman board: rows are the six perspectives, columns the six questions",
         "",
     ];
+    if (board.hint)
+        lines.push(board.hint, "");
     for (const { perspective, view, stage, cells } of board.rows) {
         lines.push(`${perspective} / ${view}  (stage: ${stage})`);
         for (const column of BOARD_COLUMNS) {

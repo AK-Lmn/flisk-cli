@@ -3,7 +3,7 @@
 
 import { Command } from "commander";
 import { DEFAULT_DOCKER_PROBE_TIMEOUT_MS } from "../utils/docker-file-sharing.js";
-import { createDoctorUsageReport } from "../utils/doctor-report.js";
+import { createDoctorUsageReport, DOCTOR_SCHEMA_VERSION } from "../utils/doctor-report.js";
 import { DEFAULT_PING_TIMEOUT_MS } from "../utils/doctor-services.js";
 import { bunInstallCommand, tiltInstallCommand } from "../utils/install-commands.js";
 import { addProjectOption } from "../utils/project-resolution.js";
@@ -91,7 +91,11 @@ export const doctorCommand = addProjectOption(new Command("doctor"), "doctor")
     "Show only failing checks (in --json mode, drops passed checks and adds summary counts)",
     false,
   )
-  .option("--json", "Output a versioned JSON readiness report", false)
+  .option(
+    "--json",
+    `Output a versioned JSON readiness report (schemaVersion ${DOCTOR_SCHEMA_VERSION})`,
+    false,
+  )
   .exitOverride((error) => {
     if (error.exitCode === 0) process.exit(0);
     if (doctorCommand.opts().json) {
@@ -135,6 +139,6 @@ export const doctorCommand = addProjectOption(new Command("doctor"), "doctor")
   )
   .addHelpText(
     "after",
-    "\nExamples:\n  flisk doctor\n  flisk doctor --all\n  flisk doctor --agents\n  flisk doctor --fix --dry-run\n  flisk doctor --json",
+    `\nJSON envelope:\n  --json uses per-command schemaVersion ${DOCTOR_SCHEMA_VERSION} (other commands use 1); see docs/reference/doctor-contract.md\n\nExamples:\n  flisk doctor\n  flisk doctor --all\n  flisk doctor --agents\n  flisk doctor --fix --dry-run\n  flisk doctor --json`,
   )
   .action((options) => runDoctor(options));

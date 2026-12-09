@@ -116,7 +116,10 @@ import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
 import { readProjectJson } from "../utils/project-reader.js";
 import { promptSelect, promptText } from "../utils/prompt.js";
-import { getDefaultFeaturesForResourceType } from "../utils/resource-features.js";
+import {
+  getDefaultFeaturesForResourceType,
+  RESOURCE_COMMAND_FEATURES,
+} from "../utils/resource-features.js";
 import {
   applyLocalScaffold,
   isLocalScaffoldType,
@@ -133,6 +136,7 @@ import {
 } from "../utils/resource-port-reservation.js";
 import {
   BASE_PATH_PATTERN,
+  HEALTH_PATH_PATTERN,
   healthCheckPathOf,
   isHealthCheckDisabled,
   SERVICE_MANIFEST_SCHEMA_URL,
@@ -355,6 +359,21 @@ function suggestBasePath(value: string): string {
  */
 function isValidBasePath(value: string): boolean {
   return BASE_PATH_PATTERN.test(value) && !value.includes("//");
+}
+
+/**
+ * `--health-path` checked against the same pattern the service schema applies to `healthCheckPath`, so a bring-your-own
+ * resource this command creates is never reported invalid by `flisk config verify`. A missing leading slash is suggested
+ * (`health` -> `/health`) rather than added, so the file says what the user typed.
+ */
+export function resolveHealthPath(value: string): string {
+  if (HEALTH_PATH_PATTERN.test(value)) return value;
+  const withSlash = value.startsWith("/") ? value : `/${value}`;
+  const suggestion = HEALTH_PATH_PATTERN.test(withSlash) ? withSlash : "/health";
+  throw new FliskError(
+    `--health-path must be a path such as /health (no spaces, line breaks or YAML syntax), not ${JSON.stringify(value)}.`,
+    [`Try --health-path ${suggestion}`],
+  );
 }
 
 export function resolveBasePath(value: string | undefined): string | undefined {
@@ -978,6 +997,7 @@ export function createResourceTestTsconfig(hasOwnTsconfig = false): ResourceTsco
  * defaults to tabs and double quotes, so the scaffold failed its own check. The formatter is off (the generated JSON and
  * templates are not in Biome's style) and two style rules are off because the placeholders use them on purpose:
  * `let allReady` is reassigned once you add a dependency check, and the startup logs concatenate the port.
+ * Backends do not get those carve-outs: their templates use `const` and template literals (#153).
  */
 export const RESOURCE_BIOME_CONFIG = {
   root: true,
@@ -986,6 +1006,19 @@ export const RESOURCE_BIOME_CONFIG = {
   linter: {
     enabled: true,
     rules: { preset: "recommended", style: { useConst: "off", useTemplate: "off" } },
+  },
+};
+
+/**
+ * The Biome config written next to a scaffolded backend. It is the shared config with the `useConst` and
+ * `useTemplate` carve-outs removed, so a backend scaffold is linted under the recommended rules, and with
+ * `dist/` excluded, so the `tsc` output of `bun run build` is never linted (#153).
+ */
+export const BACKEND_BIOME_CONFIG = {
+  ...RESOURCE_BIOME_CONFIG,
+  linter: {
+    enabled: true,
+    rules: { preset: "recommended" },
   },
 };
 
@@ -1105,6 +1138,7 @@ type ExistingServiceConfig = {
   $schema?: string;
   schemaVersion?: number;
   appName?: string;
+  name?: unknown;
   appType?: string;
   stack?: string;
   port?: number;
@@ -1295,6 +1329,8 @@ export interface ResourceReport {
   framework: string | null;
   language: string | null;
   discovered: boolean;
+  /** The previous resource name when `--force` renames an existing manifest at `--path`. */
+  renamedFrom?: string;
   /** The route prefix a frontend is served on (--base-path), normalized with a leading slash. */
   basePath?: string;
   /** Non-fatal notes, such as a stack name that looks like a typo of an existing one (#4378). */
@@ -1483,6 +1519,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     "Scaffold to run on your computer as a plain process: no Dockerfile, a plain Vite config and a `command` in service.json, so it needs no Docker or Tilt (frontend, backend, worker, mcp and agent)",
     false,
   )
+  .option("--force", "Rename or overwrite an existing resource at the target path", false)
   .option("--dry-run", "Preview the resource and files without writing or reserving a port", false)
   .option("--json", "Print one JSON envelope on stdout; implies --yes", false)
   .addHelpText(
@@ -1527,6 +1564,18 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         local: options.local,
       };
       if (name) assertValid(validateResourceName(name));
+
+      const requestedFeatures: string[] = Array.isArray(options.feature) ? options.feature : [];
+      const supportedFeatures: readonly string[] = RESOURCE_COMMAND_FEATURES;
+      const unknownFeatures = requestedFeatures.filter(
+        (feature) => !supportedFeatures.includes(feature),
+      );
+      if (unknownFeatures.length) {
+        throw new FliskError(
+          `Unknown resource feature: ${unknownFeatures.map((feature) => JSON.stringify(feature)).join(", ")}.`,
+          [`Use one of: ${supportedFeatures.join(", ")}`],
+        );
+      }
 
       const projectRoot = options.json ? findProjectRoot() : requireProjectRoot();
       if (!projectRoot) throw errorFactories.notInProject();
@@ -1953,6 +2002,37 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         );
       }
 
+      const existingRegistration =
+        shouldRegisterExisting && hasServiceJson
+          ? suppliedExistingManifest?.path === resolve(fullPath, SERVICE_JSON)
+            ? suppliedExistingManifest
+            : readExistingManifest(projectRoot, finalResourcePath)
+          : undefined;
+      const existingRegistrationManifest = existingRegistration?.config;
+      const existingManifestName =
+        typeof existingRegistrationManifest?.appName === "string" &&
+        existingRegistrationManifest.appName.trim()
+          ? existingRegistrationManifest.appName.trim()
+          : typeof existingRegistrationManifest?.name === "string" &&
+              existingRegistrationManifest.name.trim()
+            ? existingRegistrationManifest.name.trim()
+            : undefined;
+      const hasNameConflict =
+        shouldRegisterExisting &&
+        hasServiceJson &&
+        existingManifestName !== undefined &&
+        existingManifestName !== resourceName;
+      if (hasNameConflict && !options.force) {
+        throw new FliskError(
+          `Directory "${finalResourcePath}" already belongs to resource "${existingManifestName}".`,
+          [
+            `Pass --force to rename "${existingManifestName}" to "${resourceName}"`,
+            `Or re-register it as "${existingManifestName}", or choose another --path for "${resourceName}"`,
+          ],
+        );
+      }
+      const isRenamingExisting = hasNameConflict && Boolean(options.force);
+
       // The route this frontend takes on the shared router must be its own (#272). It is read from the manifest that will be
       // written: a frontend with a `command` runs as a local process and takes none, and one without an explicit basePath
       // serves `/<name>`. The same function decides it again from the fresh manifest after the confirmation prompt.
@@ -2005,6 +2085,46 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         shouldRegisterExisting && hasServiceJson
           ? readServiceJsonPort(existingServiceJsonPath)
           : undefined;
+      const acceptsCustomContainer = resourceType === BRING_YOUR_OWN_TYPE || isInference;
+      const flagRules = [
+        {
+          option: "healthPath",
+          flag: "--health-path",
+          allowed: acceptsCustomContainer,
+          types: "bring-your-own or inference",
+        },
+        {
+          option: "proxy",
+          flag: "--no-proxy",
+          allowed: acceptsCustomContainer,
+          types: "bring-your-own or inference",
+        },
+        {
+          option: "dockerfile",
+          flag: "--dockerfile",
+          allowed: acceptsCustomContainer,
+          types: "bring-your-own or inference",
+        },
+        {
+          option: "image",
+          flag: "--image",
+          allowed: acceptsCustomContainer || Boolean(infraPreset),
+          types: "bring-your-own, inference, or an infrastructure preset",
+        },
+        {
+          option: "basePath",
+          flag: "--base-path",
+          allowed: earlyAppType === "frontend" || requestedType === "frontend",
+          types: "frontend",
+        },
+      ];
+      for (const rule of flagRules) {
+        if (!rule.allowed && command.getOptionValueSource(rule.option) === "cli") {
+          throw new FliskError(`${rule.flag} can only be used with --type ${rule.types}.`, [
+            `Drop ${rule.flag} or select a supported resource type`,
+          ]);
+        }
+      }
       if (options.restart !== undefined) {
         if (resourceType !== BRING_YOUR_OWN_TYPE) {
           throw new FliskError("--restart can only be used with --type bring-your-own.", [
@@ -2018,7 +2138,6 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         }
       }
       // Checked before anything is written: the Drizzle files are Bun/TypeScript files for a backend.
-      const requestedFeatures = Array.isArray(options.feature) ? options.feature : [];
       // The Prisma migrator is a container with a build block; next to a host-run API it makes `flisk up` refuse to
       // start (mixed runtimes), so the two cannot be combined. Checked before any folder is created.
       if (options.local && resourceType === "backend" && requestedFeatures.includes("prisma")) {
@@ -2036,13 +2155,6 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       }
       // Registering an existing inference server without --port keeps the port its service.json already has.
       const existingInferencePort = isInference && !options.port ? previousResourcePort : undefined;
-      const existingRegistration =
-        shouldRegisterExisting && hasServiceJson
-          ? suppliedExistingManifest?.path === resolve(fullPath, SERVICE_JSON)
-            ? suppliedExistingManifest
-            : readExistingManifest(projectRoot, finalResourcePath)
-          : undefined;
-      const existingRegistrationManifest = existingRegistration?.config;
       const existingAppType = effectiveManifestType(existingRegistrationManifest);
 
       // Compare what registration would write (a preset is a bring-your-own container whatever --type named it), not the
@@ -2241,12 +2353,21 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
           $schema: existingServiceJson.$schema ?? SERVICE_MANIFEST_SCHEMA_URL,
           schemaVersion: existingServiceJson.schemaVersion ?? SERVICE_MANIFEST_SCHEMA_VERSION,
           appName: resourceName,
+          ...(existingServiceJson.name !== undefined && { name: resourceName }),
           appType: updatedAppType,
           stack: stackName,
           ...(assignedPort > 0 && { port: assignedPort }),
         };
 
         if (updatedAppType === "frontend") {
+          const manifestFramework =
+            typeof existingServiceJson.framework === "string"
+              ? existingServiceJson.framework.toLowerCase()
+              : undefined;
+          const isServerFramework =
+            manifestFramework !== undefined &&
+            Object.hasOwn(FRONTEND_FRAMEWORKS, manifestFramework) &&
+            FRONTEND_FRAMEWORKS[manifestFramework]?.kind === "server";
           if (options.basePath !== undefined) {
             const explicitBasePath = basePath ?? resolveBasePath(options.basePath);
             if (explicitBasePath !== undefined) {
@@ -2255,14 +2376,6 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
               delete updatedServiceJson.basePath;
             }
             // The engine reads healthCheckPath, not basePath: keep a generated server-framework probe under the new prefix.
-            const manifestFramework =
-              typeof existingServiceJson.framework === "string"
-                ? existingServiceJson.framework.toLowerCase()
-                : undefined;
-            const isServerFramework =
-              manifestFramework !== undefined &&
-              Object.hasOwn(FRONTEND_FRAMEWORKS, manifestFramework) &&
-              FRONTEND_FRAMEWORKS[manifestFramework]?.kind === "server";
             if (isServerFramework) {
               const retargeted = retargetServerHealthPath(
                 existingServiceJson,
@@ -2273,6 +2386,18 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             }
           } else {
             assertExistingFrontendBasePath(updatedServiceJson.basePath, existingServiceJsonPath);
+            if (isRenamingExisting && isServerFramework) {
+              const existingBasePath =
+                typeof existingServiceJson.basePath === "string"
+                  ? existingServiceJson.basePath
+                  : undefined;
+              const retargeted = retargetServerHealthPath(
+                existingServiceJson,
+                resourceName,
+                existingBasePath,
+              );
+              if (retargeted !== undefined) updatedServiceJson.healthCheckPath = retargeted;
+            }
           }
         }
         return updatedServiceJson;
@@ -2297,6 +2422,14 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         isDeepStrictEqual(existingRegistrationConfig, updatedServiceJson);
 
       const report = (action: ResourceReport["action"]): { data: ResourceReport } => {
+        const warnings = [
+          ...(stackNote ? [stackNote] : []),
+          ...(isRenamingExisting && existingManifestName
+            ? [
+                `Existing resource "${existingManifestName}" at ${finalResourcePath} will be renamed to "${resourceName}"`,
+              ]
+            : []),
+        ];
         const data: ResourceReport = {
           action,
           name: resourceName,
@@ -2318,8 +2451,11 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             finalResourcePath,
             readDiscoveryPaths(projectRoot),
           ),
+          ...(isRenamingExisting && existingManifestName
+            ? { renamedFrom: existingManifestName }
+            : {}),
           ...(basePath ? { basePath } : {}),
-          ...(stackNote ? { warnings: [stackNote] } : {}),
+          ...(warnings.length > 0 ? { warnings } : {}),
         };
         return {
           data: updatedServiceJson ? registrationReport(data, updatedServiceJson) : data,
@@ -2354,7 +2490,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       }
 
       if (shouldRegisterExisting && hasServiceJson) {
-        if (registrationUnchanged) {
+        if (isRenamingExisting && existingManifestName) {
+          console.log(
+            chalk.yellow(
+              `\n⚠️  Existing resource "${existingManifestName}" detected at ${finalResourcePath} - will rename to "${resourceName}" (replacing "${existingManifestName}") in service.json only`,
+            ),
+          );
+        } else if (registrationUnchanged) {
           console.log(chalk.gray(`\n${resourceName} already exists, nothing to do`));
         } else {
           console.log(
@@ -2371,9 +2513,11 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         assumeYes ||
         (hasAllInputs && !process.stdin.isTTY) ||
         (await confirmOrCancel(
-          shouldRegisterExisting && hasServiceJson
-            ? "\nRegister existing resource?"
-            : "\nCreate resource?",
+          isRenamingExisting
+            ? "\nRename existing resource?"
+            : shouldRegisterExisting && hasServiceJson
+              ? "\nRegister existing resource?"
+              : "\nCreate resource?",
         ));
       if (!confirmed) return { data: null };
 
@@ -2384,6 +2528,9 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         // The stack is checked too: the builder would otherwise overwrite a stack that changed during the prompt (#5416).
         if (
           (typeof fresh.stack === "string" && fresh.stack !== stackName) ||
+          (typeof fresh.appName === "string" &&
+            existingManifestName !== undefined &&
+            fresh.appName !== existingManifestName) ||
           (preserveExistingPort &&
             (fresh.port !== existingRegistrationPort ||
               effectiveManifestType(fresh) !== existingAppType))
@@ -2419,6 +2566,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         console.log(chalk.cyan("\nDry run - planned changes:"));
         console.log(chalk.gray(`  Framework: ${resource.framework ?? "N/A"}`));
         console.log(chalk.gray(`  Language: ${resource.language ?? "N/A"}`));
+        if (isRenamingExisting && existingManifestName) {
+          console.log(
+            chalk.yellow(
+              `  Rename: ${existingManifestName} -> ${resourceName} (existing resource "${existingManifestName}" will be replaced)`,
+            ),
+          );
+        }
         for (const directory of directories) console.log(`  create directory  ${directory}/`);
         for (const file of files) console.log(`  ${file.action}  ${file.path}`);
         console.log(
@@ -2443,7 +2597,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         plan.write();
         clearDiscoveryCache();
 
-        console.log(chalk.green("\n✅ Existing resource registered successfully!"));
+        console.log(
+          chalk.green(
+            isRenamingExisting && existingManifestName
+              ? `\n✅ Existing resource "${existingManifestName}" renamed to "${resourceName}" successfully!`
+              : "\n✅ Existing resource registered successfully!",
+          ),
+        );
         console.log(chalk.gray(`\nLocation: ${fullPath}`));
         console.log(chalk.gray(`\nNext steps:`));
         console.log(chalk.gray(`  flisk up ${stackName}`));
@@ -2535,7 +2695,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         const healthCheckPath =
           isInference && command.getOptionValueSource("healthPath") !== "cli"
             ? INFERENCE_HEALTH_PATH
-            : options.healthPath || "/health";
+            : resolveHealthPath(options.healthPath || "/health");
         const dockerfilePath = resolve(fullPath, dockerfile);
         const dockerfileRelativePath = relative(fullPath, dockerfilePath);
         if (
@@ -2740,7 +2900,12 @@ This file contains the resource configuration for Flisk.
         {
           type: "json",
           filename: "biome.json",
-          content: resourceType === "frontend" ? FRONTEND_BIOME_CONFIG : RESOURCE_BIOME_CONFIG,
+          content:
+            resourceType === "frontend"
+              ? FRONTEND_BIOME_CONFIG
+              : resourceType === "backend"
+                ? BACKEND_BIOME_CONFIG
+                : RESOURCE_BIOME_CONFIG,
           description: "Generating biome.json",
           emoji: "🧹",
         },

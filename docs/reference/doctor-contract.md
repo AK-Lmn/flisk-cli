@@ -18,7 +18,7 @@ Migration: invalid timeout previously exited 1, and unexpected errors had no sta
 
 ### schemaVersion 1 → 2 (skipped checks)
 
-Doctor `--json` uses envelope `schemaVersion: 2` (other CLI `--json` commands remain on the shared machine-output version 1). In version 1, a skipped check could report `didPass: true` with `isSkipped: true`, so consumers that counted `didPass` treated untested checks as healthy. In version 2:
+`schemaVersion` is per command (see [machine-readable-cli.md](machine-readable-cli.md)): `flisk doctor --json` and the MCP `doctor` tool both return envelope `schemaVersion: 2` (other CLI `--json` commands remain on version `1`), so consumers should key on `(command, schemaVersion)`. In version 1, a skipped check could report `didPass: true` with `isSkipped: true`, so consumers that counted `didPass` treated untested checks as healthy. In version 2:
 
 - Skipped checks have `didPass: null`, `isSkipped: true`, and `status: "skipped"`.
 - Passing, failing, and warning checks set `status` to `pass`, `fail`, or `warn`.

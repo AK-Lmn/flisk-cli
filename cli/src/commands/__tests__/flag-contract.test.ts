@@ -292,6 +292,8 @@ const EXEMPT: Record<string, string> = {
     "runs tilt down against the host's Tilt binary and stops any tilt up for the project; needs Tilt and a running stack",
   "export --dry-run":
     "spawns npx @flisk-sh/flisk-export over the network; export.test.ts checks that it is forwarded",
+  "export --json":
+    "spawns the pinned exporter; export.test.ts checks success and failure envelopes with a child-process double",
   "import --yes": "spawns npx flisk-import over the network",
   "import --dry-run":
     "spawns npx flisk-import over the network; import.test.ts checks that it is forwarded",
@@ -752,7 +754,7 @@ describe("flag contract: unknown flag handling", () => {
     try {
       const res = runFlisk(["status", "--nonexistent-flag-test"], { cwd: dir });
       expect(res.status).toBe(2);
-      expect(res.stderr).toContain("error: unknown option");
+      expect(res.stderr).toContain("Unknown option");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

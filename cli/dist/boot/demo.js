@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { cwd } from "node:process";
@@ -23,6 +23,15 @@ export async function runDemoBootstrap(input) {
     const templateArg = input.rootOptions.template;
     if (input.rootOptions.reset) {
         return resetDemoFolders(input);
+    }
+    if (templateArg && input.rootOptions.project) {
+        const path = resolve((input.cwd ?? cwd)(), input.rootOptions.project);
+        // Both demo paths list this folder, which throws a raw ENOTDIR on a file (#514).
+        if (statSync(path, { throwIfNoEntry: false })?.isFile()) {
+            console.error(chalk.yellow(`${path} is a file, not a folder.`));
+            console.error(chalk.gray("  Use --project <dir> with a new or empty folder."));
+            return 1;
+        }
     }
     if (templateArg === "demo") {
         const nativeCode = await runNativeDemoFallback(input);

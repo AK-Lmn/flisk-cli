@@ -9,8 +9,9 @@ import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, ProcessExitError, runCommand } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
-import { nativeServiceStates } from "../utils/native-runtime.js";
+import { isProcessAlive, nativeServiceStates, readNativeRunState, } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
+import { isNativeUpStarting } from "../utils/native-up.js";
 import { resolveCommandProject } from "../utils/project-resolution.js";
 import { deriveServiceStates } from "../utils/service-runtime-state.js";
 import { waitForServices, } from "../utils/service-wait.js";
@@ -74,6 +75,16 @@ export const waitCommand = new Command("wait")
         let lastTiltText = null;
         const snapshot = async () => {
             if (native && projectRoot) {
+                const run = readNativeRunState(projectRoot);
+                if ((!run || !isProcessAlive(run.pid)) && !isNativeUpStarting(projectRoot)) {
+                    const message = "No services of this project are running. Start them with: flisk up";
+                    if (options.json) {
+                        console.log(JSON.stringify(createMachineEnvelope(null, [{ code: "SERVICES_NOT_RUNNING", message }])));
+                        console.error(message);
+                        process.exit(1);
+                    }
+                    throw new FliskError(message);
+                }
                 const states = nativeServiceStates(projectRoot, selected);
                 return { states };
             }
@@ -184,7 +195,7 @@ export const waitCommand = new Command("wait")
         if (!result.ready) {
             console.error(chalk.red(`flisk wait: ${result.message}`));
             printLogTails(result);
-            throw new FliskError(result.message, result.services.map((service) => `See: flisk logs --service ${service.name}`));
+            process.exit(1);
         }
         console.log(chalk.green(`✓ ${result.message}`));
         for (const service of result.services) {

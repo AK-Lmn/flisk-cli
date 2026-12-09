@@ -174,6 +174,32 @@ Do not bump the version in `package.json` or `cli/package.json`. CI opens a `Rel
 5. Push the branch to your fork and open a pull request against `flisk-sh/flisk:main`. Fill in the [PR template](../.github/pull_request_template.md): say what changed and why, list the checks you actually ran, and end the description with `Fixes #123`.
 6. Answer review comments by pushing more signed-off commits to the same branch — the PR updates itself. [04-review-a-pr.md](../docs/contributing/04-review-a-pr.md) explains what reviewers look for and how to use the AI review buttons on your own PR.
 
+### Ready to merge
+
+A pull request is merged only when all of these hold. Maintainers, bots and AI merge passes use the same rules.
+
+- **Not a draft.** A draft means "not ready", even one opened as a draft by habit: its author marks it ready before anyone merges it.
+- **No merge conflicts** with the base branch. A push to the base branch does not refresh the comment; run the command or the workflow again before merging.
+- **CI is green on the current head commit.** `📋 Summary` passed, and `🧪 Test`, `🧰 Repo script checks` and `📦 Pack CLI` are not running or red (skipped is fine). A cancelled check that is not required, such as SonarCloud, does not count.
+- **No unresolved review threads or change requests**, and at least one approval.
+- **Definition of done:** the PR description answers every item of every issue it links, under `## Definition of done`. Items are the boxes (or bullets) under that heading in the issue, else under "Acceptance criteria", numbered from 1. Ticks in the issue are not read.
+  - `- #123.1 done: <proof>`: the proof is a file the PR changes, or a link to a run, PR, commit, issue or comment in this repository. The same text on three or more items does not count.
+  - `- #123.2 later: <reason>`: not in this PR, or only true after merge.
+  - `Fixes #n` needs every item done. With items left, write `Related to #n` (at least one item done); the comment then says how much is done, for example `1 of 7 done`.
+  - The bot checks that each item was answered and points at something real, not that the claim is true. The reviewer checks that. Editing the issue renumbers items and does not refresh the comment; re-run it.
+- **Tests added, or a reason** on the `Tests added or why not:` line. For documentation write `Not needed: docs only`; for another exception, `Not needed: <reason>`.
+- **Evidence** section filled in with the command you ran and its output.
+- **DCO:** every commit is [signed off](#sign-your-commits).
+- **Issue linked** (`Fixes #n`, `Related to #n`, `Part of #n`, or a `Trivial: <reason>` line when there is no issue), and no other open PR closes the same issue.
+
+The PR readiness workflow posts one comment with each rule as pass, fail or pending and the commit it looked at, and edits it on later events. It informs and never blocks. After resolving a review thread, refresh it from **Actions → PR readiness → Run workflow**, or run it yourself:
+
+```bash
+node scripts/pr-readiness.mjs 123
+```
+
+An automated merge pass runs that command and merges only on exit code 0 (1 means not ready, 2 means it could not tell).
+
 ### What CI runs, and how to reproduce it
 
 [03-open-a-pr.md](../docs/contributing/03-open-a-pr.md#what-github-runs) has the current job list. In short:
@@ -254,17 +280,36 @@ Run `node cli/bin/flisk.js doctor` to see which pieces are ready, and `make test
 
 ## Changing the CLI source
 
-The CLI is committed as compiled output in `cli/dist/`, so a source checkout runs `cli/bin/flisk.js` without a build step. CI checks that `cli/dist/` matches `cli/src/`. The npm package does not ship `cli/dist/`: `prepack` bundles it into `cli/dist-bundle/`, which `cli/bin/flisk.js` runs when it is present, and the package carries only that bundle plus the two `cli/dist/` files of its `main` entry (`scripts/check-npm-package.mjs` fails the `📦 Pack CLI` job otherwise).
+The CLI's compiled output (`cli/dist/`) and generated command spec table (`cli/src/commands/command-specs.generated.ts`) are currently committed to git so a source checkout runs `cli/bin/flisk.js` without a build step, and repo scorers (`scripts/scores/`) and Linux unit tests can load `cli/dist/` directly. Both paths are marked `linguist-generated=true` in [`.gitattributes`](../.gitattributes) so GitHub collapses them by default in PR diffs. The **`📦 Pack CLI and published package smoke test`** job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `scripts/check-cli-dist.sh` after `npm run build` and fails if either is stale. The published npm package does not ship the full `cli/dist/` tree: `prepack` bundles it into `cli/dist-bundle/` (which `cli/bin/flisk.js` runs when present) and ships only that bundle plus the `cli/dist/` files of its `main` entry (`scripts/check-npm-package.mjs` verifies this).
 
-After you change anything under `cli/src/`:
+After you change anything under `cli/src/`, verify or rebuild from the repository root:
 
 ```bash
-cd cli && npm run check:dist   # builds, then fails if cli/dist changed
+npm --prefix cli run check:dist   # builds, then fails if cli/dist or command-specs.generated.ts changed
+
+# Single copy-pasteable rebuild + commit command:
+npm --prefix cli run build && git add -f cli/dist cli/src/commands/command-specs.generated.ts && git commit -s -m "Rebuild cli/dist" && git push
 ```
 
-Commit the changed files under `cli/dist/`. New compiled files are gitignored, so add them with `git add -f cli/dist`.
+New compiled files under `cli/dist/` are gitignored, so keep `git add -f cli/dist` when staging them.
 
-The CI bot can rebuild `cli/dist/` and push it for pull requests from this repository. It cannot push to pull requests from forks, so if you opened yours from a fork, run the command above and push the commit yourself.
+### Resolving merge conflicts in `cli/dist/` or `command-specs.generated.ts`
+
+Never hand-merge conflict markers in compiled output. Take `main`'s copy of the generated files, rebuild from your resolved `cli/src/` files, and re-stage:
+
+```bash
+# During a merge (`git merge main`):
+git checkout --theirs -- cli/dist cli/src/commands/command-specs.generated.ts
+# During a rebase (`git rebase main`), use `--ours` instead of `--theirs`:
+# git checkout --ours -- cli/dist cli/src/commands/command-specs.generated.ts
+
+npm --prefix cli run build
+git add -f cli/dist cli/src/commands/command-specs.generated.ts
+```
+
+The CI bot can rebuild `cli/dist/` and push it for pull requests from this repository. It cannot push to pull requests from forks, so if you opened yours from a fork, run the one-line rebuild command above and push the commit yourself.
+
+Related contributor DX tracking: committed build output ([#466](https://github.com/flisk-sh/flisk-cli/issues/466)), `cli/README.md` conflict hotspots ([#458](https://github.com/flisk-sh/flisk-cli/issues/458)), and a single local verify command ([#463](https://github.com/flisk-sh/flisk-cli/issues/463)).
 
 ## Tests
 

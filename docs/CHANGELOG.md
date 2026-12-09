@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk distribute kit --out <dir>` now prints an absolute path when `--out` is outside the project instead of `../../..` relative paths (#540).
 - `flisk tool add` with no arguments now prints its usage hint to stderr and exits 2, matching all other bare group commands, and `flisk help` documents the convention (#542).
 - `flisk doctor` Service Health now names the ingress port the running stack actually chose when no services responded (for example "Traefik never bound :8080" when port 80 was taken and Flisk fell back to 8080), in both the message and the fix hint, instead of always saying :80 / port 80 (#698).
 - `flisk project --check --config-file <file>` is refused with a message that `--config-file` does not apply to `--check`, instead of ignoring the file and reporting the project on disk as valid. Drop `--check` to create a project from the file, or drop `--config-file` to check the project on disk (#643).

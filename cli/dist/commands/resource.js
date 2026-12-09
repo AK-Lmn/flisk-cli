@@ -1603,11 +1603,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
                 "Leave --local out to scaffold the Prisma migrator and Postgres for Docker and Tilt.",
             ]);
         }
-        if (requestedFeatures.includes("drizzle") &&
-            (resourceType !== "backend" || backendLanguage?.createFiles)) {
-            throw new FliskError("--feature drizzle is only supported for Bun backends.", [
-                "Use --type backend without --language, or drop --feature drizzle",
-            ]);
+        for (const feature of ["drizzle", "prisma"]) {
+            if (requestedFeatures.includes(feature) &&
+                (resourceType !== "backend" || backendLanguage?.createFiles)) {
+                throw new FliskError(`--feature ${feature} is only supported for Bun backends.`, [
+                    `Use --type backend without --language, or drop --feature ${feature}`,
+                ]);
+            }
         }
         // Registering an existing inference server without --port keeps the port its service.json already has.
         const existingInferencePort = isInference && !options.port ? previousResourcePort : undefined;

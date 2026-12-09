@@ -517,3 +517,31 @@ describe("import coverage summary reports explicit restart policies", () => {
     ]);
   });
 });
+
+describe("import coverage summary reports dropped build.cache_from (#638)", () => {
+  it("names services whose build.cache_from is dropped", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    build:",
+      "      context: .",
+      '      cache_from: ["nginx:alpine"]',
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "    build:     ./ with Dockerfile",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label:
+        "build.cache_from for api is not carried over; the imported build will not use those cache sources",
+      anchor: "cov-build-cache-from",
+    });
+    expect(formatCoverageBlock(coverage)).toContain("build.cache_from for api");
+  });
+});

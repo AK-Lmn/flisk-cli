@@ -289,6 +289,19 @@ describe("flisk logs (in-process)", () => {
       expect(run.stdout).not.toContain("in the last");
     });
 
+    it("says local processes have no build step for --source build, instead of that the service may not have started (#626)", async () => {
+      nativeRuntime.readNativeLogLines.mockReturnValue([]);
+
+      const run = await runLogs(["--json", "--service", "api", "--source", "build"]);
+      const envelope = parseEnvelope(run.stdout);
+
+      expect(run.status).toBe(2);
+      expect(envelope.errors[0]).toMatchObject({ code: "BUILD_LOGS_UNAVAILABLE" });
+      expect(envelope.errors[0]?.message).toContain("local-process services have no build step");
+      expect(envelope.errors[0]?.message).not.toContain("may not have started");
+      expect(tilt.runTilt).not.toHaveBeenCalled();
+    });
+
     it("rejects a service the project does not declare with UNKNOWN_SERVICE and exit 2", async () => {
       const run = await runLogs(["--json", "--service", "apii"]);
       const envelope = parseEnvelope(run.stdout);
@@ -634,6 +647,25 @@ describe("flisk logs (in-process)", () => {
 
       expect(run.status).toBe(2);
       expect(parseEnvelope(run.stdout).errors[0]).toMatchObject({ code: "USAGE" });
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+    });
+
+    it("reports an out-of-range --after cursor separately from non-integer cursors", async () => {
+      const outOfRange = await runLogs(["--json", "--after", "9999999999999999"]);
+      const outOfRangeError = parseEnvelope(outOfRange.stdout).errors[0];
+
+      expect(outOfRange.status).toBe(2);
+      expect(outOfRangeError).toMatchObject({ code: "USAGE" });
+      expect(outOfRangeError?.message).toContain("out of range");
+      expect(outOfRangeError?.message).toContain("9007199254740991");
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+
+      const negative = await runLogs(["--json", "--after", "-1"]);
+      const negativeError = parseEnvelope(negative.stdout).errors[0];
+
+      expect(negative.status).toBe(2);
+      expect(negativeError).toMatchObject({ code: "USAGE" });
+      expect(negativeError?.message).toContain("non-negative integer");
       expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
     });
   });

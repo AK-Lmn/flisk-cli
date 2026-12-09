@@ -358,8 +358,8 @@ export function restartPolicyFindings(
   return findings;
 }
 
-const FIELD_LINE = /^\s*([A-Za-z_]+)\s*:\s*(.*)$/;
-const LIST_ITEM = /^\s*-\s*(?:source\s*:\s*)?["']?([^"'\s#:]+)["']?\s*$/;
+const FIELD_LINE = /^\s*([A-Za-z_]+)\s*:\s*(.*)/;
+const LIST_ITEM = /^\s*-\s*(?:source\s*:\s*)?["']?([^"'\s#:]+)["']?$/;
 
 /**
  * The entries a service's `secrets:` or `configs:` list references, per service, read from the

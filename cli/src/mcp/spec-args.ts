@@ -26,7 +26,7 @@ import type {
 } from "../commands/command-specs.js";
 import { FliskError } from "../utils/errors.js";
 import { JsonCommandError } from "../utils/json-command.js";
-import { isValidCursor } from "../utils/log-cursors.js";
+import { isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
 import {
   flag,
   names,
@@ -392,9 +392,13 @@ function readValue(binding: ResolvedBinding, raw: unknown): unknown {
     case "cursor": {
       const cursor = typeof value === "number" ? String(value) : value;
       if (typeof cursor !== "string" || !isValidCursor(cursor)) {
+        const message =
+          typeof cursor === "string" && isOutOfRangeCursor(cursor)
+            ? `${arg} is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)`
+            : `${arg} must be a non-negative integer cursor`;
         throw new JsonCommandError(
           "USAGE",
-          row.invalid ?? `${arg} must be a non-negative integer cursor`,
+          row.invalid ?? message,
           [...(row.suggestions ?? [])],
           2,
         );

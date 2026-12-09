@@ -9,7 +9,8 @@ import {
   duplicateFrontendRoutes,
   frontendRoute,
 } from "../../frontend-routes.js";
-import { isNativeService } from "../../native-service.js";
+import { isNativeContainerService } from "../../native-container.js";
+import { isNativeProject, isNativeService } from "../../native-service.js";
 import { findProjectRoot } from "../../paths.js";
 import { isApiServiceType } from "../../resource-kind.js";
 import { relativeResourceManifest } from "../../resource-relative-path.js";
@@ -104,28 +105,42 @@ function isRoutedToPort(resource: DiscoveredResource): boolean {
  * port on the host and gives each resource its own container, which Traefik reaches as <container>:<port>,
  * so two containers can listen on 4000 at once. The pair still confuses the checks and URLs that identify
  * a backend by its port, and usually means a copied service.json.
+ *
+ * A local-process (native) run is different: a service with a `command` binds its port on the host, and a
+ * ready-made image service is published at 127.0.0.1:<port> next to it, so two of those on one port is the
+ * failure `flisk up` refuses — a hard failure here too, not a warning. In a container project an image
+ * service keeps its port inside its own container, so it is not counted (#579).
  */
 export function checkDuplicateResourcePorts(
   projectRoot = findProjectRoot() ?? process.cwd(),
   resources: DiscoveredResource[] = discoverResourcesFromRoot(projectRoot),
 ): CheckResult {
+  const nativeProject = isNativeProject(resources);
+  const bindsHostPort = (resource: DiscoveredResource): boolean =>
+    isNativeService(resource) || (nativeProject && isNativeContainerService(resource));
   const byPort = new Map<number, DiscoveredResource[]>();
   for (const resource of resources) {
     const port = resource.config?.port;
     // A bring-your-own port is the port inside its own container, so two Postgres images on 5432 do not collide.
     // A local-process service binds its own host port whatever its type, so a frontend counts here too.
-    if (typeof port !== "number" || !(isRoutedToPort(resource) || isNativeService(resource))) {
+    // In a native project a ready-made image service is published on the host port too, so it counts (#579).
+    if (typeof port !== "number" || !(isRoutedToPort(resource) || bindsHostPort(resource))) {
       continue;
     }
-    if (resource.config?.appType === BRING_YOUR_OWN_TYPE) continue;
+    // Bring-your-own stays excluded except as a native image container, whose port is published on the host.
+    if (
+      resource.config?.appType === BRING_YOUR_OWN_TYPE &&
+      !(nativeProject && isNativeContainerService(resource))
+    ) {
+      continue;
+    }
     const items = byPort.get(port) ?? [];
     items.push(resource);
     byPort.set(port, items);
   }
   // A container frontend is not routed to its port, so it only collides with another local-process service.
   const shared = [...byPort].filter(
-    ([, items]) =>
-      items.filter(isRoutedToPort).length > 1 || items.filter(isNativeService).length > 1,
+    ([, items]) => items.filter(isRoutedToPort).length > 1 || items.filter(bindsHostPort).length > 1,
   );
 
   if (shared.length === 0) {
@@ -138,14 +153,21 @@ export function checkDuplicateResourcePorts(
   const lines = shared.map(
     ([port, items]) => `port ${port}: ${items.map((r) => r.name).join(", ")}`,
   );
-  const hasLocalCollision = shared.some(([, items]) => items.filter(isNativeService).length > 1);
-  if (hasLocalCollision) {
+  const hasHostCollision = shared.some(([, items]) => items.filter(bindsHostPort).length > 1);
+  if (hasHostCollision) {
+    const hasNativeContainer = shared.some(
+      ([, items]) =>
+        items.filter(bindsHostPort).length > 1 &&
+        items.some((r) => nativeProject && isNativeContainerService(r)),
+    );
     return {
       name: "Duplicate resource ports",
       didPass: false,
       isWarning: false,
-      message: `${formatCount(shared.length, "port")} used by more than one routed resource:\n    ${lines.join("\n    ")}`,
-      fix: 'Two local-process services cannot bind the same host port. Give each service a distinct "port" value in its service.json (flisk resource assigns free ones)',
+      message: `${formatCount(shared.length, "port")} used by more than one ${hasNativeContainer ? "service" : "routed resource"}:\n    ${lines.join("\n    ")}`,
+      fix: hasNativeContainer
+        ? 'Two services in a local-process run cannot use the same host port: a local service binds it and a ready-made image container is published at 127.0.0.1:<port>. Give each service a distinct "port" value in its service.json (flisk resource assigns free ones)'
+        : 'Two local-process services cannot bind the same host port. Give each service a distinct "port" value in its service.json (flisk resource assigns free ones)',
     };
   }
   return {

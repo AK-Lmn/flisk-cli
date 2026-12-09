@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { missingBuildContextFindings } from "./build-contexts.js";
 import { parseImportPlan } from "./plan.js";
 import { parseComposePortRanges } from "./port-ranges.js";
@@ -247,6 +247,7 @@ export function importCoverageSummary(
   const finding = networksFinding(options.dir, files, options.readFile);
   if (finding) coverage.approximated.unshift(finding);
   coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
+  coverage.dropped.push(...envFileFindings(options.dir, files, options.readFile));
   coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
   coverage.dropped.push(
     ...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir),
@@ -352,6 +353,131 @@ export function restartPolicyFindings(
       if (seen.has(label)) continue;
       seen.add(label);
       findings.push({ label, anchor: "cov-no-restart" });
+    }
+  }
+  return findings;
+}
+
+const ENV_FILE_FIELD = /^\s*env_file\s*:\s*(.*)$/;
+const ENV_LIST_ENTRY = /^\s*-\s+(.*)$/;
+const ENV_PATH_FIELD = /^path\s*:\s*(.*)$/;
+const ENV_REQUIRED_FIELD = /^required\s*:\s*(.*)$/;
+
+function unquoteYamlValue(value: string): string {
+  const quoted = /^(["'])(.*)\1$/.exec(value);
+  return quoted?.[2] ?? value;
+}
+
+/**
+ * The `env_file` entries a Compose text declares, per service: a scalar, a block list of scalars
+ * or `{path, required}` maps, or a flow list. `required` is false only where Compose says so.
+ */
+export function composeEnvFiles(
+  composeText: string,
+): { service: string; path: string; required: boolean }[] {
+  const entries: { service: string; path: string; required: boolean }[] = [];
+  let inServices = false;
+  let serviceIndent = -1;
+  let fieldIndent = -1;
+  let service = "";
+  let envListIndent = -1;
+  let inEnvList = false;
+  let current: { service: string; path: string; required: boolean } | undefined;
+  const add = (raw: string): void => {
+    const path = unquoteYamlValue(raw.trim());
+    if (path) entries.push({ service, path, required: true });
+  };
+  for (const rawLine of composeText.split("\n")) {
+    const line = stripYamlComment(rawLine).trimEnd();
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inServices = SERVICES_KEY.test(line);
+      serviceIndent = -1;
+      fieldIndent = -1;
+      service = "";
+      envListIndent = -1;
+      inEnvList = false;
+      current = undefined;
+      continue;
+    }
+    if (!inServices) continue;
+    if (serviceIndent === -1) serviceIndent = indent;
+    if (indent === serviceIndent) {
+      const key = SERVICE_KEY.exec(line);
+      service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+      fieldIndent = -1;
+      envListIndent = -1;
+      inEnvList = false;
+      current = undefined;
+      continue;
+    }
+    if (!service) continue;
+    if (fieldIndent === -1) fieldIndent = indent;
+    if (indent === fieldIndent) {
+      envListIndent = -1;
+      inEnvList = false;
+      current = undefined;
+      const field = ENV_FILE_FIELD.exec(line);
+      if (!field?.[1] && field) inEnvList = true;
+      else if (field?.[1]) {
+        const raw = field[1].trim();
+        if (raw.startsWith("[")) {
+          for (const part of raw.slice(1, raw.lastIndexOf("]")).split(",")) add(part);
+        } else add(raw);
+      }
+      continue;
+    }
+    if (!inEnvList) continue;
+    if (envListIndent === -1) envListIndent = indent;
+    if (indent === envListIndent) {
+      current = undefined;
+      const item = ENV_LIST_ENTRY.exec(line);
+      const value = item?.[1]?.trim();
+      if (!value) continue;
+      const pathField = ENV_PATH_FIELD.exec(value);
+      if (pathField?.[1]) {
+        current = { service, path: unquoteYamlValue(pathField[1].trim()), required: true };
+      } else if (!value.startsWith("{")) {
+        current = { service, path: unquoteYamlValue(value), required: true };
+      }
+      if (current?.path) entries.push(current);
+      continue;
+    }
+    if (indent > envListIndent && current) {
+      const required = ENV_REQUIRED_FIELD.exec(line.trimStart());
+      if (required?.[1]) current.required = !/^false$/i.test(required[1].trim());
+    }
+  }
+  return entries;
+}
+
+/**
+ * The required `env_file` references a Compose file declares that do not exist (#593): the
+ * importer carries the paths into `envFile` without checking them, so a missing file (which
+ * Compose would reject) would otherwise import silently. Read from the Compose file like the
+ * port-range finding, because the plan never mentions `env_file`.
+ */
+export function envFileFindings(
+  dir: string,
+  files: string[],
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    for (const entry of composeEnvFiles(text)) {
+      if (!entry.required || entry.path.includes("$") || isAbsolute(entry.path)) continue;
+      if (readFile(join(dir, entry.path)) !== null) continue;
+      const label =
+        `${entry.service}: env_file "${entry.path}" does not exist in the Compose project; ` +
+        "the imported envFile reference points at a missing file (Compose would reject it)";
+      if (seen.has(label)) continue;
+      seen.add(label);
+      findings.push({ label, anchor: TABLE_ANCHOR });
     }
   }
   return findings;

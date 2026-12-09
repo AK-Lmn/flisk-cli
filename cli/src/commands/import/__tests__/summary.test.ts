@@ -265,6 +265,45 @@ describe("import coverage summary (#3108)", () => {
     });
   });
 
+  it("names a missing env_file as dropped, and leaves present or optional ones alone (#593)", async () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx",
+      "    env_file:",
+      "      - .env",
+      "      - missing.env",
+      "      - path: optional.env",
+      "        required: false",
+      "  web:",
+      "    image: nginx",
+      "    env_file: absent.env",
+      "",
+    ].join("\n");
+    await withComposeDir("docker-compose.yml", compose, (dir) => {
+      fs.writeFileSync(path.join(dir, ".env"), "FOO=bar\n");
+      const plan = [
+        "Found 2 service(s) and 0 job(s) in /tmp/envfiles",
+        "Read only: docker-compose.yml. Lines below name what was not translated.",
+        "",
+      ].join("\n");
+      const coverage = importCoverageSummary(plan, { dir });
+      expect(coverage.dropped).toEqual([
+        {
+          label:
+            'api: env_file "missing.env" does not exist in the Compose project; the imported envFile reference points at a missing file (Compose would reject it)',
+          anchor: "compose-features",
+        },
+        {
+          label:
+            'web: env_file "absent.env" does not exist in the Compose project; the imported envFile reference points at a missing file (Compose would reject it)',
+          anchor: "compose-features",
+        },
+      ]);
+      expect(formatCoverageBlock(coverage)).toContain('env_file "missing.env"');
+    });
+  });
+
   it("names missing build contexts as dropped, with the missing path (#184)", async () => {
     await withComposeDir("docker-compose.yml", BUILD_CONTEXT_COMPOSE, (dir) => {
       // `api/` is there but holds no Dockerfile; `sub/` holds one; `nodir/` is absent.

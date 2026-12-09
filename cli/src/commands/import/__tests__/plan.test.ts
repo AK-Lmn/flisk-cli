@@ -245,6 +245,37 @@ describe("parseImportPlan", () => {
     expect(plan.services[0]?.healthCheckPath).toBe("/ready");
     expect(plan.services[0]?.healthCheckAssumed).toBeUndefined();
   });
+
+  it("reads a carried healthcheck command and timings (#593)", () => {
+    const plan = parseImportPlan(
+      servicePlan("create", [
+        '    healthcheck: ["curl","-f","http://localhost/healthz"] (interval 10s, timeout 2s, retries 3)',
+      ]),
+    );
+    expect(plan.services[0]?.healthCheck).toEqual({
+      command: ["curl", "-f", "http://localhost/healthz"],
+      interval: 10,
+      timeout: 2,
+      retries: 3,
+    });
+  });
+
+  it("reads a disabled healthcheck and a start period (#593)", () => {
+    const off = parseImportPlan(servicePlan("create", ["    healthcheck: false"]));
+    expect(off.services[0]?.healthCheck).toEqual({ disabled: true });
+    const timed = parseImportPlan(
+      servicePlan("create", [
+        '    healthcheck: ["pg_isready","-U","app"] (interval 2s, timeout 5s, retries 30, start period 10s)',
+      ]),
+    );
+    expect(timed.services[0]?.healthCheck).toEqual({
+      command: ["pg_isready", "-U", "app"],
+      interval: 2,
+      timeout: 5,
+      retries: 30,
+      startPeriod: 10,
+    });
+  });
 });
 
 describe("importReport plan fields", () => {

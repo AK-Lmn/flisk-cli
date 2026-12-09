@@ -968,6 +968,45 @@ describe("doctor JSON command", () => {
         }
       },
     );
+
+    it("filters passing and skipped checks, suppresses progress, and prints summary counts in text mode", async () => {
+      const platform = Object.getOwnPropertyDescriptor(process, "platform");
+      if (!platform) throw new Error("Missing process.platform descriptor");
+      const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+      try {
+        Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+        vi.mocked(collectDoctorChecks).mockImplementation(async (_machine, _project, hooks) => {
+          const firstCheck = mockChecks[0];
+          const checkFn = (() => firstCheck) as unknown as Parameters<
+            NonNullable<NonNullable<typeof hooks>["onCheckStart"]>
+          >[0];
+          hooks?.onCheckStart?.(checkFn);
+          hooks?.onCheckFinish?.(checkFn, firstCheck);
+          return { checks: mockChecks, errors: [] };
+        });
+
+        const { log, exit } = captureOutput();
+        await expect(
+          doctorCommand.parseAsync(["--problems-only"], { from: "user" }),
+        ).rejects.toThrow("exit");
+        expect(exit).toHaveBeenCalledWith(1);
+
+        const stdout = log.mock.calls.map((c: unknown[]) => String(c[0])).join("\n");
+        const stderr = stderrWrite.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+
+        expect(stdout).not.toContain("P1 passed");
+        expect(stdout).not.toContain("S1 skipped");
+        expect(stdout).toContain("F1 failed");
+        expect(stdout).toContain("Fix: Fix F1");
+        expect(stdout).toContain("F2 failed");
+        expect(stdout).toContain("3 passed, 2 failed, 1 skipped");
+        expect(stderr).not.toContain("Checking");
+        expect(stderr).not.toContain("✓");
+      } finally {
+        stderrWrite.mockRestore();
+        Object.defineProperty(process, "platform", platform);
+      }
+    });
   });
 });
 

@@ -1803,7 +1803,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--problems-only",
-                description: "Show only failing checks (in --json mode, drops passed checks and adds summary counts)",
+                description: "Show only failing checks and summary counts (drops passed checks and progress lines)",
                 defaultValue: false,
             },
             {

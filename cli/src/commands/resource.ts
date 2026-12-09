@@ -135,6 +135,13 @@ import {
   resourcePortReservation,
 } from "../utils/resource-port-reservation.js";
 import {
+  FILTER_ONLY_RESOURCE_TYPES,
+  formatCreatableResourceTypes,
+  formatFilterOnlyResourceTypes,
+  formatResourceTypeAliases,
+  resourceTypeValues,
+} from "../utils/resource-type-list.js";
+import {
   BASE_PATH_PATTERN,
   HEALTH_PATH_PATTERN,
   healthCheckPathOf,
@@ -1051,7 +1058,16 @@ export function parseResourceType(type: string): CreatableResourceType | InfraRe
       "Put the Dockerfile that runs the migration in the resource directory (or pass its directory with --path)",
     ]);
   }
-  const validTypes: readonly string[] = [...RESOURCE_CREATE_TYPE_VALUES, "sdk"];
+  if (FILTER_ONLY_RESOURCE_TYPES.includes(normalized)) {
+    throw new FliskError(
+      `"${type}" is a filter-only resource type: flisk resource cannot create it.`,
+      [
+        `List resources of that type: flisk resources --type ${type}`,
+        `Supported types: ${formatCreatableResourceTypes()}`,
+      ],
+    );
+  }
+  const validTypes = resourceTypeValues("create");
   if (!validTypes.includes(normalized)) {
     const closest = suggestClosest(normalized, validTypes);
     throw new FliskError(
@@ -1059,6 +1075,8 @@ export function parseResourceType(type: string): CreatableResourceType | InfraRe
       [
         ...(closest ? [`Did you mean "${closest}"?`] : []),
         `Use one of: ${validTypes.join(", ")}`,
+        `Also accepted: ${formatResourceTypeAliases()}`,
+        `Filter-only types (list them with flisk resources --type): ${formatFilterOnlyResourceTypes()}`,
         "Omit --type to create a backend",
       ],
     );
@@ -1457,7 +1475,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
   .argument("[name]", "Resource name (kebab-case)")
   .option(
     "-t, --type <type>",
-    "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)",
+    `Resource type: ${formatCreatableResourceTypes()}`,
     DEFAULT_RESOURCE_TYPE,
   )
   .option(
@@ -1524,7 +1542,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
   .option("--json", "Print one JSON envelope on stdout; implies --yes", false)
   .addHelpText(
     "after",
-    "\nExamples:\n  flisk resource api\n  flisk resource api --language python\n  flisk resource jobs --type worker",
+    `\nFilter-only types (cannot be created): ${formatFilterOnlyResourceTypes()}. List them with flisk resources --type <type>.\nBoth commands also accept ${formatResourceTypeAliases()}.\n\nExamples:\n  flisk resource api\n  flisk resource api --language python\n  flisk resource jobs --type worker`,
   )
   .action(async (name, options, command: Command) => {
     // The frontend listing is the historical default; `--type` selects the listing when it is given.

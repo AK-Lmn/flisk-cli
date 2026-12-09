@@ -94,7 +94,8 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       },
       {
         flags: "-t, --type <type>",
-        description: "Filter resources by type",
+        description:
+          "Filter resources by type: backend, frontend, worker, mcp, agent, bring-your-own, inference, database, queue, storage, mail, payment, sdk, library (filter only), migrator (filter only); byo (alias for bring-your-own)",
       },
       {
         flags: "--no-stack",
@@ -1059,7 +1060,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "-t, --type <type>",
         description:
-          "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)",
+          "Resource type: backend, frontend, worker, mcp, agent, bring-your-own, inference, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)",
         defaultValue: "backend",
       },
       {
@@ -1181,7 +1182,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     ],
     helpTexts: {
       after: [
-        "\nExamples:\n  flisk resource api\n  flisk resource api --language python\n  flisk resource jobs --type worker",
+        "\nFilter-only types (cannot be created): library, migrator. List them with flisk resources --type <type>.\nBoth commands also accept byo (alias for bring-your-own).\n\nExamples:\n  flisk resource api\n  flisk resource api --language python\n  flisk resource jobs --type worker",
       ],
     },
     subcommands: [],

@@ -429,10 +429,10 @@ describe("shell completion candidates", () => {
   });
 
   it.each(SHELLS)("offers the resource types of each command in %s", (shell) => {
-    // Creation includes the inference preset and sdk; filtering uses stored resource types.
+    // Creation includes the inference preset, sdk and the byo alias; filtering uses stored resource types.
     const resourceTypes = valuesOf(shell, "resource", "--type");
     expect(resourceTypes).toContain("inference");
-    expect(resourceTypes).toEqual([...RESOURCE_CREATE_TYPE_VALUES, "sdk"]);
+    expect(resourceTypes).toEqual([...RESOURCE_CREATE_TYPE_VALUES, "sdk", "byo"]);
     expect(valuesOf(shell, "resources", "--type"), shell).toEqual([...RESOURCE_FILTER_TYPE_VALUES]);
   });
 

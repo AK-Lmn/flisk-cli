@@ -1110,7 +1110,9 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         };
         if (name)
             assertValid(validateResourceName(name));
-        const requestedFeatures = Array.isArray(options.feature) ? options.feature : [];
+        const requestedFeatures = (Array.isArray(options.feature) ? options.feature : []).flatMap((entry) => String(entry)
+            .split(",")
+            .map((part) => part.trim()));
         const supportedFeatures = RESOURCE_COMMAND_FEATURES;
         const unknownFeatures = requestedFeatures.filter((feature) => !supportedFeatures.includes(feature));
         if (unknownFeatures.length) {

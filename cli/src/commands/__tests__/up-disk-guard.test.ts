@@ -14,6 +14,22 @@ import {
 } from "../../test-support/index.js";
 import { createUpRun, type UpOptions } from "../up-steps.js";
 
+// The deferred-warning tests below must not depend on the host disk or a Docker daemon
+// (a Windows host can report no statfs reading at all): give the guard a deterministic
+// reading — 20 GiB on the host, 10 GiB in the Docker VM — while keeping the real
+// enforceDiskGuard/evaluateDisk threshold and wording logic. The subprocess tests
+// above run the built CLI in its own process and are unaffected.
+vi.mock("../../utils/disk-guard.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../utils/disk-guard.js")>();
+  const gib = 1024 ** 3;
+  return {
+    ...original,
+    readDockerVmFreeGib: () => 10,
+    enforceDiskGuard: (deps: Parameters<typeof original.enforceDiskGuard>[0]) =>
+      original.enforceDiskGuard({ ...deps, statfs: () => ({ bavail: 20, bsize: gib }) }),
+  };
+});
+
 const FIXTURE = join(__dirname, "../../../../tests/fixtures/unopinionated");
 
 /** A local-process project plus a `docker` that records every call, so the tests prove no build started. */
@@ -140,11 +156,18 @@ describe("deferred container disk warning (#97)", () => {
     const { run, warned } = forcedWarnRun();
     run.guardDisk(true);
     expect(warned.join("\n")).not.toContain("GiB free");
-    expect(run.diskWarning).toMatchObject({ level: "warn", warnBelowGib: 99999999 });
+    expect(run.diskWarning).toMatchObject({
+      level: "warn",
+      freeGib: 10,
+      source: "docker-vm",
+      warnBelowGib: 99999999,
+    });
 
     run.flushDiskWarning();
     const text = warned.join("\n");
-    expect(text).toContain("below 99999999 GiB; image builds fail below 0 GiB");
+    expect(text).toContain(
+      "10.0 GiB free on the Docker VM disk: below 99999999 GiB; image builds fail below 0 GiB",
+    );
     expect(text).toContain("docker builder prune -f");
 
     run.flushDiskWarning();
@@ -154,6 +177,8 @@ describe("deferred container disk warning (#97)", () => {
   it("still prints the native warning immediately, after native selection", () => {
     const { run, warned } = forcedWarnRun();
     run.guardDisk(false);
-    expect(warned.join("\n")).toContain("below 99999999 GiB; logs and installs fail below 0 GiB");
+    expect(warned.join("\n")).toContain(
+      "20.0 GiB free on this machine: below 99999999 GiB; logs and installs fail below 0 GiB",
+    );
   });
 });

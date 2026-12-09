@@ -500,7 +500,7 @@ describe("compose --check on a file that was never generated (#122)", () => {
 
   it.each([
     ["linux", "'my app'", "'build output'"],
-    ["win32", '"my app"', '"build output"'],
+    ["win32", "'my app'", "'build output'"],
   ] as const)("quotes a project and output directory with spaces on %s", (platform, dir, out) => {
     const { tmp, fs, path } = makeProject();
     fs.cpSync(path.join(tmp, ".flisk"), path.join(tmp, "my app", ".flisk"), { recursive: true });
@@ -511,6 +511,123 @@ describe("compose --check on a file that was never generated (#122)", () => {
     expect(hint(["compose", "my app", "--check", "--out=build output"])).toBe(
       `-> Run flisk export compose ${dir} --out=${out} to create it, then commit it`,
     );
+  });
+
+  it("keeps a literal $ in a directory name when the hint is read by PowerShell (#503)", () => {
+    // PowerShell is not installed on the Linux/macOS CI runners, so the test records
+    // argv with a small parser that follows PowerShell's argument parsing rules:
+    // single-quoted strings are literal ('' is an escaped quote), double-quoted
+    // strings expand $variables, and a backtick escapes the next character. With
+    // $fliskLabel defined, as in the review, double quotes would mangle the name.
+    const recordPowerShellArgv = (command: string, variables: Record<string, string>): string[] => {
+      const argv: string[] = [];
+      let current = "";
+      let hasCurrent = false;
+      const push = () => {
+        if (hasCurrent) argv.push(current);
+        current = "";
+        hasCurrent = false;
+      };
+      const expand = (text: string, at: number): number => {
+        const name = /^\$([A-Za-z_][A-Za-z0-9_]*)/.exec(text.slice(at))?.[1];
+        if (name === undefined) {
+          current += "$";
+          return at + 1;
+        }
+        current += variables[name] ?? "";
+        return at + name.length + 1;
+      };
+      let i = 0;
+      while (i < command.length) {
+        const ch = command[i] as string;
+        if (ch === " " || ch === "\t") {
+          push();
+          i += 1;
+        } else if (ch === "'") {
+          hasCurrent = true;
+          i += 1;
+          while (i < command.length) {
+            if (command[i] === "'") {
+              if (command[i + 1] === "'") {
+                current += "'";
+                i += 2;
+              } else {
+                i += 1;
+                break;
+              }
+            } else {
+              current += command[i];
+              i += 1;
+            }
+          }
+        } else if (ch === '"') {
+          hasCurrent = true;
+          i += 1;
+          while (i < command.length) {
+            const c = command[i] as string;
+            if (c === '"') {
+              if (command[i + 1] === '"') {
+                current += '"';
+                i += 2;
+              } else {
+                i += 1;
+                break;
+              }
+            } else if (c === "`" && i + 1 < command.length) {
+              current += command[i + 1];
+              i += 2;
+            } else if (c === "$") {
+              i = expand(command, i);
+            } else {
+              current += c;
+              i += 1;
+            }
+          }
+        } else if (ch === "`" && i + 1 < command.length) {
+          current += command[i + 1];
+          hasCurrent = true;
+          i += 2;
+        } else if (ch === "$") {
+          hasCurrent = true;
+          i = expand(command, i);
+        } else {
+          current += ch;
+          hasCurrent = true;
+          i += 1;
+        }
+      }
+      push();
+      return argv;
+    };
+
+    const { tmp, fs, path } = makeProject();
+    fs.cpSync(path.join(tmp, ".flisk"), path.join(tmp, "build $fliskLabel", ".flisk"), {
+      recursive: true,
+    });
+    const hint = (args: string[]) => composeCheckFile(args, tmp, "win32")?.hint;
+    expect(hint(["compose", "build $fliskLabel", "--check", "--out", "out $x"])).toBe(
+      "-> Run flisk export compose 'build $fliskLabel' --out 'out $x' to create it, then commit it",
+    );
+    expect(hint(["compose", "build $fliskLabel", "--check", "--out=out $x"])).toBe(
+      "-> Run flisk export compose 'build $fliskLabel' --out='out $x' to create it, then commit it",
+    );
+    // The printed command, passed to PowerShell with $fliskLabel defined, must still
+    // hand the recorder the original directory names.
+    const variables = { fliskLabel: "expanded", x: "expanded" };
+    for (const args of [
+      ["compose", "build $fliskLabel", "--check", "--out", "out $x"],
+      ["compose", "build $fliskLabel", "--check", "--out=out $x"],
+    ]) {
+      const printed = hint(args) as string;
+      const command = printed.replace(/^-> Run /, "").replace(/ to create it, then commit it$/, "");
+      expect(recordPowerShellArgv(command, variables)).toEqual([
+        "flisk",
+        "export",
+        "compose",
+        "build $fliskLabel",
+        ...(args.includes("--out") ? ["--out", "out $x"] : ["--out=out $x"]),
+      ]);
+    }
   });
 
   it("resolves the compose file under <project>/.autogenerated", () => {

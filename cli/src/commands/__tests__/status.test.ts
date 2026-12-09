@@ -364,15 +364,6 @@ describe("flisk status", () => {
     expect(json.data.stacks).toBeUndefined();
   });
 
-  it("prints the default summary with --resources", async () => {
-    // The text report does not read --resources yet; its resource count line is
-    // part of the default output. Update this test if the flag gains a listing.
-    const output = await runStatus(["--resources"]);
-
-    expect(output).toBe(await runStatus());
-    expect(output).toContain("Resources: 4 discovered");
-  });
-
   it("reports an empty project without stack lines", async () => {
     const emptyRoot = mkdtempSync(join(tmpdir(), "flisk-status-empty-"));
     try {

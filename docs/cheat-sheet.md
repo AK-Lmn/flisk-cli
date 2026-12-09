@@ -406,7 +406,6 @@ Outside a project folder and without `--project`, `flisk down` stops the Flisk p
 | Flag | Effect |
 | --- | --- |
 | `--stacks` | Stack information (the default) |
-| `--resources` | All discovered resources |
 | `--tilt` | Tilt resource status |
 | `--unhealthy` | Only failing or pending services (says so when all are healthy) |
 | `--strict` | Exit 1 when any service is failing or pending, or nothing is running; output is unchanged |

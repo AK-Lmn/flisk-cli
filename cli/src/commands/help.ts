@@ -298,6 +298,11 @@ export function showHelp(): void {
   );
   console.log(chalk.gray(`  ${"═".repeat(50)}`));
   console.log(chalk.gray(`  For more help: ${chalk.cyan("flisk help [command]")}`));
+  console.log(
+    chalk.gray(
+      "  Group commands without a subcommand print usage to stderr and exit 2; --help prints to stdout and exits 0.",
+    ),
+  );
   console.log(chalk.gray(`  GitHub: ${chalk.cyan("https://github.com/flisk-sh/flisk-cli")}`));
   console.log();
 }

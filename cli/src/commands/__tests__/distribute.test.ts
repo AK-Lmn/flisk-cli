@@ -835,6 +835,24 @@ describe("distribute status", () => {
     expect(shown).toContain("--reset");
   });
 
+  it.each([
+    ["an unknown channel id", "nope", "todo", 'unknown channel "nope"'],
+    ["an unknown status", "npm", "bogus", 'has status "bogus"'],
+  ])("exits 1 for %s, in text and JSON (#550)", async (_name, channel, status, message) => {
+    const root = createTempProject({ resources: { api: { appType: "backend" } } });
+    fs.writeFileSync(
+      path.join(root, "distribution.json"),
+      JSON.stringify({ schemaVersion: 1, apps: { api: { channels: { [channel]: { status } } } } }),
+    );
+    const { distributeCommand } = await import("../distribute.js");
+    const text = await runCommandInProcess(distributeCommand, ["status"], root);
+    expect(text.status).toBe(1);
+    expect(text.stderr).toContain(message);
+    const json = await runCommandInProcess(distributeCommand, ["status", "--json"], root);
+    expect(json.status).toBe(1);
+    expect(parseEnvelope(json.stdout).errors[0]?.message).toContain(message);
+  });
+
   it("the --init help documents --merge, --reset and --dry-run", async () => {
     const { distributeCommand } = await import("../distribute.js");
     const status = distributeCommand.commands.find((c) => c.name() === "status");

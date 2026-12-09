@@ -2305,7 +2305,7 @@ export const COMMAND_SPECS = [
             {
                 name: "status",
                 path: ["distribute", "status"],
-                description: "Print the channel grid from distribution.json",
+                description: "Print the channel grid from distribution.json; exits 1 on an unknown channel id or status value",
                 aliases: [],
                 hidden: false,
                 hasAction: true,

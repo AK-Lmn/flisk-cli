@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk doctor` on native Windows now includes the "Service commands" check for a local-process project, so a service whose command program is not on PATH (for example `go run .` without Go installed) is named with an install fix instead of only failing at `flisk up` (#597).
 - `flisk project --check --config-file <file>` is refused with a message that `--config-file` does not apply to `--check`, instead of ignoring the file and reporting the project on disk as valid. Drop `--check` to create a project from the file, or drop `--config-file` to check the project on disk (#643).
 - `flisk resource <name> --type bring-your-own --health-path <path>` now checks the path with the service schema's rule before writing anything: `--health-path "bad path"` or a path without a leading slash such as `health` exits 1 with `Try --health-path /health`, and no service.json is written (#628).
 - `flisk logs --source build` in a local-process project now fails with `BUILD_LOGS_UNAVAILABLE` (exit 2) explaining that local-process services have no build step, instead of "No log lines yet ... It may not have started". `--source runtime` and Docker/Tilt build logs are unchanged (#626).

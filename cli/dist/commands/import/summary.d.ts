@@ -44,6 +44,8 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  * finding, because the plan never mentions the range.
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/** Reports `depends_on` conditions like `service_completed_successfully` that Flisk downgrades (#606). */
+export declare function dependsOnConditionFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`

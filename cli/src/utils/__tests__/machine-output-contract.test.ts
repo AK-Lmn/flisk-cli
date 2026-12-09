@@ -177,4 +177,14 @@ describe("machine output contract: every --json command emits the standard envel
     expect(help.stdout).toContain(`schemaVersion ${DOCTOR_SCHEMA_VERSION}`);
     expect(help.stdout).toMatch(/per[- ]command/i);
   }, 60_000);
+
+  it("documents one usage-error exit code for unknown commands in both modes (#644)", () => {
+    const machineDoc = fs.readFileSync(
+      path.join(repoRoot, "docs", "reference", "machine-readable-cli.md"),
+      "utf-8",
+    );
+    expect(machineDoc).not.toContain("unknown command is the exception");
+    expect(machineDoc).toContain("exits `2` in both modes");
+    expect(machineDoc).toContain("including an unknown command");
+  });
 });

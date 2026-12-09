@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk distribute board` ignores unknown channel IDs in `distribution.json` and truncates long cell values to 160 characters (#544).
 - `flisk distribute kit --out <dir>` now prints an absolute path when `--out` is outside the project instead of `../../..` relative paths (#540).
 - `flisk tool add` with no arguments now prints its usage hint to stderr and exits 2, matching all other bare group commands, and `flisk help` documents the convention (#542).
 - `flisk doctor` Service Health now names the ingress port the running stack actually chose when no services responded (for example "Traefik never bound :8080" when port 80 was taken and Flisk fell back to 8080), in both the message and the fix hint, instead of always saying :80 / port 80 (#698).

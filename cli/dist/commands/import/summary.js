@@ -15,6 +15,10 @@ const FEATURE_ANCHORS = [
     [/^restart not set for /, "cov-no-restart"],
     [/host port ranges are not supported/, "cov-port-ranges"],
     [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
+    [
+        /env interpolation default for |reads bare \$.* from the project \.env/,
+        "cov-env-interpolation",
+    ],
     [/it is outside the project\b/, "cov-outside-project"],
 ];
 /** The anchor for the coverage row a plan line belongs to. */
@@ -229,7 +233,9 @@ export function importCoverageSummary(importerStdout, options = {}) {
         coverage.approximated.unshift(finding);
     coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
     coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
-    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir));
+    const envFindings = envInterpolationFindings(options.dir, files, options.readFile);
+    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir), ...envFindings.dropped);
+    coverage.approximated.push(...envFindings.approximated);
     return coverage;
 }
 /**
@@ -259,6 +265,77 @@ export function portRangeFindings(dir, files, readFile = (path) => existsSync(pa
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
+const ENVIRONMENT_FIELD = /^\s*environment\s*:\s*(.*)$/;
+const ENV_DEFAULT_VAR = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-|-|:\?|\?)[^}]*\}/g;
+const BARE_ENV_VAR = /(^|[^$])\$([A-Za-z_][A-Za-z0-9_]*)/g;
+/**
+ * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
+ * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
+ */
+export function envInterpolationFindings(dir, files, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
+    const dropped = [];
+    const approximated = [];
+    const seen = new Set();
+    const add = (bucket, label) => {
+        if (seen.has(label))
+            return;
+        seen.add(label);
+        bucket.push({ label, anchor: "cov-env-interpolation" });
+    };
+    for (const file of files) {
+        const text = readFile(join(dir, file));
+        if (!text)
+            continue;
+        let inServices = false;
+        let serviceIndent = -1;
+        let fieldIndent = -1;
+        let envIndent = -1;
+        let service = "";
+        for (const rawLine of text.split("\n")) {
+            const line = stripYamlComment(rawLine).trimEnd();
+            if (!line.trim())
+                continue;
+            const indent = line.length - line.trimStart().length;
+            if (indent === 0) {
+                inServices = SERVICES_KEY.test(line);
+                serviceIndent = -1;
+                fieldIndent = -1;
+                envIndent = -1;
+                service = "";
+                continue;
+            }
+            if (!inServices)
+                continue;
+            if (serviceIndent === -1)
+                serviceIndent = indent;
+            if (indent === serviceIndent) {
+                const key = SERVICE_KEY.exec(line);
+                service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+                fieldIndent = -1;
+                envIndent = -1;
+                continue;
+            }
+            if (!service)
+                continue;
+            if (fieldIndent === -1)
+                fieldIndent = indent;
+            if (indent === fieldIndent) {
+                envIndent =
+                    ENVIRONMENT_FIELD.test(line) && !ENVIRONMENT_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
+                continue;
+            }
+            if (envIndent < 0 || indent <= envIndent)
+                continue;
+            for (const match of line.matchAll(ENV_DEFAULT_VAR)) {
+                add(dropped, `env interpolation default for ${match[1]} in ${service} is not carried over; ${match[1]} reads from .env without a fallback (optional/with-default)`);
+            }
+            for (const match of line.matchAll(BARE_ENV_VAR)) {
+                add(approximated, `env in ${service} reads bare $${match[2]} from the project .env; add ${match[2]} there`);
+            }
+        }
+    }
+    return { dropped, approximated };
+}
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`

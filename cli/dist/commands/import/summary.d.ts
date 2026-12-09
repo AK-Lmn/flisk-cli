@@ -45,6 +45,14 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
+ * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
+ * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
+ */
+export declare function envInterpolationFindings(dir: string, files: string[], readFile?: (path: string) => string | null): {
+    dropped: CoverageFinding[];
+    approximated: CoverageFinding[];
+};
+/**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`
  * or `"no"` would otherwise go unreported.

@@ -481,27 +481,36 @@ describe("runNativeUp dry run", () => {
     expect(issues[0].message).toContain('Fix: Give each service a different "port"');
   });
 
-  it("fails on a missing start program, naming the service and the fix", async () => {
+  it("previews the plan and warns about a missing start program, naming the service and the fix (#718)", async () => {
     runtime.findMissingPrograms.mockReturnValue([{ name: "api", program: "uv" }]);
     const emit = vi.fn();
-    await expect(
-      runNativeUp({
-        projectRoot: createTempDir(),
-        selected: [api],
-        dependencies: [],
-        dryRun: true,
-        emit,
-        exit: throwingExit,
-      }),
-    ).rejects.toBeInstanceOf(ExitCalled);
-    expect(emit.mock.calls[0][1]).toEqual([
-      {
-        code: "NATIVE_COMMAND_NOT_FOUND",
-        suggestions: expect.any(Array),
-        message:
-          'service "api" runs uv, which is not installed (not found on PATH). Install it, or change "command" in its service.json.',
-      },
-    ]);
+    const message =
+      'service "api" runs uv, which is not installed (not found on PATH). Install it, or change "command" in its service.json.';
+    await runNativeUp({
+      projectRoot: createTempDir(),
+      selected: [api],
+      dependencies: [],
+      dryRun: true,
+      emit,
+      exit: throwingExit,
+    });
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls[0][0]).toMatchObject({
+      ok: true,
+      dryRun: true,
+      runtime: "native",
+      services: ["api"],
+      problems: [
+        {
+          code: "NATIVE_COMMAND_NOT_FOUND",
+          message,
+          failure: { name: "api", program: "uv", exitCode: null },
+        },
+      ],
+    });
+    expect(emit.mock.calls[0][1]).toBeUndefined();
+    expect(warnings).toContainEqual(expect.stringContaining(message));
+    expect(logs).toContainEqual(expect.stringContaining("Dry run: not starting services"));
   });
 
   it("keeps the unchanged plan and exit 0 when every preflight check passes", async () => {

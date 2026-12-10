@@ -175,7 +175,7 @@ export class InteractiveTerminalRequiredError extends FliskError {
 export class UnknownToolError extends FliskError {
     code = UNKNOWN_TOOL_CODE;
     constructor(message, suggestions) {
-        super(message, suggestions, 1);
+        super(message, suggestions, 2);
         this.name = "UnknownToolError";
     }
 }

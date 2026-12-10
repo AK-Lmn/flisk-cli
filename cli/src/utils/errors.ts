@@ -253,7 +253,7 @@ export class UnknownToolError extends FliskError {
   public readonly code = UNKNOWN_TOOL_CODE;
 
   constructor(message: string, suggestions: string[]) {
-    super(message, suggestions, 1);
+    super(message, suggestions, 2);
     this.name = "UnknownToolError";
   }
 }

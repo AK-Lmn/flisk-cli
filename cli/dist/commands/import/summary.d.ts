@@ -44,6 +44,11 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  * finding, because the plan never mentions the range.
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/**
+ * Reports Compose container-hardening keys (`shm_size`, `read_only`, `tmpfs`, `security_opt`)
+ * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629).
+ */
+export declare function untranslatedContainerKeyFindings(dir: string, files: string[], importerStdout: string, readFile?: (path: string) => string | null): CoverageFinding[];
 /** Reports `depends_on` conditions like `service_completed_successfully` that Flisk downgrades (#606). */
 export declare function dependsOnConditionFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /** Extracts top-level `include:` file paths from a Compose file. */

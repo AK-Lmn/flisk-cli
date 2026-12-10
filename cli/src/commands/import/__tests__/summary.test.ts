@@ -606,6 +606,38 @@ describe("import coverage summary reports depends_on conditions (#606)", () => {
   });
 });
 
+describe("import coverage summary reports untranslated runtime keys (#629)", () => {
+  it("reports shm_size, read_only, tmpfs, and security_opt when omitted by importer output", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx",
+      "    mem_limit: 256m",
+      "    cpus: 0.5",
+      "    pids_limit: 100",
+      "    shm_size: 64m",
+      "    read_only: true",
+      "    tmpfs: /tmp",
+      '    security_opt: ["no-new-privileges:true"]',
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "Skipped / not fully imported:",
+      '  docker-compose.yml [compose]: service "api" keys not translated: cpus, mem_limit, pids_limit',
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label: 'service "api" keys not translated: read_only, security_opt, shm_size, tmpfs',
+      anchor: "compose-features",
+    });
+  });
+});
+
 describe("import coverage summary reports build.target and build.args (#612)", () => {
   it("reports dropped build.target and records build.args", () => {
     const compose = [

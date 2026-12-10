@@ -264,6 +264,7 @@ export function importCoverageSummary(
   const envFindings = envInterpolationFindings(options.dir, files, options.readFile);
   coverage.dropped.push(
     ...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir),
+    ...untranslatedContainerKeyFindings(options.dir, files, importerStdout, options.readFile),
     ...composeStructureFindings(options.dir, files, importerStdout, options.readFile),
     ...buildTargetAndArgs.dropped,
     ...envFindings.dropped,
@@ -306,6 +307,75 @@ export function portRangeFindings(
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
+const UNTRANSLATED_CONTAINER_KEYS = ["read_only", "security_opt", "shm_size", "tmpfs"] as const;
+
+/**
+ * Reports Compose container-hardening keys (`shm_size`, `read_only`, `tmpfs`, `security_opt`)
+ * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629).
+ */
+export function untranslatedContainerKeyFindings(
+  dir: string,
+  files: string[],
+  importerStdout: string,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    const keysByService = new Map<string, Set<string>>();
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let service = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        service = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent !== fieldIndent) continue;
+      const keyMatch = SERVICE_KEY.exec(line);
+      const keyName = keyMatch ? (keyMatch[1] ?? keyMatch[2] ?? keyMatch[3] ?? "") : "";
+      if (
+        (UNTRANSLATED_CONTAINER_KEYS as readonly string[]).includes(keyName) &&
+        !new RegExp(
+          `service "${service.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" keys not translated:[^\\n]*\\b${keyName}\\b`,
+        ).test(importerStdout)
+      ) {
+        const set = keysByService.get(service) ?? new Set<string>();
+        set.add(keyName);
+        keysByService.set(service, set);
+      }
+    }
+    for (const [svc, keys] of keysByService) {
+      const sorted = [...keys].sort((a, b) => a.localeCompare(b));
+      const label = `service "${svc}" keys not translated: ${sorted.join(", ")}`;
+      if (!seen.has(label)) {
+        seen.add(label);
+        findings.push({ label, anchor: TABLE_ANCHOR });
+      }
+    }
+  }
+  return findings;
+}
 const DEPENDS_ON_FIELD = /^\s*depends_on\s*:\s*(.*)$/;
 const CONDITION_FIELD = /^\s*condition\s*:\s*(.*)$/;
 

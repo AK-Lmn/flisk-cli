@@ -261,4 +261,25 @@ describe("checkHelpGates", () => {
   it("continues to parseAsync for a plain command", () => {
     expect(checkHelpGates(["node", "flisk", "status"], program)).toBeUndefined();
   });
+
+  it("prints the version JSON envelope for --version --json and -v --json (#724)", () => {
+    for (const flag of ["--version", "-v"]) {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        expect(checkHelpGates(["node", "flisk", flag, "--json"], program)).toBe(0);
+        expect(log).toHaveBeenCalledTimes(1);
+        const parsed = JSON.parse(String(log.mock.calls[0]?.[0])) as {
+          schemaVersion: number;
+          data: { version: string; commit: string | null };
+          errors: unknown[];
+        };
+        expect(parsed.schemaVersion).toBe(1);
+        expect(typeof parsed.data.version).toBe("string");
+        expect("commit" in parsed.data).toBe(true);
+        expect(parsed.errors).toEqual([]);
+      } finally {
+        log.mockRestore();
+      }
+    }
+  });
 });

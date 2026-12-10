@@ -518,6 +518,94 @@ describe("import coverage summary reports explicit restart policies", () => {
   });
 });
 
+describe("import coverage summary reports name, profiles, and include (#641)", () => {
+  it("reports dropped top-level name, service profiles, and include", () => {
+    const compose = [
+      "name: custom-name",
+      "include:",
+      "  - extra.yml",
+      "services:",
+      "  api:",
+      "    image: nginx",
+      "  debug:",
+      "    image: busybox",
+      "    profiles: [dev]",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "  debug  (service)",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label:
+            'top-level name "custom-name" is not carried over; Flisk names the project from its directory',
+          anchor: "cov-top-level-name",
+        }),
+        expect.objectContaining({
+          label:
+            "profiles for debug is not carried over; every imported service starts on flisk up",
+          anchor: "cov-profiles",
+        }),
+        expect.objectContaining({
+          label: "include is not supported by flisk import (extra.yml)",
+          anchor: "cov-include",
+        }),
+      ]),
+    );
+  });
+});
+
+describe("import coverage summary reports depends_on conditions (#606)", () => {
+  it("reports service_completed_successfully and restart: no together", () => {
+    const compose = [
+      "services:",
+      "  db:",
+      "    image: postgres:16",
+      "  migrate:",
+      "    image: postgres:16",
+      '    command: ["sh", "-c", "echo migrate"]',
+      "    depends_on:",
+      "      db:",
+      "        condition: service_healthy",
+      '    restart: "no"',
+      "  api:",
+      "    image: nginx",
+      "    depends_on:",
+      "      migrate:",
+      "        condition: service_completed_successfully",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  db  (service)",
+      "  migrate  (service)",
+      "    depends:   db",
+      "  api  (service)",
+      "    depends:   migrate",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.approximated).toContainEqual({
+      label:
+        'depends_on condition "service_completed_successfully" on migrate for api is not carried over; api waits only for migrate to start',
+      anchor: "cov-depends-on-condition",
+    });
+    expect(coverage.byDesign).toContainEqual({
+      label: 'restart "no" for migrate is not carried over; Flisk restarts services unless-stopped',
+      anchor: "cov-no-restart",
+    });
+  });
+});
+
 describe("import coverage summary reports untranslated runtime keys (#629)", () => {
   it("reports shm_size, read_only, tmpfs, and security_opt when omitted by importer output", () => {
     const compose = [
@@ -580,6 +668,68 @@ describe("import coverage summary reports build.target and build.args (#612)", (
     expect(coverage.byDesign).toContainEqual({
       label: "build.args for api (NODE_ENV) are written to service.json buildArgs",
       anchor: "cov-build-args",
+    });
+  });
+});
+
+describe("import coverage summary reports dropped build.cache_from (#638)", () => {
+  it("names services whose build.cache_from is dropped", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    build:",
+      "      context: .",
+      '      cache_from: ["nginx:alpine"]',
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "    build:     ./ with Dockerfile",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label:
+        "build.cache_from for api is not carried over; the imported build will not use those cache sources",
+      anchor: "cov-build-cache-from",
+    });
+    expect(formatCoverageBlock(coverage)).toContain("build.cache_from for api");
+  });
+});
+
+describe("import coverage summary reports env interpolation defaults and bare $VAR (#640)", () => {
+  it("reports dropped ${VAR:-default} fallbacks and bare $VAR reads from .env", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx",
+      "    environment:",
+      "      A: ${MISSING_A}",
+      "      B: ${MISSING_B:-fallback}",
+      "      C: $MISSING_C",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "    env:       A, B, C (names only)",
+      "    note:      env reads MISSING_A from the project .env; add them there",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label:
+        "env interpolation default for MISSING_B in api is not carried over; MISSING_B reads from .env without a fallback (optional/with-default)",
+      anchor: "cov-env-interpolation",
+    });
+    expect(coverage.approximated).toContainEqual({
+      label: "env in api reads bare $MISSING_C from the project .env; add MISSING_C there",
+      anchor: "cov-env-interpolation",
     });
   });
 });

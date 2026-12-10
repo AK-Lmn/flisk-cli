@@ -5,6 +5,10 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - `flisk import` now reports omitted `read_only`, `security_opt`, `shm_size`, and `tmpfs` keys in its dropped coverage findings (`text` and `--json`) (#629).
+- `flisk import` now reports `depends_on` `service_completed_successfully` conditions in its coverage summary (`text` and `--json`) (#606).
+- `flisk import` now reports dropped top-level `name`, per-service `profiles`, and `include` directives, and fails when a Compose `include` target file is missing (#641).
+- `flisk import` now reports dropped `${VAR:-default}` interpolation fallbacks and bare `$VAR` `.env` dependencies in its coverage summary (`text` and `--json`) (#640).
+- `flisk import` now reports `build.cache_from` in its dropped coverage findings (text and `--json`) when a Compose service declares build cache sources (#638).
 - `flisk status --tilt` in a local-process project now prints `Tilt does not apply: this project runs local processes.` in text output and includes `data.tiltNote` in `--json` instead of silently ignoring `--tilt` or querying Tilt (#645).
 - `flisk doctor` "Fix first" (`rankDoctorFixes`) now includes failing `Local service dependencies` and `Service commands` checks using their `fix` commands, ranking them ahead of advisory warnings like `Flisk installs` (#714).
 - `flisk status` text output now lists each discovered resource (with its URL when present and `unknown` state) above the "no Tilt answers" hint when no Tilt is running (#706).

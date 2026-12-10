@@ -76,7 +76,7 @@ flisk version                 # aliases: flisk v, flisk -v, flisk --version
 | `-h`, `--help` | Help. `flisk help <command>` works too |
 | `flisk --doctor` | Same as `flisk doctor` |
 
-`--project <path>` is accepted by `up`, `down`, `restart`, `status`, `logs`, `connect`, `stacks`, `resources`, `networks`, `doctor` and `config` (including its `regenerate`, `migrate`, `verify`, `explain`, `enable-infra` and `disable-infra` subcommands). It runs the command against the Flisk project in that folder from any working directory.
+`--project <path>` is accepted by `up`, `down`, `restart`, `status`, `wait`, `logs`, `os`, `connect`, `stacks`, `resources`, `networks`, `doctor` and `config` (including its `regenerate`, `migrate`, `verify`, `explain`, `enable-infra` and `disable-infra` subcommands). It runs the command against the existing Flisk project in that folder from any working directory (never creates one). For the `flisk demo` / starter clone destination, use `--dir <path>` (`--project` is kept as a deprecated alias).
 
 ## 📋 Commands at a glance
 
@@ -587,7 +587,7 @@ flisk os --scan-root ~/code           # also look for Flisk projects under ~/cod
 
 | Flag | Effect |
 | --- | --- |
-| `--project <dir>` | Open this Flisk project (default: the project around the current folder; outside one, FliskOS lists the projects it finds) |
+| `--project <path>` | Use the Flisk project in this folder (default: the current project; outside one, FliskOS lists the projects it finds) |
 | `--port <port>` | Port FliskOS listens on (default: a free one) |
 | `--no-open` | Start the server without opening a window or browser (needs the `fliskos` command; the app always opens a window); FliskOS then stops when its stdin closes |
 | `--scan-root <dir>` | Also look for Flisk projects under this folder; repeat it for more |

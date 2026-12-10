@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { DEFAULT_DOCKER_PROBE_TIMEOUT_MS } from "../utils/docker-file-sharing.js";
 import { createDoctorUsageReport, DOCTOR_SCHEMA_VERSION } from "../utils/doctor-report.js";
 import { DEFAULT_PING_TIMEOUT_MS } from "../utils/doctor-services.js";
@@ -113,10 +113,11 @@ export const doctorCommand = addProjectOption(new Command("doctor"), "doctor")
   .option("--no-gateway", "Skip gateway checks (ports 80/443)")
   .option("--no-database", "Skip database capability checks")
   .option("--no-docker-probe", "Skip the Docker bind-mount probe (file sharing check)")
-  .option(
-    "--docker-probe-timeout <ms>",
-    "Hard timeout for the Docker bind-mount probe in milliseconds",
-    String(DEFAULT_DOCKER_PROBE_TIMEOUT_MS),
+  .addOption(
+    new Option(
+      "--docker-probe-timeout <ms>",
+      "Hard timeout for the Docker bind-mount probe in milliseconds",
+    ).default(DEFAULT_DOCKER_PROBE_TIMEOUT_MS),
   )
   .option("--strict", "Fail warnings such as a WSL project under /mnt/c")
   .option(
@@ -132,10 +133,10 @@ export const doctorCommand = addProjectOption(new Command("doctor"), "doctor")
     "project",
   )
   .option("-y, --yes", "With --fix: apply every repair without asking", false)
-  .option(
-    "--ping-timeout <ms>",
-    "Per-service ping timeout in milliseconds",
-    String(DEFAULT_PING_TIMEOUT_MS),
+  .addOption(
+    new Option("--ping-timeout <ms>", "Per-service ping timeout in milliseconds").default(
+      DEFAULT_PING_TIMEOUT_MS,
+    ),
   )
   .addHelpText(
     "after",

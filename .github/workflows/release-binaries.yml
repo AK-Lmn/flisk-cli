@@ -45,11 +45,15 @@ jobs:
     # The merge of the automatic version-bump PR touches package.json, but it carries no new code:
     # releasing it would find its own version already on npm and publish an empty next version,
     # whose bump PR would start the next release, and so on. Skip it (skipping build skips smoke and publish).
+    # A squash merge starts with "Release "; a merge commit starts with "Merge pull request #N from
+    # <owner>/release/bump-<version>" and carries the PR title below it (1.4.82 and 1.4.83 started a release that way).
     if: >-
       (github.event_name != 'pull_request' || needs.changes.outputs.release == 'true')
       && !(github.event_name == 'push'
-      && startsWith(github.event.head_commit.message, 'Release ')
-      && contains(github.event.head_commit.message, '(automatic version bump)'))
+      && contains(github.event.head_commit.message, '(automatic version bump)')
+      && (startsWith(github.event.head_commit.message, 'Release ')
+      || (startsWith(github.event.head_commit.message, 'Merge pull request ')
+      && contains(github.event.head_commit.message, '/release/bump-'))))
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     outputs:

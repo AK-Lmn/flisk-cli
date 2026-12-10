@@ -280,6 +280,14 @@ export interface UpPreflightProblem {
   failure?: { name: string; exitCode: number | null; program?: string };
 }
 
+export function formatNativeFailureLine(failure: { name: string; reason: string }): string {
+  const prefix = `${failure.name}: `;
+  const reason = failure.reason.startsWith(prefix)
+    ? failure.reason.slice(prefix.length)
+    : failure.reason;
+  return `  ✗ ${failure.name}: ${reason}`;
+}
+
 /**
  * The static preflight shared by `flisk up` and `flisk up --dry-run`: an invalid plan (including two services on one
  * port), a binding toolchain mismatch and a command whose program is not installed. Everything here only reads, so a
@@ -613,19 +621,28 @@ export function nativeUpPlan(run: NativeUpRun): void {
 }
 
 /**
- * One preflight for both modes: a dry run must refuse the same project a real start would refuse. It only reads,
- * so the problems are collected before the dry-run plan is printed, and no generated file is written.
+ * One preflight for both modes. It only reads, so the problems are collected before the dry-run plan is printed, and
+ * no generated file is written. A dry run is a preview (#718): a missing toolchain or uninstalled dependencies are
+ * reported as problems alongside the plan, while an invalid plan (e.g. duplicate ports) still refuses.
  */
+const DRY_RUN_PREVIEW_PROBLEM_CODES: ReadonlySet<string> = new Set([
+  "TOOLCHAIN_MISMATCH",
+  "NATIVE_COMMAND_NOT_FOUND",
+]);
+
 export function nativeUpStaticPreflight(run: NativeUpRun): void {
   const problems = nativeUpPreflight(run.input.selected, run.plan);
-  if (problems.length > 0) {
-    if (run.input.dryRun) {
-      // Dry-run is a preview: record static toolchain/install problems so the banner and JSON preview still emit.
-      run.staticProblems = problems;
-      return;
-    }
+  if (problems.length === 0) return;
+  if (!run.input.dryRun) {
     run.failProblems(problems);
+    return;
   }
+  const blocking = problems.filter((problem) => !DRY_RUN_PREVIEW_PROBLEM_CODES.has(problem.code));
+  if (blocking.length > 0) {
+    run.failProblems(blocking, { dryRun: true });
+    return;
+  }
+  run.staticProblems = problems;
 }
 
 /**
@@ -937,7 +954,7 @@ export async function nativeUpStart(run: NativeUpRun): Promise<void> {
       "Local process startup failed:",
       // Quiet (--json, MCP): nothing was printed above, so each failure carries its service's last lines.
       ...failures.flatMap((failure) => [
-        `  ✗ ${failure.name}: ${failure.reason}`,
+        formatNativeFailureLine(failure),
         ...(run.quiet ? (failure.logs ?? []).map((line) => `      ${line}`) : []),
       ]),
       ...(ready.length > 0

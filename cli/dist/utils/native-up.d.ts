@@ -97,6 +97,10 @@ export interface UpPreflightProblem {
         program?: string;
     };
 }
+export declare function formatNativeFailureLine(failure: {
+    name: string;
+    reason: string;
+}): string;
 /**
  * The static preflight shared by `flisk up` and `flisk up --dry-run`: an invalid plan (including two services on one
  * port), a binding toolchain mismatch and a command whose program is not installed. Everything here only reads, so a
@@ -183,10 +187,6 @@ export declare function nativeUpEnv(run: NativeUpRun): void;
  * views later steps print and check. A `${VAR}` that expanded to nothing is warned about once here.
  */
 export declare function nativeUpPlan(run: NativeUpRun): void;
-/**
- * One preflight for both modes: a dry run must refuse the same project a real start would refuse. It only reads,
- * so the problems are collected before the dry-run plan is printed, and no generated file is written.
- */
 export declare function nativeUpStaticPreflight(run: NativeUpRun): void;
 export declare function nativeUpExistingRun(run: NativeUpRun): Promise<void>;
 /** The start banner and the service list it prints, plus the dependency waves a dry run reports. */

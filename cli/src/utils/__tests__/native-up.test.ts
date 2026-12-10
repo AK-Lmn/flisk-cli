@@ -3,8 +3,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTempDir } from "../../test-support/index.js";
-import { runNativeUp, runVariables } from "../native-up.js";
+import { createTempDir, freePort } from "../../test-support/index.js";
+import { formatNativeFailureLine, runNativeUp, runVariables } from "../native-up.js";
 
 const originalEnv = process.env;
 
@@ -84,6 +84,7 @@ describe("runVariables", () => {
 
   it("previews services and reports missing toolchain problems under --dry-run instead of exiting 1", async () => {
     const root = createTempDir();
+    const port = await freePort();
     mkdirSync(join(root, ".flisk"), { recursive: true });
     writeFileSync(
       join(root, ".flisk", "project.json"),
@@ -113,8 +114,8 @@ describe("runVariables", () => {
             name: "app1-web",
             appType: "frontend",
             stack: "app",
-            port: 3000,
-            command: "definitely-missing-binary-for-dry-run-test --port 3000",
+            port,
+            command: `definitely-missing-binary-for-dry-run-test --port ${port}`,
           },
         },
       ],
@@ -137,9 +138,23 @@ describe("runVariables", () => {
       runtime: "native",
       services: ["app1-web"],
     });
-    expect(Array.isArray(emitted[0]?.problems)).toBe(true);
-    expect((emitted[0]?.problems as Array<{ message: string }>)[0]?.message).toContain(
-      "definitely-missing-binary-for-dry-run-test",
-    );
+    const problems = emitted[0]?.problems as Array<{ message: string }> | undefined;
+    expect(Array.isArray(problems)).toBe(true);
+    expect(problems?.[0]?.message).toContain("definitely-missing-binary-for-dry-run-test");
+  });
+
+  it("does not repeat the service name prefix in failure lines (#715)", () => {
+    expect(
+      formatNativeFailureLine({
+        name: "app1-web",
+        reason: 'app1-web: script "dev" starts vite, which is not installed.',
+      }),
+    ).toBe('  ✗ app1-web: script "dev" starts vite, which is not installed.');
+    expect(
+      formatNativeFailureLine({
+        name: "api",
+        reason: "exited with code 1",
+      }),
+    ).toBe("  ✗ api: exited with code 1");
   });
 });

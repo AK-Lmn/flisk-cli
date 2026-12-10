@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Command } from "commander";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -275,5 +277,18 @@ describe("flisk projects (human-readable)", () => {
     expect(parsed.schemaVersion).toBe(1);
     expect(parsed.errors).toEqual([]);
     expect(Array.isArray(parsed.data.staleProjects)).toBe(true);
+  });
+
+  it("rejects a corrupt .flisk/project.json instead of reporting configured: true", async () => {
+    const corruptDir = createTempDir("flisk-projects-corrupt-");
+    mkdirSync(join(corruptDir, ".flisk"), { recursive: true });
+    writeFileSync(join(corruptDir, ".flisk", "project.json"), "{bad", "utf-8");
+
+    const command = await freshProjectsCommand();
+    const jsonResult = await runCommandInProcess(command, ["--json"], corruptDir);
+    expect(jsonResult.status).toBe(1);
+    const parsed = parseEnvelope(jsonResult.stdout);
+    expect(parsed.errors[0]?.code).toBe("CONFIG_INVALID");
+    expect(parsed.errors[0]?.message).toContain("Could not parse project.json");
   });
 });

@@ -333,7 +333,7 @@ export declare function frameworkInventoryReport(options: {
  * service.json, and `would-create` is a `--dry-run` that wrote nothing. `port` is null for an SDK. `discovered` is whether discovery.paths covers `path`, so `flisk up` starts it.
  */
 export interface ResourceReport {
-    action: "created" | "registered" | "would-create";
+    action: "created" | "registered" | "unchanged" | "would-create";
     name: string;
     type: string;
     stack: string;

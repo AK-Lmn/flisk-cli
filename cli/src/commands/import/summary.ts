@@ -32,6 +32,17 @@ const FEATURE_ANCHORS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^restart not set for /, "cov-no-restart"],
   [/host port ranges are not supported/, "cov-port-ranges"],
   [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
+  [/depends_on condition /, "cov-depends-on-condition"],
+  [/^top-level name /, "cov-top-level-name"],
+  [/^profiles for /, "cov-profiles"],
+  [/^include is not supported/, "cov-include"],
+  [/^build\.target /, "cov-build-target"],
+  [/^build\.args /, "cov-build-args"],
+  [
+    /env interpolation default for |reads bare \$.* from the project \.env/,
+    "cov-env-interpolation",
+  ],
+  [/build\.cache_from/, "cov-build-cache-from"],
   [/it is outside the project\b/, "cov-outside-project"],
 ];
 
@@ -248,9 +259,19 @@ export function importCoverageSummary(
   if (finding) coverage.approximated.unshift(finding);
   coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
   coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
+  coverage.approximated.push(...dependsOnConditionFindings(options.dir, files, options.readFile));
+  const buildTargetAndArgs = buildTargetAndArgsFindings(options.dir, files, options.readFile);
+  const envFindings = envInterpolationFindings(options.dir, files, options.readFile);
   coverage.dropped.push(
     ...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir),
+    ...untranslatedContainerKeyFindings(options.dir, files, importerStdout, options.readFile),
+    ...composeStructureFindings(options.dir, files, importerStdout, options.readFile),
+    ...buildTargetAndArgs.dropped,
+    ...envFindings.dropped,
+    ...buildCacheFromFindings(options.dir, files, options.readFile),
   );
+  coverage.byDesign.push(...buildTargetAndArgs.byDesign);
+  coverage.approximated.push(...envFindings.approximated);
   return coverage;
 }
 
@@ -286,6 +307,572 @@ export function portRangeFindings(
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
+const UNTRANSLATED_CONTAINER_KEYS = ["read_only", "security_opt", "shm_size", "tmpfs"] as const;
+
+/**
+ * Reports Compose container-hardening keys (`shm_size`, `read_only`, `tmpfs`, `security_opt`)
+ * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629).
+ */
+export function untranslatedContainerKeyFindings(
+  dir: string,
+  files: string[],
+  importerStdout: string,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    const keysByService = new Map<string, Set<string>>();
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let service = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        service = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent !== fieldIndent) continue;
+      const keyMatch = SERVICE_KEY.exec(line);
+      const keyName = keyMatch ? (keyMatch[1] ?? keyMatch[2] ?? keyMatch[3] ?? "") : "";
+      if (
+        (UNTRANSLATED_CONTAINER_KEYS as readonly string[]).includes(keyName) &&
+        !new RegExp(
+          `service "${service.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" keys not translated:[^\\n]*\\b${keyName}\\b`,
+        ).test(importerStdout)
+      ) {
+        const set = keysByService.get(service) ?? new Set<string>();
+        set.add(keyName);
+        keysByService.set(service, set);
+      }
+    }
+    for (const [svc, keys] of keysByService) {
+      const sorted = [...keys].sort((a, b) => a.localeCompare(b));
+      const label = `service "${svc}" keys not translated: ${sorted.join(", ")}`;
+      if (!seen.has(label)) {
+        seen.add(label);
+        findings.push({ label, anchor: TABLE_ANCHOR });
+      }
+    }
+  }
+  return findings;
+}
+const DEPENDS_ON_FIELD = /^\s*depends_on\s*:\s*(.*)$/;
+const CONDITION_FIELD = /^\s*condition\s*:\s*(.*)$/;
+
+/** Reports `depends_on` conditions like `service_completed_successfully` that Flisk downgrades (#606). */
+export function dependsOnConditionFindings(
+  dir: string,
+  files: string[],
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let dependsIndent = -1;
+    let depIndent = -1;
+    let service = "";
+    let dep = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        dependsIndent = -1;
+        depIndent = -1;
+        service = "";
+        dep = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        dependsIndent = -1;
+        depIndent = -1;
+        dep = "";
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent === fieldIndent) {
+        dependsIndent =
+          DEPENDS_ON_FIELD.test(line) && !DEPENDS_ON_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
+        depIndent = -1;
+        dep = "";
+        continue;
+      }
+      if (dependsIndent < 0 || indent <= dependsIndent) continue;
+      if (depIndent === -1 || indent === depIndent) {
+        depIndent = indent;
+        const depKey = SERVICE_KEY.exec(line);
+        dep = depKey ? (depKey[1] ?? depKey[2] ?? depKey[3] ?? "") : "";
+        continue;
+      }
+      if (!dep) continue;
+      const condMatch = CONDITION_FIELD.exec(line);
+      if (!condMatch) continue;
+      const condition = condMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (condition === "service_completed_successfully") {
+        const label = `depends_on condition "${condition}" on ${dep} for ${service} is not carried over; ${service} waits only for ${dep} to start`;
+        if (!seen.has(label)) {
+          seen.add(label);
+          findings.push({ label, anchor: "cov-depends-on-condition" });
+        }
+      }
+    }
+  }
+  return findings;
+}
+const TOP_NAME_FIELD = /^name\s*:\s*(.+)$/;
+const INCLUDE_KEY = /^include\s*:\s*(.*)$/;
+const PROFILES_FIELD = /^\s*profiles\s*:\s*(.*)$/;
+
+/** Extracts top-level `include:` file paths from a Compose file. */
+export function composeIncludeTargets(composeText: string): string[] {
+  const targets: string[] = [];
+  let inInclude = false;
+  let itemIndent = -1;
+  for (const rawLine of composeText.split("\n")) {
+    const line = stripYamlComment(rawLine).trimEnd();
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inInclude = INCLUDE_KEY.test(line);
+      itemIndent = -1;
+      const inline = INCLUDE_KEY.exec(line)?.[1]?.trim() ?? "";
+      if (inline.startsWith("[")) {
+        for (const item of inline.replace(/[[\]]/g, "").split(",")) {
+          const clean = item.trim().replace(/^["']|["']$/g, "");
+          if (clean) targets.push(clean);
+        }
+      }
+      continue;
+    }
+    if (!inInclude) continue;
+    if (itemIndent === -1) itemIndent = indent;
+    const itemMatch = /^\s*-\s*(.+)$/.exec(line);
+    if (itemMatch) {
+      const value = itemMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (value && !value.startsWith("path:")) targets.push(value);
+      continue;
+    }
+    const pathMatch = /^\s*path\s*:\s*(.+)$/.exec(line);
+    if (pathMatch) {
+      const value = pathMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (value) targets.push(value);
+    }
+  }
+  return targets;
+}
+
+/** Returns any `include:` targets in the root Compose file that do not exist on disk. */
+export function missingComposeIncludeTargets(
+  dir: string,
+  exists: (path: string) => boolean = existsSync,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): string[] {
+  const candidates = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"];
+  const missing: string[] = [];
+  for (const file of candidates) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    for (const target of composeIncludeTargets(text)) {
+      if (!exists(join(dir, target)) && !missing.includes(target)) missing.push(target);
+    }
+    break;
+  }
+  return missing;
+}
+
+/** Reports dropped top-level `name`, `include`, and per-service `profiles` (#641). */
+export function composeStructureFindings(
+  dir: string,
+  files: string[],
+  importerStdout: string,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, anchor: string) => {
+    if (seen.has(label)) return;
+    seen.add(label);
+    findings.push({ label, anchor });
+  };
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let service = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        const nameMatch = TOP_NAME_FIELD.exec(line);
+        if (nameMatch) {
+          const name = nameMatch[1].trim().replace(/^["']|["']$/g, "");
+          if (name) {
+            add(
+              `top-level name "${name}" is not carried over; Flisk names the project from its directory`,
+              "cov-top-level-name",
+            );
+          }
+        }
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        service = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent === fieldIndent && PROFILES_FIELD.test(line) && !/profiles/.test(importerStdout)) {
+        add(
+          `profiles for ${service} is not carried over; every imported service starts on flisk up`,
+          "cov-profiles",
+        );
+      }
+    }
+    const includes = composeIncludeTargets(text);
+    if (includes.length > 0) {
+      add(`include is not supported by flisk import (${includes.join(", ")})`, "cov-include");
+    }
+  }
+  return findings;
+}
+const BUILD_KEY = /^\s*build\s*:\s*(.*)$/;
+const TARGET_KEY = /^\s*target\s*:\s*(.*)$/;
+const CONTEXT_KEY = /^\s*context\s*:\s*(.*)$/;
+const DOCKERFILE_KEY = /^\s*dockerfile\s*:\s*(.*)$/;
+const ARGS_KEY = /^\s*args\s*:\s*(.*)$/;
+
+interface BuildSpec {
+  service: string;
+  context: string;
+  dockerfile: string;
+  target?: string;
+  args: string[];
+}
+
+/** Extracts per-service `build.target` and `build.args` from a Compose file (#612). */
+export function parseComposeBuildSpecs(composeText: string): BuildSpec[] {
+  const specs = new Map<string, BuildSpec>();
+  let inServices = false;
+  let serviceIndent = -1;
+  let fieldIndent = -1;
+  let buildIndent = -1;
+  let argsIndent = -1;
+  let service = "";
+  const ensure = (svc: string): BuildSpec => {
+    let entry = specs.get(svc);
+    if (!entry) {
+      entry = { service: svc, context: ".", dockerfile: "Dockerfile", args: [] };
+      specs.set(svc, entry);
+    }
+    return entry;
+  };
+  for (const rawLine of composeText.split("\n")) {
+    const line = stripYamlComment(rawLine).trimEnd();
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inServices = SERVICES_KEY.test(line);
+      serviceIndent = -1;
+      fieldIndent = -1;
+      buildIndent = -1;
+      argsIndent = -1;
+      service = "";
+      continue;
+    }
+    if (!inServices) continue;
+    if (serviceIndent === -1) serviceIndent = indent;
+    if (indent === serviceIndent) {
+      const key = SERVICE_KEY.exec(line);
+      service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+      fieldIndent = -1;
+      buildIndent = -1;
+      argsIndent = -1;
+      continue;
+    }
+    if (!service) continue;
+    if (fieldIndent === -1) fieldIndent = indent;
+    if (indent === fieldIndent) {
+      buildIndent = BUILD_KEY.test(line) && !BUILD_KEY.exec(line)?.[1]?.trim() ? indent : -1;
+      argsIndent = -1;
+      continue;
+    }
+    if (buildIndent < 0 || indent <= buildIndent) continue;
+    if (argsIndent >= 0 && indent > argsIndent) {
+      const argKey = SERVICE_KEY.exec(line);
+      const argName = argKey?.[1] ?? argKey?.[2] ?? argKey?.[3];
+      if (argName) ensure(service).args.push(argName);
+      continue;
+    }
+    argsIndent = -1;
+    const ctxMatch = CONTEXT_KEY.exec(line);
+    if (ctxMatch) ensure(service).context = ctxMatch[1].trim().replace(/^["']|["']$/g, "");
+    const dfMatch = DOCKERFILE_KEY.exec(line);
+    if (dfMatch) ensure(service).dockerfile = dfMatch[1].trim().replace(/^["']|["']$/g, "");
+    const targetMatch = TARGET_KEY.exec(line);
+    if (targetMatch) {
+      const target = targetMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (target) ensure(service).target = target;
+    }
+    if (ARGS_KEY.test(line) && !ARGS_KEY.exec(line)?.[1]?.trim()) {
+      argsIndent = indent;
+    }
+  }
+  return [...specs.values()];
+}
+
+/** Returns error messages for any `build.target` stage that does not exist in its Dockerfile. */
+export function missingBuildTargetErrors(
+  dir: string,
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): string[] {
+  const candidates = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"];
+  const errors: string[] = [];
+  for (const file of candidates) {
+    const compose = readFile(join(dir, file));
+    if (!compose) continue;
+    for (const spec of parseComposeBuildSpecs(compose)) {
+      if (!spec.target) continue;
+      const dfPath = join(dir, spec.context, spec.dockerfile);
+      const dfText = readFile(dfPath);
+      if (dfText === null) continue;
+      const stagePattern = new RegExp(
+        `^\\s*FROM\\s+[^\\n]+?\\s+AS\\s+${spec.target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
+        "im",
+      );
+      if (!stagePattern.test(dfText)) {
+        errors.push(
+          `service "${spec.service}" build.target "${spec.target}" not found in ${spec.dockerfile}`,
+        );
+      }
+    }
+    break;
+  }
+  return errors;
+}
+
+/** Coverage findings for `build.target` (dropped) and `build.args` (translated) (#612). */
+export function buildTargetAndArgsFindings(
+  dir: string,
+  files: string[],
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): { dropped: CoverageFinding[]; byDesign: CoverageFinding[] } {
+  const dropped: CoverageFinding[] = [];
+  const byDesign: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    for (const spec of parseComposeBuildSpecs(text)) {
+      if (spec.target) {
+        const label = `build.target "${spec.target}" for ${spec.service} is not carried over; Flisk builds the default Dockerfile stage`;
+        if (!seen.has(label)) {
+          seen.add(label);
+          dropped.push({ label, anchor: "cov-build-target" });
+        }
+      }
+      if (spec.args.length > 0) {
+        const label = `build.args for ${spec.service} (${spec.args.join(", ")}) are written to service.json buildArgs`;
+        if (!seen.has(label)) {
+          seen.add(label);
+          byDesign.push({ label, anchor: "cov-build-args" });
+        }
+      }
+    }
+  }
+  return { dropped, byDesign };
+}
+
+const ENVIRONMENT_FIELD = /^\s*environment\s*:\s*(.*)$/;
+const ENV_DEFAULT_VAR = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-|-|:\?|\?)[^}]*\}/g;
+const BARE_ENV_VAR = /(^|[^$])\$([A-Za-z_][A-Za-z0-9_]*)/g;
+
+/**
+ * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
+ * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
+ */
+export function envInterpolationFindings(
+  dir: string,
+  files: string[],
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): { dropped: CoverageFinding[]; approximated: CoverageFinding[] } {
+  const dropped: CoverageFinding[] = [];
+  const approximated: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  const add = (bucket: CoverageFinding[], label: string) => {
+    if (seen.has(label)) return;
+    seen.add(label);
+    bucket.push({ label, anchor: "cov-env-interpolation" });
+  };
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let envIndent = -1;
+    let service = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        envIndent = -1;
+        service = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        envIndent = -1;
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent === fieldIndent) {
+        envIndent =
+          ENVIRONMENT_FIELD.test(line) && !ENVIRONMENT_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
+        continue;
+      }
+      if (envIndent < 0 || indent <= envIndent) continue;
+      for (const match of line.matchAll(ENV_DEFAULT_VAR)) {
+        add(
+          dropped,
+          `env interpolation default for ${match[1]} in ${service} is not carried over; ${match[1]} reads from .env without a fallback (optional/with-default)`,
+        );
+      }
+      for (const match of line.matchAll(BARE_ENV_VAR)) {
+        add(
+          approximated,
+          `env in ${service} reads bare $${match[2]} from the project .env; add ${match[2]} there`,
+        );
+      }
+    }
+  }
+  return { dropped, approximated };
+}
+
+const CACHE_FROM_FIELD = /^\s*cache_from\s*:\s*(.*)$/;
+
+/** Services in a Compose file that declare `build.cache_from`, which the importer drops. */
+export function composeBuildCacheFromServices(composeText: string): string[] {
+  const services: string[] = [];
+  let inServices = false;
+  let serviceIndent = -1;
+  let fieldIndent = -1;
+  let buildIndent = -1;
+  let service = "";
+  for (const rawLine of composeText.split("\n")) {
+    const line = stripYamlComment(rawLine).trimEnd();
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inServices = SERVICES_KEY.test(line);
+      serviceIndent = -1;
+      fieldIndent = -1;
+      buildIndent = -1;
+      service = "";
+      continue;
+    }
+    if (!inServices) continue;
+    if (serviceIndent === -1) serviceIndent = indent;
+    if (indent === serviceIndent) {
+      const key = SERVICE_KEY.exec(line);
+      service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+      fieldIndent = -1;
+      buildIndent = -1;
+      continue;
+    }
+    if (!service) continue;
+    if (fieldIndent === -1) fieldIndent = indent;
+    if (indent === fieldIndent) {
+      buildIndent = BUILD_KEY.test(line) && !BUILD_KEY.exec(line)?.[1]?.trim() ? indent : -1;
+      continue;
+    }
+    if (buildIndent >= 0 && indent > buildIndent && CACHE_FROM_FIELD.test(line)) {
+      if (!services.includes(service)) services.push(service);
+    }
+  }
+  return services;
+}
+
+/** Dropped findings for `build.cache_from` keys that `flisk-import` omits without a note. */
+export function buildCacheFromFindings(
+  dir: string,
+  files: string[],
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    for (const service of composeBuildCacheFromServices(text)) {
+      const label = `build.cache_from for ${service} is not carried over; the imported build will not use those cache sources`;
+      if (seen.has(label)) continue;
+      seen.add(label);
+      findings.push({ label, anchor: "cov-build-cache-from" });
+    }
+  }
+  return findings;
+}
 
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.

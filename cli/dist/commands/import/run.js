@@ -17,7 +17,7 @@ import { buildForwardedImportArgs, importInvocation, TILTFILE_IMPORTER } from ".
 import { parseImportPlan } from "./plan.js";
 import { syncImportedPortRanges } from "./port-ranges.js";
 import { skippedImportSources, skippedSourcesNotice, } from "./skipped-sources.js";
-import { formatCoverageBlock, importCoverageSummary, importedFiles } from "./summary.js";
+import { formatCoverageBlock, importCoverageSummary, importedFiles, missingBuildTargetErrors, missingComposeIncludeTargets, } from "./summary.js";
 import { checkCoreVersion } from "./version-gate.js";
 /**
  * Secures the `.env` the importer is about to write (#120) before the child starts: an existing
@@ -413,6 +413,17 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
             if (dirCheck.status === "error") {
                 throw new JsonCommandError("IMPORT_FAILED", dirCheck.message, [dirCheck.suggestion], 1);
             }
+            const targetDir = importDirArg(effectiveArgs);
+            if (targetDir) {
+                const missingIncludes = missingComposeIncludeTargets(targetDir);
+                if (missingIncludes.length > 0) {
+                    throw new JsonCommandError("IMPORT_FAILED", `Compose include target not found: ${missingIncludes.join(", ")}`, ["Create the included Compose file(s) or remove the missing include entries."], 1);
+                }
+                const targetErrors = missingBuildTargetErrors(targetDir);
+                if (targetErrors.length > 0) {
+                    throw new JsonCommandError("IMPORT_FAILED", targetErrors.join("; "), ["Use a stage name defined with `FROM ... AS <target>` in the Dockerfile."], 1);
+                }
+            }
             // Without a terminal the importer cannot ask, so --json writes without a prompt, like --yes.
             const forwardedArgs = buildForwardedImportArgs(effectiveArgs, { ...options, yes: true });
             const run = await runImportCaptured(forwardedArgs);
@@ -454,6 +465,21 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         new FliskError(dirCheck.message, [dirCheck.suggestion]).display();
         process.exitCode = 1;
         return;
+    }
+    const targetDir = importDirArg(effectiveArgs);
+    if (targetDir) {
+        const missingIncludes = missingComposeIncludeTargets(targetDir);
+        if (missingIncludes.length > 0) {
+            console.error(`Error: Compose include target not found: ${missingIncludes.join(", ")}`);
+            process.exitCode = 1;
+            return;
+        }
+        const targetErrors = missingBuildTargetErrors(targetDir);
+        if (targetErrors.length > 0) {
+            console.error(`Error: ${targetErrors.join("; ")}`);
+            process.exitCode = 1;
+            return;
+        }
     }
     const forwardedArgs = buildForwardedImportArgs(effectiveArgs, options);
     const refusal = nonInteractiveRefusal(forwardedArgs, commandName);

@@ -269,9 +269,7 @@ export async function runNativeDemo(input: NativeDemoInput): Promise<number> {
   }
   if (!canWriteNativeDemo(destination)) {
     console.error(chalk.yellow(`${destination} already exists and is not a Flisk demo folder.`));
-    console.error(
-      chalk.gray("  Remove it, or use --project <dir> to put the demo somewhere else."),
-    );
+    console.error(chalk.gray("  Remove it, or use --dir <path> to put the demo somewhere else."));
     return 1;
   }
   console.error(
@@ -309,7 +307,7 @@ export async function runNativeDemo(input: NativeDemoInput): Promise<number> {
   } catch (error) {
     stage.fail(
       error instanceof Error ? error.message : String(error),
-      "Free a port between 3000 and 4100, or use --project <dir> in a folder you can write to.",
+      "Free a port between 3000 and 4100, or use --dir <path> in a folder you can write to.",
     );
     stage.stop();
     return 1;

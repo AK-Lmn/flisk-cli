@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
 import { collectSidecarDependents, isGeneratedComposeContainer, parseEnabledTiltResourceNames, restartContainer, } from "../utils/container-restart.js";
@@ -145,7 +145,7 @@ export const restartCommand = addProjectOption(new Command("restart"), "restart"
     .argument("[resource]", "Name of the resource (service) to restart (local-process projects: omit it to restart every service)")
     .option("--port <n>", "Tilt UI port (default: TILT_PORT or 10350)")
     .option("--rebuild", "Rebuild the image through Tilt instead of restarting the container", false)
-    .option("--wait <seconds>", "Local processes: how long to wait for the service to be ready again (0: return once the restart has begun)", "60")
+    .addOption(new Option("--wait <seconds>", "Local processes: how long to wait for the service to be ready again (0: return once the restart has begun)").default(60))
     .option("--json", "Output one JSON object and exit", false)
     .addHelpText("after", "\nExamples:\n  flisk restart orders-api\n  flisk restart orders-api --json\n  flisk restart orders-api --rebuild" +
     "\n  flisk restart             (local-process project: restart every service)" +

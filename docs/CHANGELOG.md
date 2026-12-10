@@ -10,6 +10,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk resources --type <invalid>` now exits with code `2` and emits `errors[0].code === "USAGE"` in `--json` mode instead of `COMMAND_FAILED` (#701).
 - `flisk doctor --json` now normalizes all non-skipped warning checks (`isWarning: true`) to `didPass: true` and documents this in `docs/reference/machine-readable-cli.md` (#697).
 - `flisk --help` Quick start now numbers steps `1.`–`4.` with aligned command columns, moves `flisk create` to the alternative row below step 4, and uses the non-interactive `flisk stack my-stack --resources api web` form for step 3 (#710).
+- `flisk project --check` (and `--json`) now fails with exit 1 and reports skipped invalid `service.json` files instead of reporting `Project configuration is valid` (#708).
 - `flisk status --tilt` in a local-process project now prints `Tilt does not apply: this project runs local processes.` in text output and includes `data.tiltNote` in `--json` instead of silently ignoring `--tilt` or querying Tilt (#645).
 - `flisk doctor` "Fix first" (`rankDoctorFixes`) now includes failing `Local service dependencies` and `Service commands` checks using their `fix` commands, ranking them ahead of advisory warnings like `Flisk installs` (#714).
 - `flisk status` text output now lists each discovered resource (with its URL when present and `unknown` state) above the "no Tilt answers" hint when no Tilt is running (#706).

@@ -14,6 +14,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk import` now reports `build.dockerfile_inline is not imported; extract the inline contents into a Dockerfile and reference it with build.dockerfile` instead of claiming `Dockerfile "Dockerfile" not found` when a Compose service uses `build.dockerfile_inline` (#639).
 - `flisk wait --timeout` and `flisk logs --tail` now print unquoted numeric defaults (`(default: 1800)` and `(default: 200)`) in `--help` output (#702).
 - `flisk resource --feature prisma` is now gated to Bun backends like `--feature drizzle`, rejecting Python backends, frontends, and workers before scaffolding (#622).
+- `flisk import` now reports `depends_on` `service_completed_successfully` conditions in its coverage summary (`text` and `--json`) (#606).
 - `flisk import` now reports dropped top-level `name`, per-service `profiles`, and `include` directives, and fails when a Compose `include` target file is missing (#641).
 - `flisk import` now reports dropped `${VAR:-default}` interpolation fallbacks and bare `$VAR` `.env` dependencies in its coverage summary (`text` and `--json`) (#640).
 - `flisk import` now reports `build.cache_from` in its dropped coverage findings (text and `--json`) when a Compose service declares build cache sources (#638).

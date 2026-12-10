@@ -32,6 +32,7 @@ const FEATURE_ANCHORS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^restart not set for /, "cov-no-restart"],
   [/host port ranges are not supported/, "cov-port-ranges"],
   [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
+  [/depends_on condition /, "cov-depends-on-condition"],
   [/^top-level name /, "cov-top-level-name"],
   [/^profiles for /, "cov-profiles"],
   [/^include is not supported/, "cov-include"],
@@ -258,6 +259,7 @@ export function importCoverageSummary(
   if (finding) coverage.approximated.unshift(finding);
   coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
   coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
+  coverage.approximated.push(...dependsOnConditionFindings(options.dir, files, options.readFile));
   const buildTargetAndArgs = buildTargetAndArgsFindings(options.dir, files, options.readFile);
   const envFindings = envInterpolationFindings(options.dir, files, options.readFile);
   coverage.dropped.push(
@@ -304,6 +306,84 @@ export function portRangeFindings(
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
+const DEPENDS_ON_FIELD = /^\s*depends_on\s*:\s*(.*)$/;
+const CONDITION_FIELD = /^\s*condition\s*:\s*(.*)$/;
+
+/** Reports `depends_on` conditions like `service_completed_successfully` that Flisk downgrades (#606). */
+export function dependsOnConditionFindings(
+  dir: string,
+  files: string[],
+  readFile: (path: string) => string | null = (path) =>
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
+): CoverageFinding[] {
+  const findings: CoverageFinding[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const text = readFile(join(dir, file));
+    if (!text) continue;
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let dependsIndent = -1;
+    let depIndent = -1;
+    let service = "";
+    let dep = "";
+    for (const rawLine of text.split("\n")) {
+      const line = stripYamlComment(rawLine).trimEnd();
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent === 0) {
+        inServices = SERVICES_KEY.test(line);
+        serviceIndent = -1;
+        fieldIndent = -1;
+        dependsIndent = -1;
+        depIndent = -1;
+        service = "";
+        dep = "";
+        continue;
+      }
+      if (!inServices) continue;
+      if (serviceIndent === -1) serviceIndent = indent;
+      if (indent === serviceIndent) {
+        const key = SERVICE_KEY.exec(line);
+        service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+        fieldIndent = -1;
+        dependsIndent = -1;
+        depIndent = -1;
+        dep = "";
+        continue;
+      }
+      if (!service) continue;
+      if (fieldIndent === -1) fieldIndent = indent;
+      if (indent === fieldIndent) {
+        dependsIndent =
+          DEPENDS_ON_FIELD.test(line) && !DEPENDS_ON_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
+        depIndent = -1;
+        dep = "";
+        continue;
+      }
+      if (dependsIndent < 0 || indent <= dependsIndent) continue;
+      if (depIndent === -1 || indent === depIndent) {
+        depIndent = indent;
+        const depKey = SERVICE_KEY.exec(line);
+        dep = depKey ? (depKey[1] ?? depKey[2] ?? depKey[3] ?? "") : "";
+        continue;
+      }
+      if (!dep) continue;
+      const condMatch = CONDITION_FIELD.exec(line);
+      if (!condMatch) continue;
+      const condition = condMatch[1].trim().replace(/^["']|["']$/g, "");
+      if (condition === "service_completed_successfully") {
+        const label = `depends_on condition "${condition}" on ${dep} for ${service} is not carried over; ${service} waits only for ${dep} to start`;
+        if (!seen.has(label)) {
+          seen.add(label);
+          findings.push({ label, anchor: "cov-depends-on-condition" });
+        }
+      }
+    }
+  }
+  return findings;
+}
 const TOP_NAME_FIELD = /^name\s*:\s*(.+)$/;
 const INCLUDE_KEY = /^include\s*:\s*(.*)$/;
 const PROFILES_FIELD = /^\s*profiles\s*:\s*(.*)$/;

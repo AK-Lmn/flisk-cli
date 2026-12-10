@@ -44,6 +44,8 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  * finding, because the plan never mentions the range.
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/** Reports `depends_on` conditions like `service_completed_successfully` that Flisk downgrades (#606). */
+export declare function dependsOnConditionFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /** Extracts top-level `include:` file paths from a Compose file. */
 export declare function composeIncludeTargets(composeText: string): string[];
 /** Returns any `include:` targets in the root Compose file that do not exist on disk. */

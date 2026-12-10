@@ -562,6 +562,50 @@ describe("import coverage summary reports name, profiles, and include (#641)", (
   });
 });
 
+describe("import coverage summary reports depends_on conditions (#606)", () => {
+  it("reports service_completed_successfully and restart: no together", () => {
+    const compose = [
+      "services:",
+      "  db:",
+      "    image: postgres:16",
+      "  migrate:",
+      "    image: postgres:16",
+      '    command: ["sh", "-c", "echo migrate"]',
+      "    depends_on:",
+      "      db:",
+      "        condition: service_healthy",
+      '    restart: "no"',
+      "  api:",
+      "    image: nginx",
+      "    depends_on:",
+      "      migrate:",
+      "        condition: service_completed_successfully",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  db  (service)",
+      "  migrate  (service)",
+      "    depends:   db",
+      "  api  (service)",
+      "    depends:   migrate",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.approximated).toContainEqual({
+      label:
+        'depends_on condition "service_completed_successfully" on migrate for api is not carried over; api waits only for migrate to start',
+      anchor: "cov-depends-on-condition",
+    });
+    expect(coverage.byDesign).toContainEqual({
+      label: 'restart "no" for migrate is not carried over; Flisk restarts services unless-stopped',
+      anchor: "cov-no-restart",
+    });
+  });
+});
+
 describe("import coverage summary reports build.target and build.args (#612)", () => {
   it("reports dropped build.target and records build.args", () => {
     const compose = [

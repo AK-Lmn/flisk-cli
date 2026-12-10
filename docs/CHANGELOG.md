@@ -8,6 +8,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `unknownResourceSuggestions` now lists `Resources:` in alphabetical (`byCodeUnit`) order across `logs`, `restart`, and `run`, matching `flisk resources` and `flisk status` (#711).
 - Argument and usage errors in `flisk resources|networks|urls|traefik|projects|info|eject <extra>`, `flisk run <service>` (missing `-- <command>`), `flisk completion <unknown-shell>` (or a shell argument that conflicts with `--shell`), and `flisk tool add <unknown-tool>` now exit with code `2` instead of `1` (#699).
 - `flisk resources --type <invalid>` now exits with code `2` and emits `errors[0].code === "USAGE"` in `--json` mode instead of `COMMAND_FAILED` (#701).
+- `flisk doctor --json` now normalizes all non-skipped warning checks (`isWarning: true`) to `didPass: true` and documents this in `docs/reference/machine-readable-cli.md` (#697).
 - `flisk status --tilt` in a local-process project now prints `Tilt does not apply: this project runs local processes.` in text output and includes `data.tiltNote` in `--json` instead of silently ignoring `--tilt` or querying Tilt (#645).
 - `flisk doctor` "Fix first" (`rankDoctorFixes`) now includes failing `Local service dependencies` and `Service commands` checks using their `fix` commands, ranking them ahead of advisory warnings like `Flisk installs` (#714).
 - `flisk status` text output now lists each discovered resource (with its URL when present and `unknown` state) above the "no Tilt answers" hint when no Tilt is running (#706).

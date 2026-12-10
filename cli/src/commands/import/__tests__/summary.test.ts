@@ -595,3 +595,65 @@ describe("import coverage summary reports build.target and build.args (#612)", (
     });
   });
 });
+
+describe("import coverage summary reports dropped build.cache_from (#638)", () => {
+  it("names services whose build.cache_from is dropped", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    build:",
+      "      context: .",
+      '      cache_from: ["nginx:alpine"]',
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "    build:     ./ with Dockerfile",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label:
+        "build.cache_from for api is not carried over; the imported build will not use those cache sources",
+      anchor: "cov-build-cache-from",
+    });
+    expect(formatCoverageBlock(coverage)).toContain("build.cache_from for api");
+  });
+});
+
+describe("import coverage summary reports env interpolation defaults and bare $VAR (#640)", () => {
+  it("reports dropped ${VAR:-default} fallbacks and bare $VAR reads from .env", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx",
+      "    environment:",
+      "      A: ${MISSING_A}",
+      "      B: ${MISSING_B:-fallback}",
+      "      C: $MISSING_C",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "    env:       A, B, C (names only)",
+      "    note:      env reads MISSING_A from the project .env; add them there",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label:
+        "env interpolation default for MISSING_B in api is not carried over; MISSING_B reads from .env without a fallback (optional/with-default)",
+      anchor: "cov-env-interpolation",
+    });
+    expect(coverage.approximated).toContainEqual({
+      label: "env in api reads bare $MISSING_C from the project .env; add MISSING_C there",
+      anchor: "cov-env-interpolation",
+    });
+  });
+});

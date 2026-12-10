@@ -44,6 +44,12 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  * finding, because the plan never mentions the range.
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/** Extracts top-level `include:` file paths from a Compose file. */
+export declare function composeIncludeTargets(composeText: string): string[];
+/** Returns any `include:` targets in the root Compose file that do not exist on disk. */
+export declare function missingComposeIncludeTargets(dir: string, exists?: (path: string) => boolean, readFile?: (path: string) => string | null): string[];
+/** Reports dropped top-level `name`, `include`, and per-service `profiles` (#641). */
+export declare function composeStructureFindings(dir: string, files: string[], importerStdout: string, readFile?: (path: string) => string | null): CoverageFinding[];
 interface BuildSpec {
     service: string;
     context: string;
@@ -60,6 +66,18 @@ export declare function buildTargetAndArgsFindings(dir: string, files: string[],
     dropped: CoverageFinding[];
     byDesign: CoverageFinding[];
 };
+/**
+ * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
+ * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
+ */
+export declare function envInterpolationFindings(dir: string, files: string[], readFile?: (path: string) => string | null): {
+    dropped: CoverageFinding[];
+    approximated: CoverageFinding[];
+};
+/** Services in a Compose file that declare `build.cache_from`, which the importer drops. */
+export declare function composeBuildCacheFromServices(composeText: string): string[];
+/** Dropped findings for `build.cache_from` keys that `flisk-import` omits without a note. */
+export declare function buildCacheFromFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`

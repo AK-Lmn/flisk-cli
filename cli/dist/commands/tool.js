@@ -20,8 +20,8 @@ import { runJsonCommand } from "../utils/json-command.js";
 import { createMachineEnvelope } from "../utils/machine-output.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
-import { addProjectOption } from "../utils/project-resolution.js";
 import { readProjectNameOrUndefined } from "../utils/project-reader.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { discoverResourcesWithProblems } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import { addableToolIds, findTool, manualSteps, rejectedToolIds, resourceArgs, TOOL_CATALOG, } from "../utils/tool-catalog.js";
@@ -311,9 +311,9 @@ const toolAddCommand = addYesOption(new Command("add"))
         }
         else {
             console.error(message);
-            listTools({});
+            console.error("Run `flisk tool list` to see available tools, or `flisk tool add --help`.");
         }
-        process.exitCode = 1;
+        process.exitCode = 2;
         return;
     }
     if (options.json) {

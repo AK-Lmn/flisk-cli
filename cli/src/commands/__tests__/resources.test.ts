@@ -92,13 +92,13 @@ describe("resources command", () => {
   }
 
   /** Runs `flisk resources` in-process and expects it to exit 1 with an error. */
-  async function expectResourcesExit(args: string[]): Promise<void> {
+  async function expectResourcesExit(args: string[], expectedExit = 1): Promise<void> {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { exit } = captureExit();
     await expect(
       resourcesCommand.parseAsync(["node", "flisk", ...args], { from: "node" }),
     ).rejects.toThrow();
-    expect(exit).toHaveBeenCalledWith(1);
+    expect(exit).toHaveBeenCalledWith(expectedExit);
   }
 
   it("rejects when not in a Flisk project", async () => {
@@ -139,7 +139,7 @@ describe("resources command", () => {
 
   it("rejects invalid resource type with error", async () => {
     setupProject([]);
-    await expectResourcesExit(["--type", "invalid-type"]);
+    await expectResourcesExit(["--type", "invalid-type"], 2);
   });
 
   it.each([...RESOURCE_CREATE_TYPE_VALUES, "sdk", "byo"])(
@@ -429,6 +429,26 @@ describe("resources command", () => {
     const output = await runResourcesText(["--type", "frontend"]);
     expect(output).toContain("web");
     expect(output).not.toContain("orders");
+  });
+
+  it("rejects invalid --type with USAGE and exit code 2 (#701)", async () => {
+    setupProject([]);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const exit = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
+      throw new Error(`EXIT:${code}`);
+    }) as never);
+    try {
+      await expect(runResourcesText(["--type", "nope", "--json"])).rejects.toThrow("EXIT:2");
+      const parsed = JSON.parse(String(log.mock.calls.at(-1)?.[0] ?? "{}")) as {
+        errors: Array<{ code: string }>;
+      };
+      expect(parsed.errors[0]?.code).toBe("USAGE");
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+      log.mockRestore();
+    }
   });
 });
 

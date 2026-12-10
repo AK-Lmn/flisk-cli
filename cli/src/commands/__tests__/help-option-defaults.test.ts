@@ -85,3 +85,25 @@ it.each([
   expect(opt, `${name} missing --project`).toBeDefined();
   expect(opt?.description).toContain("Use the Flisk project in this folder");
 });
+
+it("no command prints a quoted numeric default in help output", () => {
+  const offenders: string[] = [];
+  for (const command of collectCommands(createProgram())) {
+    const help = command.helpInformation();
+    const match = help.match(/\(default:\s*"\d+"\)/);
+    if (match) offenders.push(`${commandPath(command)}: ${match[0]}`);
+  }
+  expect(offenders).toEqual([]);
+});
+
+it("every --stack option uses -s, --stack <stack> (#725)", () => {
+  const offenders: string[] = [];
+  for (const command of collectCommands(createProgram())) {
+    for (const option of command.options) {
+      if (option.long === "--stack" && option.flags !== "-s, --stack <stack>") {
+        offenders.push(`${commandPath(command)}: ${option.flags}`);
+      }
+    }
+  }
+  expect(offenders).toEqual([]);
+});

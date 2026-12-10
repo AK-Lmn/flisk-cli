@@ -61,6 +61,11 @@ const boardCommand = new Command("board")
     if (isMissingDistribution)
         process.exit(1);
 });
+function displayKitPath(root, file, slash = false) {
+    const rel = path.relative(root, file);
+    const out = rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : file;
+    return slash ? out.split(path.sep).join("/") : out;
+}
 const kitCommand = new Command("kit")
     .description("Write a listing kit for one resource (plugin.json, .mcp.json, server.json, listing.md)")
     .argument("<resource>", "Resource name")
@@ -86,7 +91,7 @@ const kitCommand = new Command("kit")
         const outDir = path.resolve(options.out ?? path.join(root, "distribution", resource.name));
         const didExist = kit.files.some((file) => fs.existsSync(path.join(outDir, file.path)));
         if (options.json) {
-            const reportPath = (file) => (path.relative(root, file) || file).split(path.sep).join("/");
+            const reportPath = (file) => displayKitPath(root, file, true);
             if (options.dryRun) {
                 console.log(JSON.stringify(createMachineEnvelope({
                     resource: resource.name,
@@ -123,7 +128,7 @@ const kitCommand = new Command("kit")
             const written = writeKit(kit, outDir, Boolean(options.force));
             console.log(`Wrote the listing kit for ${resource.name}:`);
             for (const file of written)
-                console.log(`  ${path.relative(root, file) || file}`);
+                console.log(`  ${displayKitPath(root, file)}`);
             console.log("Nothing was submitted. Fill in the REPLACE-ME parts, then submit each listing by hand.");
         }
         for (const warning of kit.warnings)

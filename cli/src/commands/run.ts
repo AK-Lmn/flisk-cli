@@ -96,9 +96,11 @@ export function resolveRunTarget(
   }
   const [file, ...args] = command;
   if (!file) {
-    throw new FliskError("Give the command to run after --.", [
-      `For example: flisk run ${serviceName} -- printenv DATABASE_URL`,
-    ]);
+    throw new FliskError(
+      "Give the command to run after --.",
+      [`For example: flisk run ${serviceName} -- printenv DATABASE_URL`],
+      2,
+    );
   }
 
   if (isNativeService(committed)) {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
 import { projectNeedsContainerFiles } from "../generator/template-engine.js";
-import { addYesOption, attachNoPositionalHint } from "../utils/command-helpers.js";
+import { attachNoPositionalHint } from "../utils/command-helpers.js";
 import { MASTER_CONFIG_FILES } from "../utils/constants.js";
 import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { findRunningFliskProjects } from "../utils/down-cleanup.js";
@@ -158,7 +158,9 @@ async function confirmPrune(
 }
 
 export const projectsCommand = addProjectOption(
-  attachNoPositionalHint(addYesOption(new Command("projects"))),
+  attachNoPositionalHint(
+    new Command("projects").option("-y, --yes", "With --prune: delete without asking", false),
+  ),
   "projects",
 )
   .description(

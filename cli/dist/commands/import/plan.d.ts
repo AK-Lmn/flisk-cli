@@ -52,6 +52,7 @@ export interface ImportPlan {
     skipped: ImportPlanSkip[];
     /** Every path the plan writes: .flisk/project.json plus each created or overwritten service.json. */
     planned: string[];
+    notes?: string[];
 }
 /** The `services`, `skipped` and `planned` fields of `flisk import --json`, parsed from `output`. */
 export declare function parseImportPlan(stdout: string): ImportPlan;

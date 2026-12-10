@@ -9,7 +9,6 @@ import { errorFactories, FliskError, requireProjectRoot } from "../utils/errors.
 import { JsonCommandError } from "../utils/json-command.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
-import { addProjectOption } from "../utils/project-resolution.js";
 import type { RepoDestinationState } from "../utils/project-repos.js";
 import {
   classifyRepoDestination,
@@ -20,6 +19,7 @@ import {
   selectConfiguredRepos,
   validateRepoDir,
 } from "../utils/project-repos.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 
 /** Shared empty-state message when `.flisk/project.json` has no `repos` entries. */
 const NO_REPOS_CONFIGURED_MESSAGE = "No external repositories configured in .flisk/project.json.";

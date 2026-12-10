@@ -63,7 +63,7 @@ export const completionCommand = new Command("completion")
     if (shellArgument !== undefined &&
         options.shell !== undefined &&
         shellArgument.trim().toLowerCase() !== options.shell.trim().toLowerCase()) {
-        new FliskError(`Conflicting shells: argument "${shellArgument}" does not match --shell "${options.shell}".`, ["Pass the shell once, either as the argument or with --shell"]).exit();
+        new FliskError(`Conflicting shells: argument "${shellArgument}" does not match --shell "${options.shell}".`, ["Pass the shell once, either as the argument or with --shell"], 2).exit();
     }
     const requestedShell = options.shell ?? shellArgument;
     const environmentShell = basename(process.env.SHELL ?? "")
@@ -78,7 +78,7 @@ export const completionCommand = new Command("completion")
     }
     if (!SUPPORTED_SHELLS.includes(shell)) {
         showError(`Unsupported shell: ${shell}`, "Supported shells: bash, zsh, fish, powershell");
-        process.exit(1);
+        process.exit(2);
     }
     // The candidates come from the program this command is registered on, so the completions and
     // the CLI always offer the same commands and flags.

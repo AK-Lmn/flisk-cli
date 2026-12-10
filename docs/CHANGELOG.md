@@ -39,6 +39,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk export` rejects `--check` together with `--force` (exit 2 / `USAGE`) before invoking `flisk-export`, and documents the restriction in `flisk export --help` (#627).
 - `flisk resource` rejects `--image` and `--dockerfile` together before writing files or printing a dry-run plan (#603).
 
+- `flisk config edit` behaviour is unchanged (no terminal: hint plus exit 1), and its tests now stub `$EDITOR`/`$VISUAL` empty so the fallback-editor and no-terminal cases are deterministic on hosts (and runners such as npx/npm) that inject an editor, with an explicit unset-editor/no-TTY case (#712).
 - `flisk project --check --config-file <file>` is refused with a message that `--config-file` does not apply to `--check`, instead of ignoring the file and reporting the project on disk as valid. Drop `--check` to create a project from the file, or drop `--config-file` to check the project on disk (#643).
 - `flisk up` holds its low-disk warning until stack and service selection has been validated, so a usage error such as an unknown stack prints first instead of after the warning block; the hard disk failure still stops the run before anything is built (#97).
 - `flisk resource <name> --type bring-your-own --health-path <path>` now checks the path with the service schema's rule before writing anything: `--health-path "bad path"` or a path without a leading slash such as `health` exits 1 with `Try --health-path /health`, and no service.json is written (#628).

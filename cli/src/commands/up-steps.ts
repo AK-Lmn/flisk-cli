@@ -23,6 +23,7 @@ import type {
   MachineError,
   PortOccupant,
 } from "../types/index.js";
+import { DATABASE_RESOURCE_TYPE } from "../types/index.js";
 import {
   CLOUD_AGENT_DOCKER_FIX,
   DEVCONTAINER_DOCKER_FIX,
@@ -653,15 +654,24 @@ export function selectNativeRun(
       );
     }
     const blamed = selection.selected.some(isNativeService) ? selection.selected : committed;
-    const containerNames = blamed
-      .filter((service) => !isNativeService(service))
+    const blockers = blamed.filter(
+      (service) => !isNativeService(service) && !isNativeContainerService(service),
+    );
+    const sharedDatabaseNames = blockers
+      .filter((service) => service.type === DATABASE_RESOURCE_TYPE)
+      .map((service) => service.name);
+    const containerNames = blockers
+      .filter((service) => service.type !== DATABASE_RESOURCE_TYPE)
       .map((service) => service.name);
     // A `comand` hides `command`: the service then reads as a Docker service, so the refusal names the typo.
-    const named = new Set([...mixed, ...containerNames]);
+    const named = new Set([...mixed, ...containerNames, ...sharedDatabaseNames]);
     const typoNotes = serviceManifestTypoNotes(
       committed.filter((service) => named.has(service.name)),
     );
-    fail("MIXED_RUNTIME", formatMixedRuntimeRefusal(mixed, containerNames, typoNotes));
+    fail(
+      "MIXED_RUNTIME",
+      formatMixedRuntimeRefusal(mixed, containerNames, typoNotes, sharedDatabaseNames),
+    );
   }
   // Native path chosen: now read per-machine files. A native stack may still depend on image-based
   // containers (Postgres, Redis); those are not local processes, so their committed runtime config

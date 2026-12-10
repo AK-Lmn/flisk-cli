@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import pkg from "../../../package.json" with { type: "json" };
 import { buildProgram } from "../../boot/program.js";
 import { createTempDir, runFlisk } from "../../test-support/index.js";
-import { listedCommandNames, showDemoHelp, showHelp } from "../help.js";
+import { COMMAND_GROUPS, listedCommandNames, showDemoHelp, showHelp } from "../help.js";
 import { openCommand } from "../open.js";
 import { getRegisteredCommands } from "../registry.js";
 
@@ -86,6 +86,25 @@ describe("flisk --help", () => {
       .filter((name) => !NOT_LISTED.has(name) && !listed.has(name));
 
     expect(missing, "add a row to COMMAND_GROUPS in commands/help.ts").toEqual([]);
+  });
+
+  it("documents every command in the root help with a cheat-sheet heading", () => {
+    const cheatSheet = fs.readFileSync(
+      new URL("../../../../docs/cheat-sheet.md", import.meta.url),
+      "utf8",
+    );
+    const headings = [...cheatSheet.matchAll(/^#{2,6} `flisk ([^`]+)`/gm)].map(
+      ([, command]) => command,
+    );
+    const commands = COMMAND_GROUPS.flatMap((group) =>
+      group.commands.map(({ name }) => name.split(",")[0].trim()),
+    );
+    const missing = commands.filter(
+      (command) =>
+        !headings.some((heading) => heading === command || heading.startsWith(`${command} `)),
+    );
+
+    expect(missing, "add a command heading to docs/cheat-sheet.md").toEqual([]);
   });
 
   it("lists the maintainers command under Utilities", () => {

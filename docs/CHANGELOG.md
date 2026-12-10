@@ -4,8 +4,25 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
-- Argument and usage errors in `flisk resources <extra>`, `flisk run <service>` (missing `-- <command>`), `flisk completion <unknown-shell>`, and `flisk tool add <unknown-tool>` now exit with code `2` instead of `1` (#699).
+- Argument and usage errors in `flisk resources|networks|urls|traefik|projects|info|eject <extra>`, `flisk run <service>` (missing `-- <command>`), `flisk completion <unknown-shell>` (or a shell argument that conflicts with `--shell`), and `flisk tool add <unknown-tool>` now exit with code `2` instead of `1` (#699).
+- `flisk status --tilt` in a local-process project now prints `Tilt does not apply: this project runs local processes.` in text output and includes `data.tiltNote` in `--json` instead of silently ignoring `--tilt` or querying Tilt (#645).
+- `flisk doctor` "Fix first" (`rankDoctorFixes`) now includes failing `Local service dependencies` and `Service commands` checks using their `fix` commands, ranking them ahead of advisory warnings like `Flisk installs` (#714).
+- `flisk status` text output now lists each discovered resource (with its URL when present and `unknown` state) above the "no Tilt answers" hint when no Tilt is running (#706).
+- `flisk up` local-process failure lines no longer repeat the service name prefix when `failure.reason` already begins with `<name>: ` (#715).
+- `flisk resource <existing> --json` now reports `data.resource.action: "unchanged"` instead of `"registered"` when the existing `service.json` is unchanged (#705).
+- `flisk stacks` and `flisk status` now accept `-s, --stack <stack>`, matching `resources`, `networks`, `agent list`, `resource`, and `tool add` (#725).
+- `flisk --version --json` and `flisk -v --json` now emit the same `version` JSON envelope (`{ schemaVersion, data: { version, commit }, errors }`) as `flisk version --json`, and `-v, --version` help text notes `--json` (#724).
+- `flisk projects --help` (and `flisk info --help`) now documents `-y, --yes` as `With --prune: delete without asking`, matching the only path where `--yes` changes behavior (#703).
 - `flisk demo` and one-command starter templates now take their destination folder via `--dir <path>` instead of `--project <dir>`. `--project` is kept as a deprecated alias for `demo` and templates that prints a deprecation note pointing to `--dir <path>`, while `flisk os` now uses the shared `--project <path>` placeholder and wording (`Use the Flisk project in this folder (default: the current project)`) (#726).
+- `flisk import` now reports dropped `build.target` and translated `build.args` in its coverage summary (`text` and `--json`), and fails before writing when a named `build.target` stage is missing from the Dockerfile (#612).
+- `flisk import --json` no longer classifies resolved YAML anchors/aliases (`uses YAML anchors/aliases; values were read after resolution`) under `skipped`; it records them as an informational note and `byDesign` coverage entry (#620).
+- `flisk up` on a local-process project with a shared `database` resource now names the shared database resource as requiring the Docker/Tilt runtime and excludes ready-made `image` containers from the blocker list (#587).
+- `flisk logs --unhealthy` in a local-process project no longer claims "All services are healthy" when another discovered service is stopped or not running; it reports the stopped service names instead (#578).
+- `flisk config enable-infra` now refuses local-process projects instead of writing an unused `optional_infra` flag (#580).
+- `flisk project --check` now runs `checkServicePorts` and `checkDockerfilePorts` and exits 1 (`CONFIG_OUT_OF_SYNC` in `--json` mode) when a service's `service.json` port disagrees with its Dockerfile (#617).
+- `flisk export` rejects `--check` together with `--force` (exit 2 / `USAGE`) before invoking `flisk-export`, and documents the restriction in `flisk export --help` (#627).
+- `flisk resource` rejects `--image` and `--dockerfile` together before writing files or printing a dry-run plan (#603).
+
 - `flisk project --check --config-file <file>` is refused with a message that `--config-file` does not apply to `--check`, instead of ignoring the file and reporting the project on disk as valid. Drop `--check` to create a project from the file, or drop `--config-file` to check the project on disk (#643).
 - `flisk resource <name> --type bring-your-own --health-path <path>` now checks the path with the service schema's rule before writing anything: `--health-path "bad path"` or a path without a leading slash such as `health` exits 1 with `Try --health-path /health`, and no service.json is written (#628).
 - `flisk logs --source build` in a local-process project now fails with `BUILD_LOGS_UNAVAILABLE` (exit 2) explaining that local-process services have no build step, instead of "No log lines yet ... It may not have started". `--source runtime` and Docker/Tilt build logs are unchanged (#626).

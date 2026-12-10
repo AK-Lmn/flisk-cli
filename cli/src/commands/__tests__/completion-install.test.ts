@@ -232,12 +232,12 @@ describe("flisk completion --install and --output", () => {
     expect(profile).toContain("Set-Alias ll Get-ChildItem");
   });
 
-  it("exits with status 1 when --install is given an unsupported shell", async () => {
+  it("exits with status 2 when --install is given an unsupported shell", async () => {
     const { expectExit, exit } = captureExit();
 
     try {
       await expect(runCompletion(["tcsh", "--install"])).rejects.toThrow("process.exit");
-      expectExit(1);
+      expectExit(2);
     } finally {
       exit.mockRestore();
     }

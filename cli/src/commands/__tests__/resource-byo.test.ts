@@ -115,6 +115,32 @@ describe("bring-your-own resource type", () => {
     },
   );
 
+  it.each([[], ["--dry-run"]])(
+    "rejects competing container sources before writing (%j)",
+    (...flags) => {
+      const before = snapshotTree(tempDir);
+      const result = runFlisk(
+        [
+          "resource",
+          "widget",
+          "--type",
+          "byo",
+          "--image",
+          "nginx",
+          "--dockerfile",
+          "Dockerfile",
+          "--yes",
+          ...flags,
+        ],
+        { cwd: tempDir },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("--image");
+      expect(result.stderr).toContain("--dockerfile");
+      expect(snapshotTree(tempDir)).toEqual(before);
+    },
+  );
+
   it("creates a discoverable service.json without scaffolding source", async () => {
     const resourcePath = await createByo();
     const service = JSON.parse(readFileSync(join(resourcePath, "service.json"), "utf-8"));

@@ -79,7 +79,8 @@ vi.mock("../../utils/prompt.js", () => ({
   promptText: mocks.promptText,
   promptMultiSelect: mocks.promptMultiSelect,
 }));
-vi.mock("../../utils/formatting.js", () => ({
+vi.mock("../../utils/formatting.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/formatting.js")>()),
   showCancelled: mocks.showCancelled,
   showCommandHeader: mocks.showCommandHeader,
   showDetail: mocks.showDetail,
@@ -321,6 +322,43 @@ describe("project command action", () => {
     expect(envelope.errors[0].suggestions).toContain(
       `Run \`flisk project --yes --path '${target}'\` to create the missing files`,
     );
+  });
+
+  it("fails --check when a service.json port disagrees with its Dockerfile (#617)", async () => {
+    writeProjectConfig(projectConfig(["main"]));
+    writeMasterConfigs();
+    const svcDir = join(root, "services", "main", "api");
+    mkdirSync(svcDir, { recursive: true });
+    writeFileSync(
+      join(svcDir, "service.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        appName: "api",
+        appType: "backend",
+        stack: "main",
+        port: 4444,
+      }),
+    );
+    writeFileSync(join(svcDir, "Dockerfile"), "FROM oven/bun:1\nEXPOSE 4000\n");
+
+    await expect(runProject({ check: true, force: false, yes: false })).rejects.toMatchObject({
+      code: 1,
+    });
+    let output = "";
+    const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation(((str: string) => {
+      output += str;
+      return true;
+    }) as typeof process.stdout.write);
+    try {
+      await expect(
+        runProject({ json: true, check: true, force: false, yes: false }),
+      ).rejects.toBeInstanceOf(ProcessExit);
+    } finally {
+      writeSpy.mockRestore();
+    }
+    const envelope = JSON.parse(output);
+    expect(envelope.data.valid).toBe(false);
+    expect(envelope.errors[0].code).toBe("CONFIG_OUT_OF_SYNC");
   });
 
   it("clears stale volumes after cloning a template (#3983)", async () => {

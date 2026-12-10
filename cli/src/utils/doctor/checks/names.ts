@@ -140,7 +140,8 @@ export function checkDuplicateResourcePorts(
   }
   // A container frontend is not routed to its port, so it only collides with another local-process service.
   const shared = [...byPort].filter(
-    ([, items]) => items.filter(isRoutedToPort).length > 1 || items.filter(bindsHostPort).length > 1,
+    ([, items]) =>
+      items.filter(isRoutedToPort).length > 1 || items.filter(bindsHostPort).length > 1,
   );
 
   if (shared.length === 0) {

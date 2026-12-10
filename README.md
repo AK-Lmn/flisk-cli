@@ -613,7 +613,7 @@ The commands you will use every day:
 | Report which CLI you ran | Prints the installed version, with build commit and JSON options | [`flisk version`](docs/cheat-sheet.md#flisk-version-alias-v) |
 | Plan an app's listing | Prints the Zachman board, a listing kit or the channel grid from local files | [`flisk distribute`](docs/cheat-sheet.md#flisk-distribute) |
 
-Commands take `--help`, and `--json` prints one JSON object for scripts and agents ([machine-readable output](docs/reference/machine-readable-cli.md)). The same actions are MCP tools through `flisk mcp`. Every command and flag: [cheat sheet](docs/cheat-sheet.md).
+Commands take `--help`, and `--json` prints one JSON object for scripts and agents ([machine-readable output](docs/reference/machine-readable-cli.md)). The same actions are MCP tools through `flisk mcp`. See the [cheat sheet](docs/cheat-sheet.md) for command examples and commonly used flags.
 
 Flisk works with:
 
@@ -836,7 +836,7 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 
 - [Flisk 101: a 13-lab course for beginners](docs/101/README.md)
 - [CLI command cheat sheet](cli/README.md#cheat-sheet)
-- [Mega cheat sheet: every command and flag](docs/cheat-sheet.md)
+- [Mega cheat sheet](docs/cheat-sheet.md) for command examples and commonly used flags
 - [All starters: keys, Docker needs and example commands](docs/starters.md#all-starters)
 - [Documentation index](docs/README.md)
 - [Pilot Flisk on a real repository](docs/adopt-flisk.md)

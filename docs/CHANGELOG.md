@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The CLI cheat sheet now documents `flisk demo`, `flisk tool` and `flisk wait`. A test checks that each command in the root help has a cheat-sheet heading (#723).
 - `flisk status --stack <unknown>` now throws `STACK_NOT_FOUND` via `errorFactories.stackNotFound` with the same message and suggestions as `stacks`, `networks`, `resources`, and `up` (#700).
 - `unknownResourceSuggestions` now lists `Resources:` in alphabetical (`byCodeUnit`) order across `logs`, `restart`, and `run`, matching `flisk resources` and `flisk status` (#711).
 - Argument and usage errors in `flisk resources|networks|urls|traefik|projects|info|eject <extra>`, `flisk run <service>` (missing `-- <command>`), `flisk completion <unknown-shell>` (or a shell argument that conflicts with `--shell`), and `flisk tool add <unknown-tool>` now exit with code `2` instead of `1` (#699).

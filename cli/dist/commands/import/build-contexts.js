@@ -69,7 +69,7 @@ export function findInlineDockerfileServices(dir) {
                 continue;
             const indent = rawLine.length - rawLine.trimStart().length;
             if (!inServices) {
-                if (/^services\s*:\s*$/.test(trimmed)) {
+                if (/^services\s*:$/.test(trimmed)) {
                     inServices = true;
                     servicesIndent = indent;
                 }

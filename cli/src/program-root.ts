@@ -47,7 +47,7 @@ export function createRootProgram(): Command {
     .name("flisk")
     .description("Flisk: local development for multi-service apps, started with one command.")
     .enablePositionalOptions()
-    .version(pkg.version, "-v, --version", "Show the version number")
+    .version(pkg.version, "-v, --version", "Show the version number (honours --json)")
     .option("--verbose", "Show the error details that commands hide", false)
     .option(
       "--template <name>",

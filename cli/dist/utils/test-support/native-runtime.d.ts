@@ -77,6 +77,10 @@ declare const native: {
         persist?: boolean;
     }): Record<string, string>;
     explicitCheckoutName(projectRoot: string, vars: Readonly<Record<string, string | undefined>>): string | undefined;
+    formatNativeFailureLine(failure: {
+        name: string;
+        reason: string;
+    }): string;
     nativeUpPreflight(selected: readonly import("../../index.js").DiscoveredResource[], plan: {
         services: readonly runtime.NativeServicePlan[];
         errors: string[];

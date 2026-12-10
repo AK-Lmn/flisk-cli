@@ -12,6 +12,26 @@ describe("resource module contract", () => {
     expect(CREATABLE_RESOURCE_TYPES.length).toBeGreaterThan(0);
   });
 
+  it("gates --feature prisma to Bun backends like drizzle (#622)", async () => {
+    const root = createTempProject();
+    for (const args of [
+      ["py", "--type", "backend", "--language", "python", "--feature", "prisma", "--dry-run"],
+      ["fe", "--type", "frontend", "--feature", "prisma", "--dry-run"],
+      ["wk", "--type", "worker", "--feature", "prisma", "--dry-run"],
+      ["db", "--type", "database", "--feature", "prisma", "--dry-run"],
+    ]) {
+      const res = await runCommandInProcess(resourceCommand, args, root);
+      expect(res.status).toBe(1);
+    }
+    const bunOk = await runCommandInProcess(
+      resourceCommand,
+      ["api", "--type", "backend", "--feature", "prisma", "--dry-run"],
+      root,
+    );
+    expect(bunOk.status ?? 0).toBe(0);
+    expect(bunOk.stdout).toContain("prisma.config.ts");
+  });
+
   it("splits comma-separated --feature values like space-separated and repeated forms (#623)", async () => {
     const root = createTempProject();
     const comma = await runCommandInProcess(

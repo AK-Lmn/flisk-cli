@@ -1320,7 +1320,7 @@ export function frameworkInventoryReport(options: {
  * service.json, and `would-create` is a `--dry-run` that wrote nothing. `port` is null for an SDK. `discovered` is whether discovery.paths covers `path`, so `flisk up` starts it.
  */
 export interface ResourceReport {
-  action: "created" | "registered" | "would-create";
+  action: "created" | "registered" | "unchanged" | "would-create";
   name: string;
   type: string;
   stack: string;
@@ -2594,7 +2594,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       if (updatedServiceJson) {
         if (registrationUnchanged) {
           if (options.dryRun) return preview();
-          return report("registered");
+          return report("unchanged");
         }
         // Write updated service.json
         plan.text(existingServiceJsonPath, `${JSON.stringify(updatedServiceJson, null, 2)}\n`);

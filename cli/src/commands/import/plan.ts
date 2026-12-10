@@ -50,12 +50,15 @@ export interface ImportPlanSkip {
   processes?: string[];
 }
 
+const RESOLVED_ANCHORS_NOTE = /uses YAML anchors\/aliases; values were read after resolution/i;
+
 /** The plan the importer printed: its services, its skipped sources and the files it will write. */
 export interface ImportPlan {
   services: ImportPlannedService[];
   skipped: ImportPlanSkip[];
   /** Every path the plan writes: .flisk/project.json plus each created or overwritten service.json. */
   planned: string[];
+  notes?: string[];
 }
 
 // `  api  (service, api/)`: two leading spaces, the name, then the kind and an optional directory.
@@ -153,6 +156,7 @@ export function parseImportPlan(stdout: string): ImportPlan {
   const services: ImportPlannedService[] = [];
   const skipped: ImportPlanSkip[] = [];
   const planned: string[] = [];
+  const notes: string[] = [];
   const rejected: { name: string; reason: string }[] = [];
   let current: ImportPlannedService | undefined;
   let inSkips = false;
@@ -170,7 +174,13 @@ export function parseImportPlan(stdout: string): ImportPlan {
       current = undefined;
     } else if (inSkips) {
       const skip = SKIP_LINE.exec(line);
-      if (skip) skipped.push({ source: skip[1], detector: skip[2], reason: skip[3] });
+      if (skip) {
+        if (RESOLVED_ANCHORS_NOTE.test(skip[3])) {
+          notes.push(`${skip[1]} [${skip[2]}]: ${skip[3]}`);
+        } else {
+          skipped.push({ source: skip[1], detector: skip[2], reason: skip[3] });
+        }
+      }
     } else if (notWritten) {
       rejected.push({ name: notWritten[1], reason: notWritten[2] });
       current = undefined;
@@ -201,5 +211,5 @@ export function parseImportPlan(stdout: string): ImportPlan {
       planned.push(service.write.path);
     }
   }
-  return { services, skipped, planned };
+  return { services, skipped, planned, ...(notes.length > 0 ? { notes } : {}) };
 }

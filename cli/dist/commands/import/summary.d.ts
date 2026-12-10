@@ -60,6 +60,14 @@ export declare function buildTargetAndArgsFindings(dir: string, files: string[],
     dropped: CoverageFinding[];
     byDesign: CoverageFinding[];
 };
+/**
+ * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
+ * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
+ */
+export declare function envInterpolationFindings(dir: string, files: string[], readFile?: (path: string) => string | null): {
+    dropped: CoverageFinding[];
+    approximated: CoverageFinding[];
+};
 /** Services in a Compose file that declare `build.cache_from`, which the importer drops. */
 export declare function composeBuildCacheFromServices(composeText: string): string[];
 /** Dropped findings for `build.cache_from` keys that `flisk-import` omits without a note. */

@@ -17,6 +17,10 @@ const FEATURE_ANCHORS = [
     [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
     [/^build\.target /, "cov-build-target"],
     [/^build\.args /, "cov-build-args"],
+    [
+        /env interpolation default for |reads bare \$.* from the project \.env/,
+        "cov-env-interpolation",
+    ],
     [/build\.cache_from/, "cov-build-cache-from"],
     [/it is outside the project\b/, "cov-outside-project"],
 ];
@@ -233,8 +237,10 @@ export function importCoverageSummary(importerStdout, options = {}) {
     coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
     coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
     const buildTargetAndArgs = buildTargetAndArgsFindings(options.dir, files, options.readFile);
-    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir), ...buildTargetAndArgs.dropped, ...buildCacheFromFindings(options.dir, files, options.readFile));
+    const envFindings = envInterpolationFindings(options.dir, files, options.readFile);
+    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir), ...buildTargetAndArgs.dropped, ...envFindings.dropped, ...buildCacheFromFindings(options.dir, files, options.readFile));
     coverage.byDesign.push(...buildTargetAndArgs.byDesign);
+    coverage.approximated.push(...envFindings.approximated);
     return coverage;
 }
 /**
@@ -400,6 +406,77 @@ export function buildTargetAndArgsFindings(dir, files, readFile = (path) => exis
         }
     }
     return { dropped, byDesign };
+}
+const ENVIRONMENT_FIELD = /^\s*environment\s*:\s*(.*)$/;
+const ENV_DEFAULT_VAR = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-|-|:\?|\?)[^}]*\}/g;
+const BARE_ENV_VAR = /(^|[^$])\$([A-Za-z_][A-Za-z0-9_]*)/g;
+/**
+ * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
+ * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
+ */
+export function envInterpolationFindings(dir, files, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
+    const dropped = [];
+    const approximated = [];
+    const seen = new Set();
+    const add = (bucket, label) => {
+        if (seen.has(label))
+            return;
+        seen.add(label);
+        bucket.push({ label, anchor: "cov-env-interpolation" });
+    };
+    for (const file of files) {
+        const text = readFile(join(dir, file));
+        if (!text)
+            continue;
+        let inServices = false;
+        let serviceIndent = -1;
+        let fieldIndent = -1;
+        let envIndent = -1;
+        let service = "";
+        for (const rawLine of text.split("\n")) {
+            const line = stripYamlComment(rawLine).trimEnd();
+            if (!line.trim())
+                continue;
+            const indent = line.length - line.trimStart().length;
+            if (indent === 0) {
+                inServices = SERVICES_KEY.test(line);
+                serviceIndent = -1;
+                fieldIndent = -1;
+                envIndent = -1;
+                service = "";
+                continue;
+            }
+            if (!inServices)
+                continue;
+            if (serviceIndent === -1)
+                serviceIndent = indent;
+            if (indent === serviceIndent) {
+                const key = SERVICE_KEY.exec(line);
+                service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+                fieldIndent = -1;
+                envIndent = -1;
+                continue;
+            }
+            if (!service)
+                continue;
+            if (fieldIndent === -1)
+                fieldIndent = indent;
+            if (indent === fieldIndent) {
+                envIndent =
+                    ENVIRONMENT_FIELD.test(line) && !ENVIRONMENT_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
+                continue;
+            }
+            if (envIndent < 0 || indent <= envIndent)
+                continue;
+            for (const match of line.matchAll(ENV_DEFAULT_VAR)) {
+                add(dropped, `env interpolation default for ${match[1]} in ${service} is not carried over; ${match[1]} reads from .env without a fallback (optional/with-default)`);
+            }
+            for (const match of line.matchAll(BARE_ENV_VAR)) {
+                add(approximated, `env in ${service} reads bare $${match[2]} from the project .env; add ${match[2]} there`);
+            }
+        }
+    }
+    return { dropped, approximated };
 }
 const CACHE_FROM_FIELD = /^\s*cache_from\s*:\s*(.*)$/;
 /** Services in a Compose file that declare `build.cache_from`, which the importer drops. */

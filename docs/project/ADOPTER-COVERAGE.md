@@ -63,6 +63,7 @@ The *Linux amd64 CI* column marks repositories also run on Linux amd64 CI (`nigh
 | `extra_hosts` with a variable address | `container.extraHosts` | 1.4.29 | yes | open-mercato | tested |
 | `ulimits` | `container.ulimits` | 1.4.27 | yes | EDDI | tested |
 | build `args` | `buildArgs` | 1.4.28 | yes | pl_mail | tested |
+| <a id="cov-build-cache-from"></a>`build.cache_from` | none | n/a | dropped with a note | #638 | open |
 | `logging` | `logging` | 1.4.28 | yes | wger | tested |
 | image with `${VAR}` or `${VAR:-d}` | `image` | 1.4.27 | yes | pl_mail | covered |
 | image with `${VAR:?message}` | `image` | 1.4.28 | yes | any-sync | tested |

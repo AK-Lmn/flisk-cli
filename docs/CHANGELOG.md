@@ -14,6 +14,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk import` now reports `build.dockerfile_inline is not imported; extract the inline contents into a Dockerfile and reference it with build.dockerfile` instead of claiming `Dockerfile "Dockerfile" not found` when a Compose service uses `build.dockerfile_inline` (#639).
 - `flisk wait --timeout` and `flisk logs --tail` now print unquoted numeric defaults (`(default: 1800)` and `(default: 200)`) in `--help` output (#702).
 - `flisk resource --feature prisma` is now gated to Bun backends like `--feature drizzle`, rejecting Python backends, frontends, and workers before scaffolding (#622).
+- `flisk import` now reports `build.cache_from` in its dropped coverage findings (text and `--json`) when a Compose service declares build cache sources (#638).
 - `flisk status --tilt` in a local-process project now prints `Tilt does not apply: this project runs local processes.` in text output and includes `data.tiltNote` in `--json` instead of silently ignoring `--tilt` or querying Tilt (#645).
 - `flisk doctor` "Fix first" (`rankDoctorFixes`) now includes failing `Local service dependencies` and `Service commands` checks using their `fix` commands, ranking them ahead of advisory warnings like `Flisk installs` (#714).
 - `flisk status` text output now lists each discovered resource (with its URL when present and `unknown` state) above the "no Tilt answers" hint when no Tilt is running (#706).

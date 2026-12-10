@@ -140,7 +140,7 @@ export async function checkServiceHealth(timeoutMs, ingressPort) {
             message: "No routable services to ping",
         };
     }
-    return summarizeServiceProbes(await pingHealthTargets(targets, timeoutMs));
+    return summarizeServiceProbes(await pingHealthTargets(targets, timeoutMs), ingressPort);
 }
 /**
  * Runs the GET steps of each service's "smoke" block through its public URL. These are the checks `flisk up` already runs, minus the

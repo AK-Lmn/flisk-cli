@@ -193,7 +193,7 @@ export async function checkServiceHealth(
     };
   }
 
-  return summarizeServiceProbes(await pingHealthTargets(targets, timeoutMs));
+  return summarizeServiceProbes(await pingHealthTargets(targets, timeoutMs), ingressPort);
 }
 
 /**

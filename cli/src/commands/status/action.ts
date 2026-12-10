@@ -822,22 +822,27 @@ export async function statusAction(options: StatusActionOptions, command: Comman
         }
       }
     } else if (discovery.resources.length > 0) {
-      // Without a running Tilt, no service state can be read. Say so instead of printing nothing.
+      // Without a running Tilt, no service state can be read. List each service, then print the hint.
       console.log();
       console.log(chalk.bold("Services:"));
+      for (const resource of discovery.resources) {
+        const ports = buildServicePorts(
+          resource,
+          portPlan?.ingressHttp,
+          { gateway: gatewayEnabled, native: nativeProject },
+          envLookup,
+        );
+        const urlPart = ports.url ? ` → ${ports.url}` : "";
+        const usagePart = options.usage
+          ? `  ${chalk.dim(formatServiceUsage(usage?.[resource.name] ?? null, process.platform))}`
+          : "";
+        showDetail(`${resource.name}${urlPart}  unknown${usagePart}`);
+      }
       showDetail(
         foreignTilt
           ? `unknown: the Tilt on port ${tiltPort}${foreignTiltRoot ? ` belongs to ${foreignTiltRoot}` : " runs another project"}, so this project is not running. Start it with: flisk up`
           : `unknown: no Tilt answers on port ${tiltPort}, so nothing is confirmed running. Start with: flisk up`,
       );
-      if (options.usage) {
-        for (const resource of discovery.resources) {
-          showDetail(
-            `${resource.name}: ${formatServiceUsage(usage?.[resource.name] ?? null, process.platform)}`,
-            6,
-          );
-        }
-      }
     }
 
     if (options.tilt && !nativeStates && tiltAvailable && !foreignTilt) {

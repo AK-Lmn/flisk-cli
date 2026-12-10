@@ -26,7 +26,7 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
-                flags: "--stack <name>",
+                flags: "-s, --stack <stack>",
                 description: "Only show this stack",
             },
             {
@@ -872,7 +872,7 @@ export const COMMAND_SPECS = [
                 description: "Hide stack information",
             },
             {
-                flags: "--stack <name>",
+                flags: "-s, --stack <stack>",
                 description: "Only report services in this stack",
             },
             {

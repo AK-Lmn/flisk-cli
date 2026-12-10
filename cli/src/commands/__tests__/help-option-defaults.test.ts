@@ -59,3 +59,29 @@ it.each([createProgram, buildProgram])(
     expect(program.helpInformation()).toMatch(/-v, --version\s+Show the version number/);
   },
 );
+
+it.each([
+  "stacks",
+  "resources",
+  "status",
+  "logs",
+  "networks",
+  "doctor",
+  "up",
+  "down",
+  "open",
+  "run",
+  "resource",
+  "projects",
+  "eject",
+  "agent",
+  "repos",
+  "tool",
+  "distribute",
+])("%s exposes --project <path> with shared wording", (name) => {
+  const command = createProgram().commands.find((entry) => entry.name() === name);
+  expect(command, `missing command ${name}`).toBeDefined();
+  const opt = command?.options.find((entry) => entry.long === "--project");
+  expect(opt, `${name} missing --project`).toBeDefined();
+  expect(opt?.description).toContain("Use the Flisk project in this folder");
+});

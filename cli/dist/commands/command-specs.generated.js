@@ -120,6 +120,10 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+            {
                 flags: "--check",
                 description: "Check if project is properly configured",
                 defaultValue: false,
@@ -579,6 +583,10 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+            {
                 flags: "--dry-run",
                 description: "List the generated files and what would be written, without changing the project",
                 defaultValue: false,
@@ -811,6 +819,10 @@ export const COMMAND_SPECS = [
         allowExcessArguments: false,
         options: [
             {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+            {
                 flags: "--print",
                 description: "Print the frontend URL without opening a browser",
             },
@@ -997,6 +1009,10 @@ export const COMMAND_SPECS = [
                 flags: "-y, --yes",
                 description: "Skip prompts and confirmations; use defaults",
                 defaultValue: false,
+            },
+            {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
             },
             {
                 flags: "-t, --type <type>",
@@ -1297,7 +1313,12 @@ export const COMMAND_SPECS = [
         passThrough: false,
         positionalOptions: false,
         allowExcessArguments: false,
-        options: [],
+        options: [
+            {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+        ],
         arguments: [],
         helpTexts: {
             after: ["\nExamples:\n  flisk tool list\n  flisk tool add\n  flisk tool add react"],
@@ -2026,7 +2047,12 @@ export const COMMAND_SPECS = [
         passThrough: false,
         positionalOptions: false,
         allowExcessArguments: false,
-        options: [],
+        options: [
+            {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+        ],
         arguments: [],
         helpTexts: {
             after: [
@@ -2189,6 +2215,10 @@ export const COMMAND_SPECS = [
         allowExcessArguments: false,
         options: [
             {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+            {
                 flags: "--json",
                 description: "Run without input and print one JSON object with the exit code and the output",
                 defaultValue: false,
@@ -2226,7 +2256,12 @@ export const COMMAND_SPECS = [
         passThrough: false,
         positionalOptions: false,
         allowExcessArguments: false,
-        options: [],
+        options: [
+            {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+        ],
         arguments: [],
         helpTexts: {},
         subcommands: [
@@ -2366,7 +2401,12 @@ export const COMMAND_SPECS = [
         passThrough: false,
         positionalOptions: false,
         allowExcessArguments: false,
-        options: [],
+        options: [
+            {
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
+            },
+        ],
         arguments: [],
         helpTexts: {},
         subcommands: [

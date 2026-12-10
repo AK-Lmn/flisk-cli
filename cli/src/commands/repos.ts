@@ -9,6 +9,7 @@ import { errorFactories, FliskError, requireProjectRoot } from "../utils/errors.
 import { JsonCommandError } from "../utils/json-command.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import type { RepoDestinationState } from "../utils/project-repos.js";
 import {
   classifyRepoDestination,
@@ -54,7 +55,7 @@ function printPlan(plan: RepoClonePlanEntry[]): void {
   }
 }
 
-export const reposCommand = new Command("repos").description(
+export const reposCommand = addProjectOption(new Command("repos"), "repos").description(
   "List or clone the Git repositories configured in .flisk/project.json",
 );
 

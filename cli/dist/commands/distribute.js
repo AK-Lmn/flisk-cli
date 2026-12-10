@@ -13,6 +13,7 @@ import { errorFactories, FliskError, NoResourcesError, runCommand } from "../uti
 import { formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { discoverResourcesFromRoot } from "../utils/services.js";
 function projectRootOrThrow() {
     const root = findProjectRoot();
@@ -236,7 +237,7 @@ const statusSubcommand = new Command("status")
     });
 })
     .addHelpText("after", `\nExamples:\n  flisk distribute status --init --dry-run\n  flisk distribute status --init --merge\n  flisk distribute status --init --reset`);
-export const distributeCommand = new Command("distribute")
+export const distributeCommand = addProjectOption(new Command("distribute"), "distribute")
     .description("How an app gets to its users: board, listing kit and channel status (local files only)")
     .addCommand(boardCommand)
     .addCommand(kitCommand)

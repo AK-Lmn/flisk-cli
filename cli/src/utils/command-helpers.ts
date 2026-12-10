@@ -196,7 +196,7 @@ export function attachNoPositionalHint<T extends Command>(
         : commandName;
       const formatTypedName = (text: string) =>
         text.replaceAll(`flisk ${commandName}`, `flisk ${name}`);
-      const error = new FliskError(formatTypedName(hint), suggestions.map(formatTypedName));
+      const error = new FliskError(formatTypedName(hint), suggestions.map(formatTypedName), 2);
       if (isJsonRequested(command)) {
         const envelope = createMachineEnvelope(null, [
           { code: "USAGE", message: error.message, suggestions: error.suggestions },

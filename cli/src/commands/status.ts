@@ -19,7 +19,6 @@ export const statusCommand = addProjectOption(
   .option("--stacks", "Show stack information", true)
   .option("--no-stacks", "Hide stack information")
   .option("-s, --stack <stack>", "Only report services in this stack")
-  .option("--resources", "Show all discovered resources", false)
   .option("--tilt", "Show Tilt resource status (Docker/Tilt stacks only)", false)
   .option("--no-gateway", "Disable gateway status reporting")
   .option("--unhealthy", "Show only services that are failing or still starting", false)
@@ -27,7 +26,7 @@ export const statusCommand = addProjectOption(
   .option("--usage", "Show CPU, memory and process usage per service", false)
   .addHelpText(
     "after",
-    "\nExamples:\n  flisk status\n  flisk status --resources\n  flisk status --unhealthy\n  flisk status --usage\n  flisk status --json\n  flisk status --strict",
+    "\nExamples:\n  flisk status\n  flisk status --unhealthy\n  flisk status --usage\n  flisk status --json\n  flisk status --strict",
   )
   .action(async (options, command: Command) => {
     await statusAction(options, command);

@@ -59,3 +59,13 @@ it.each([createProgram, buildProgram])(
     expect(program.helpInformation()).toMatch(/-v, --version\s+Show the version number/);
   },
 );
+
+it("no command prints a quoted numeric default in help output", () => {
+  const offenders: string[] = [];
+  for (const command of collectCommands(createProgram())) {
+    const help = command.helpInformation();
+    const match = help.match(/\(default:\s*"\d+"\)/);
+    if (match) offenders.push(`${commandPath(command)}: ${match[0]}`);
+  }
+  expect(offenders).toEqual([]);
+});

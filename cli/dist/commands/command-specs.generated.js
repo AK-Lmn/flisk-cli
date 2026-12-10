@@ -470,7 +470,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--tail <n>",
                 description: "Number of most recent lines to return",
-                defaultValue: "200",
+                defaultValue: 200,
             },
             {
                 flags: "--since <duration>",
@@ -534,7 +534,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--timeout <seconds>",
                 description: "How long to wait before giving up",
-                defaultValue: "1800",
+                defaultValue: 1800,
             },
             {
                 flags: "--json",
@@ -1843,7 +1843,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--docker-probe-timeout <ms>",
                 description: "Hard timeout for the Docker bind-mount probe in milliseconds",
-                defaultValue: "15000",
+                defaultValue: 15000,
             },
             {
                 flags: "--strict",
@@ -1877,7 +1877,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--ping-timeout <ms>",
                 description: "Per-service ping timeout in milliseconds",
-                defaultValue: "5000",
+                defaultValue: 5000,
             },
         ],
         arguments: [],
@@ -2152,7 +2152,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--wait <seconds>",
                 description: "Local processes: how long to wait for the service to be ready again (0: return once the restart has begun)",
-                defaultValue: "60",
+                defaultValue: 60,
             },
             {
                 flags: "--json",

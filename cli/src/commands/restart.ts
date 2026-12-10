@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import type { DiscoveredResource } from "../types/index.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
@@ -224,10 +224,11 @@ export const restartCommand = addProjectOption(new Command("restart"), "restart"
   )
   .option("--port <n>", "Tilt UI port (default: TILT_PORT or 10350)")
   .option("--rebuild", "Rebuild the image through Tilt instead of restarting the container", false)
-  .option(
-    "--wait <seconds>",
-    "Local processes: how long to wait for the service to be ready again (0: return once the restart has begun)",
-    "60",
+  .addOption(
+    new Option(
+      "--wait <seconds>",
+      "Local processes: how long to wait for the service to be ready again (0: return once the restart has begun)",
+    ).default(60),
   )
   .option("--json", "Output one JSON object and exit", false)
   .addHelpText(

@@ -622,24 +622,7 @@ export async function executeImport(
     process.exitCode = 1;
     return;
   }
-  const canCaptureNonInteractive =
-    (forwardedArgs.includes("--dry-run") || forwardedArgs.includes("--yes")) &&
-    !forwardedArgs.includes("--help") &&
-    !forwardedArgs.includes("-h");
-  if (canCaptureNonInteractive) {
-    const run = await runImportCaptured(forwardedArgs);
-    if (run.exitCode !== 0) {
-      const failure = importFailure(run, commandName);
-      new FliskError(failure.message, failure.suggestions).display();
-      process.exitCode = run.exitCode;
-    } else {
-      if (run.stdout) process.stdout.write(run.stdout);
-      if (run.stderr) process.stderr.write(run.stderr);
-      process.exitCode = 0;
-    }
-  } else {
-    process.exitCode = await runImport(forwardedArgs);
-  }
+  process.exitCode = await runImport(forwardedArgs);
   // A partial failure may still have written manifests, so clear whatever the exit code.
   clearDiscoveryCache();
   // The importer reads the root Compose file alone; name the Procfiles it left behind (#5033).

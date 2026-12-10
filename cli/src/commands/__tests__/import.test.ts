@@ -1096,27 +1096,6 @@ describe("flisk import --json stderr contract", () => {
     expect(envelope.data.output).toBe(dryRunReport.trim());
   });
 
-  it("renders dry-run import failures through the shared FliskError format", async () => {
-    mocks.spawn.mockImplementation(
-      fakeSpawn({
-        code: 1,
-        stdout: "",
-        stderr:
-          "Error: No root docker-compose.yml found in /tmp/empty\n  -> Run flisk import in the directory that holds docker-compose.yml\n",
-      }).spawnFn,
-    );
-    const result = await runCommandInProcess(importCommand, ["--dry-run"], createTempDir());
-    mocks.spawn.mockReset();
-    for (const option of ["yes", "force", "dryRun", "json"]) {
-      importCommand.setOptionValue(option, false);
-    }
-    expect(result.stderr).toContain("❌ No root docker-compose.yml found in /tmp/empty");
-    expect(result.stderr).toContain("💡 Suggestions:");
-    expect(result.stderr).toContain(
-      "→ Run flisk import in the directory that holds docker-compose.yml",
-    );
-  });
-
   it("reports build.dockerfile_inline as unsupported instead of missing Dockerfile (#639)", () => {
     const dir = createTempDir();
     fs.writeFileSync(

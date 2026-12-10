@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path, { basename, dirname } from "node:path";
 import { installAgentSkills } from "../../utils/agent-skills.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
+import { FliskError } from "../../utils/errors.js";
 import { ensureGitignore } from "../../utils/file-helpers.js";
 import { discardEmptyEnvFile, secureEnvFileForImport, tightenEnvFileMode, } from "../../utils/generated-secrets.js";
 import { JsonCommandError, runJsonCommand } from "../../utils/json-command.js";
@@ -450,7 +451,7 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         return;
     }
     if (dirCheck.status === "error") {
-        console.error(`Error: ${dirCheck.message}\n  -> ${dirCheck.suggestion}`);
+        new FliskError(dirCheck.message, [dirCheck.suggestion]).display();
         process.exitCode = 1;
         return;
     }
@@ -461,7 +462,27 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         process.exitCode = 1;
         return;
     }
-    process.exitCode = await runImport(forwardedArgs);
+    const canCaptureNonInteractive = (forwardedArgs.includes("--dry-run") || forwardedArgs.includes("--yes")) &&
+        !forwardedArgs.includes("--help") &&
+        !forwardedArgs.includes("-h");
+    if (canCaptureNonInteractive) {
+        const run = await runImportCaptured(forwardedArgs);
+        if (run.exitCode !== 0) {
+            const failure = importFailure(run, commandName);
+            new FliskError(failure.message, failure.suggestions).display();
+            process.exitCode = run.exitCode;
+        }
+        else {
+            if (run.stdout)
+                process.stdout.write(run.stdout);
+            if (run.stderr)
+                process.stderr.write(run.stderr);
+            process.exitCode = 0;
+        }
+    }
+    else {
+        process.exitCode = await runImport(forwardedArgs);
+    }
     // A partial failure may still have written manifests, so clear whatever the exit code.
     clearDiscoveryCache();
     // The importer reads the root Compose file alone; name the Procfiles it left behind (#5033).

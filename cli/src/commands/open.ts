@@ -354,8 +354,9 @@ export async function openFirstFrontend(
     return null;
   }
   if (targets.length === 0) {
-    report(chalk.yellow("This project has no frontend service to open."));
-    report(chalk.gray("Start the stack with `flisk up` and add a frontend with `flisk resource`."));
+    new FliskError("This project has no frontend service to open.", [
+      "Add a frontend with `flisk resource`, then start the stack with `flisk up`.",
+    ]).display();
     return null;
   }
 
@@ -511,7 +512,7 @@ export const openCommand = new Command("open")
           throw new JsonCommandError(
             "NO_FRONTEND",
             "This project has no frontend service to open.",
-            ["Start the stack with `flisk up` and add a frontend with `flisk resource`."],
+            ["Add a frontend with `flisk resource`, then start the stack with `flisk up`."],
           );
         }
         const selected = selectFrontends(targets, resource);

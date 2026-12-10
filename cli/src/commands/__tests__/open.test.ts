@@ -452,4 +452,19 @@ describe("flisk open --print, built CLI", () => {
     expect(failure?.stderr).toContain("s1-web is not part of the running stack.");
     expect(failure?.stderr).toContain("flisk up --force");
   });
+
+  it("renders no-frontend errors with FliskError and suggests adding a frontend before flisk up", async () => {
+    const root = createTempProject();
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.join(" "));
+    });
+    const url = await openFirstFrontend(root);
+    expect(url).toBeNull();
+    const output = errors.join("\n");
+    expect(output).toContain("❌ This project has no frontend service to open.");
+    expect(output).toContain(
+      "Add a frontend with `flisk resource`, then start the stack with `flisk up`.",
+    );
+  });
 });

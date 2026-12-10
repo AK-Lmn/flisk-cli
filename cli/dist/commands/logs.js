@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import { attachNoPositionalHint } from "../utils/command-helpers.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
@@ -19,7 +19,7 @@ import { EnvUnreadableError, envSecretValues, redactLogLines, redactSecrets, red
 import { parseServiceNames } from "../utils/service-names.js";
 import { deriveServiceStates } from "../utils/service-runtime-state.js";
 import { discoverResourcesWithProblems, warnAboutSkippedFiles } from "../utils/services.js";
-import { unhealthyServiceNames } from "../utils/status-groups.js";
+import { hasNoOwnProcess, unhealthyServiceNames, } from "../utils/status-groups.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import { compileLogGrep, DEFAULT_LOG_TAIL, filterLogContent, filterLogLinesSince, filterLogSource, isTiltConnectionFailure, isValidLogContext, isValidLogSource, isValidSince, isValidTail, LOG_SOURCES, MAX_LOG_TAIL, parseTiltLogLines, parseTiltWebviewLogLines, sinceMilliseconds, } from "../utils/tilt-logs.js";
 import { tiltUnreachableMessage } from "../utils/tilt-unreachable-message.js";
@@ -103,7 +103,7 @@ function discoverProjectResources(projectRoot, secrets) {
 export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("logs")), "logs")
     .description("Print a bounded snapshot of recent logs from the running stack")
     .option("-s, --service <names...>", "Only these services (names as in flisk resources)")
-    .option("--tail <n>", "Number of most recent lines to return", String(DEFAULT_LOG_TAIL))
+    .addOption(new Option("--tail <n>", "Number of most recent lines to return").default(DEFAULT_LOG_TAIL))
     .option("--since <duration>", "Only logs newer than this duration, using real event times, for example 30s, 5m, 1h")
     .option("--grep <text>", "Filter log content (plain text; case-insensitive unless the pattern contains uppercase)")
     .option("--context <n>", "Include n lines before and after each match within the same service")
@@ -135,7 +135,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         }
         return showErrorAndExit(message, exitCode);
     };
-    if (!isValidTail(options.tail))
+    if (!isValidTail(String(options.tail)))
         fail("USAGE", `--tail must be an integer from 1 to ${MAX_LOG_TAIL}`, 2);
     if (options.since !== undefined && !isValidSince(options.since)) {
         fail("USAGE", "--since must be a duration such as 30s, 5m or 1h", 2, [
@@ -171,7 +171,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     const tail = Number(options.tail);
     const after = options.after === undefined ? undefined : Number(options.after);
     const services = parseServiceNames(options.service) ?? [];
-    const reportAllHealthy = () => {
+    const reportAllHealthy = (stopped = []) => {
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({
                 services,
@@ -181,9 +181,14 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
                 ...(source ? { source } : {}),
                 lines: [],
                 unhealthy: [],
+                ...(stopped.length > 0 ? { stopped } : {}),
                 nextCursor: after ?? 0,
                 truncated: false,
             })));
+            return;
+        }
+        if (stopped.length > 0) {
+            console.log(`No failing or starting services; stopped (not running): ${stopped.join(", ")}.`);
             return;
         }
         console.log("All services are healthy; nothing to show with --unhealthy.");
@@ -242,6 +247,10 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             if (source === "build") {
                 fail("BUILD_LOGS_UNAVAILABLE", "Build logs are not available: local-process services have no build step. Use --source runtime for what they printed.", 2);
             }
+            // A local-process project has no Tilt daemon, so --port has no effect and should not be silently ignored (#625).
+            if (options.port !== undefined) {
+                fail("USAGE", "--port applies to Docker/Tilt projects; this project runs local processes.", 2);
+            }
             // A local-process project has no Tilt to reach, so an idle run is not a "Tilt not running" error.
             // Report the actual state instead, with a runtime-neutral code and command to start the stack.
             const states = nativeServiceStates(projectRoot, available);
@@ -255,9 +264,15 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             let sinceMs = options.since === undefined ? undefined : sinceMilliseconds(options.since);
             if (options.unhealthy) {
                 const bad = new Set(unhealthyServiceNames(available.map((name) => ({ name })), states));
+                const stopped = selected.filter((name) => {
+                    const state = states?.[name];
+                    return (!bad.has(name) &&
+                        notRunning(state?.status ?? "unknown") &&
+                        !hasNoOwnProcess(resources.find((resource) => resource.name === name) ?? { type: undefined }, state));
+                });
                 selected = selected.filter((name) => bad.has(name));
                 if (selected.length === 0)
-                    return reportAllHealthy();
+                    return reportAllHealthy(stopped);
                 const run = readNativeRunState(projectRoot);
                 // The service logs are appended to across runs: without an explicit --since, only lines written since
                 // this run's supervisor started can explain its state, never lines from an earlier `flisk up` (#5109).

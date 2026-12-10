@@ -5,7 +5,7 @@ import { join } from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
 import { projectNeedsContainerFiles } from "../generator/template-engine.js";
-import { addYesOption, attachNoPositionalHint } from "../utils/command-helpers.js";
+import { attachNoPositionalHint } from "../utils/command-helpers.js";
 import { MASTER_CONFIG_FILES } from "../utils/constants.js";
 import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { findRunningFliskProjects } from "../utils/down-cleanup.js";
@@ -19,6 +19,7 @@ import {
 import { formatBytes, formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { promptConfirm } from "../utils/prompt.js";
 import { discoverResourcesFromRoot } from "../utils/services.js";
 import {
@@ -156,7 +157,12 @@ async function confirmPrune(
   return confirmed;
 }
 
-export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("projects")))
+export const projectsCommand = addProjectOption(
+  attachNoPositionalHint(
+    new Command("projects").option("-y, --yes", "With --prune: delete without asking", false),
+  ),
+  "projects",
+)
   .description(
     "Show project information and configuration status. Outside a project it lists the Flisk projects running on this machine and exits 0. --check exits 1 when there is no project or it is incomplete; with --stale it exits 0 when no stale projects are found",
   )

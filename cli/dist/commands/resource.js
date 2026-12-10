@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { DEFAULT_AGENT_RUNTIME, resolveAgentDurability, resolveAgentRuntime, } from "../agent-runtimes/registry.js";
 import { DEFAULT_BACKEND_FRAMEWORK, listBackendFrameworks, resolveBackendFramework, } from "../backend-frameworks/registry.js";
 import { getBackendIndexTemplate, getDrizzleBackendIndexTemplate, } from "../backend-languages/bun.js";
@@ -29,11 +29,13 @@ import { generateNpmLockfile, LOCKFILE_COMMAND } from "../utils/npm-lockfile.js"
 import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
 import { readProjectJson } from "../utils/project-reader.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { promptSelect, promptText } from "../utils/prompt.js";
 import { getDefaultFeaturesForResourceType, RESOURCE_COMMAND_FEATURES, } from "../utils/resource-features.js";
 import { applyLocalScaffold, isLocalScaffoldType, LOCAL_SCAFFOLD_TYPE_LIST, localFrontendWiring, localResourcePort, unwiredLocalFrontends, } from "../utils/resource-local.js";
 import { ResourceFilePlan } from "../utils/resource-plan.js";
 import { findPortOwner, reserveResourcePort, resourcePortReservation, } from "../utils/resource-port-reservation.js";
+import { FILTER_ONLY_RESOURCE_TYPES, formatCreatableResourceTypes, formatFilterOnlyResourceTypes, formatResourceTypeAliases, resourceTypeValues, } from "../utils/resource-type-list.js";
 import { BASE_PATH_PATTERN, HEALTH_PATH_PATTERN, healthCheckPathOf, isHealthCheckDisabled, SERVICE_MANIFEST_SCHEMA_URL, SERVICE_MANIFEST_SCHEMA_VERSION, } from "../utils/service-manifest.js";
 import { discoverResources, discoverServiceManifestPaths } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
@@ -759,12 +761,20 @@ export function parseResourceType(type) {
             "Put the Dockerfile that runs the migration in the resource directory (or pass its directory with --path)",
         ]);
     }
-    const validTypes = [...RESOURCE_CREATE_TYPE_VALUES, "sdk"];
+    if (FILTER_ONLY_RESOURCE_TYPES.includes(normalized)) {
+        throw new FliskError(`"${type}" is a filter-only resource type: flisk resource cannot create it.`, [
+            `List resources of that type: flisk resources --type ${type}`,
+            `Supported types: ${formatCreatableResourceTypes()}`,
+        ]);
+    }
+    const validTypes = resourceTypeValues("create");
     if (!validTypes.includes(normalized)) {
         const closest = suggestClosest(normalized, validTypes);
         throw new FliskError(`Unknown resource type "${type}". Supported types: ${validTypes.join(", ")}.`, [
             ...(closest ? [`Did you mean "${closest}"?`] : []),
             `Use one of: ${validTypes.join(", ")}`,
+            `Also accepted: ${formatResourceTypeAliases()}`,
+            `Filter-only types (list them with flisk resources --type): ${formatFilterOnlyResourceTypes()}`,
             "Omit --type to create a backend",
         ]);
     }
@@ -1046,10 +1056,10 @@ export function resourceNoInputError(cause, typed, prompt = "stack") {
         `For example: ${example}.`,
     ]);
 }
-export const resourceCommand = addResourceListHint(addYesOption(new Command("resource")))
+export const resourceCommand = addProjectOption(addResourceListHint(addYesOption(new Command("resource"))), "resource")
     .description("Create a new resource (service) from scratch, or register an existing one")
     .argument("[name]", "Resource name (kebab-case)")
-    .option("-t, --type <type>", "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)", DEFAULT_RESOURCE_TYPE)
+    .option("-t, --type <type>", `Resource type: ${formatCreatableResourceTypes()}`, DEFAULT_RESOURCE_TYPE)
     .option("--framework <id>", "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3 (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq; storage minio (default); mail mailpit (default); payment stripe-mock (default)")
     .option("--frameworks", "List registered frameworks for the resource type and exit (--type frontend, --type backend, --type database, --type queue, --type storage, --type mail, --type payment)")
     .option("--language <id>", "Backend language: bun (default), python, go, rust, node")
@@ -1058,7 +1068,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     .option("--resource-path <path>", "Alias for --path (for backward compatibility)")
     .option("--register-existing", "Register an existing resource without creating templates")
     .option("--ddd", "Scaffold DDD (domain-driven design) folders + path aliases (Premium - requires FLISK_LICENSE_KEY)")
-    .option("--dockerfile <path>", "Path to Dockerfile relative to resource dir (for bring-your-own)")
+    .addOption(new Option("--dockerfile <path>", "Path to Dockerfile relative to resource dir (for bring-your-own)").conflicts("image"))
     .option("--health-path <path>", "HTTP health check path (for bring-your-own; inference defaults to /v1/models)", "/health")
     .option("--no-proxy", "Disable the Traefik route (bring-your-own only)")
     .option("--restart <policy>", "Compose restart policy: no, on-failure, unless-stopped, always (bring-your-own only; use no for one-shot jobs)")
@@ -1073,7 +1083,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     .option("--force", "Rename or overwrite an existing resource at the target path", false)
     .option("--dry-run", "Preview the resource and files without writing or reserving a port", false)
     .option("--json", "Print one JSON envelope on stdout; implies --yes", false)
-    .addHelpText("after", "\nExamples:\n  flisk resource api\n  flisk resource api --language python\n  flisk resource jobs --type worker")
+    .addHelpText("after", `\nFilter-only types (cannot be created): ${formatFilterOnlyResourceTypes()}. List them with flisk resources --type <type>.\nBoth commands also accept ${formatResourceTypeAliases()}.\n\nExamples:\n  flisk resource api\n  flisk resource api --language python\n  flisk resource jobs --type worker`)
     .action(async (name, options, command) => {
     // The frontend listing is the historical default; `--type` selects the listing when it is given.
     const isTypeExplicit = command.getOptionValueSource("type") === "cli";
@@ -1110,7 +1120,9 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         };
         if (name)
             assertValid(validateResourceName(name));
-        const requestedFeatures = Array.isArray(options.feature) ? options.feature : [];
+        const requestedFeatures = (Array.isArray(options.feature) ? options.feature : []).flatMap((entry) => String(entry)
+            .split(",")
+            .map((part) => part.trim()));
         const supportedFeatures = RESOURCE_COMMAND_FEATURES;
         const unknownFeatures = requestedFeatures.filter((feature) => !supportedFeatures.includes(feature));
         if (unknownFeatures.length) {
@@ -1603,11 +1615,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
                 "Leave --local out to scaffold the Prisma migrator and Postgres for Docker and Tilt.",
             ]);
         }
-        if (requestedFeatures.includes("drizzle") &&
-            (resourceType !== "backend" || backendLanguage?.createFiles)) {
-            throw new FliskError("--feature drizzle is only supported for Bun backends.", [
-                "Use --type backend without --language, or drop --feature drizzle",
-            ]);
+        for (const feature of ["drizzle", "prisma"]) {
+            if (requestedFeatures.includes(feature) &&
+                (resourceType !== "backend" || backendLanguage?.createFiles)) {
+                throw new FliskError(`--feature ${feature} is only supported for Bun backends.`, [
+                    `Use --type backend without --language, or drop --feature ${feature}`,
+                ]);
+            }
         }
         // Registering an existing inference server without --port keeps the port its service.json already has.
         const existingInferencePort = isInference && !options.port ? previousResourcePort : undefined;
@@ -1948,7 +1962,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             if (registrationUnchanged) {
                 if (options.dryRun)
                     return preview();
-                return report("registered");
+                return report("unchanged");
             }
             // Write updated service.json
             plan.text(existingServiceJsonPath, `${JSON.stringify(updatedServiceJson, null, 2)}\n`);

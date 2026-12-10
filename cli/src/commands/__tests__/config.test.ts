@@ -321,6 +321,15 @@ describe("config regenerate", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Could not find project root");
   });
+
+  it("refuses enable-infra in a local-process project (#580)", async () => {
+    const root = createTempProject({
+      projectJson: { ...projectJson(), runtime: "local" },
+    });
+    const result = await runCommandInProcess(configCommand, ["enable-infra", "monitoring"], root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("local-process project");
+  });
 });
 
 describe("config verify", () => {
@@ -904,6 +913,15 @@ describe("config enable-infra and disable-infra", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Could not find project root");
   });
+
+  it("refuses enable-infra in a local-process project (#580)", async () => {
+    const root = createTempProject({
+      projectJson: { ...projectJson(), runtime: "local" },
+    });
+    const result = await runCommandInProcess(configCommand, ["enable-infra", "monitoring"], root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("local-process project");
+  });
 });
 
 describe("config version gate", () => {
@@ -1111,6 +1129,10 @@ describe("config edit", () => {
   let stdoutTty: PropertyDescriptor | undefined;
 
   beforeEach(() => {
+    // Hermetic editor env (#712): runners such as npx/npm inject EDITOR (notepad.exe on Windows),
+    // which would otherwise leak into the fallback-editor cases below.
+    vi.stubEnv("VISUAL", "");
+    vi.stubEnv("EDITOR", "");
     stdinTty = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
     stdoutTty = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
     Object.defineProperty(process.stdin, "isTTY", { value: true, configurable: true });
@@ -1135,6 +1157,9 @@ describe("config edit", () => {
       "code",
       ["--wait", path.join(root, ".flisk", "project.json")],
       { stdio: "inherit" },
+    );
+    expect(result.stdout).toContain(
+      `Opening ${path.join(root, ".flisk", "project.json")} in code --wait...`,
     );
     expect(result.stdout).toContain("Editor closed.");
   });
@@ -1192,6 +1217,27 @@ describe("config edit", () => {
     expect(result.stderr).toContain(
       "config edit needs a terminal; edit .flisk/project.json directly",
     );
+    expect(result.stdout).not.toContain("Opening");
+    expect(spawnSync).not.toHaveBeenCalled();
+  });
+
+  it("with $EDITOR and $VISUAL unset and no terminal, prints the hint and exits 1 (#712)", async () => {
+    vi.stubEnv("VISUAL", "");
+    vi.stubEnv("EDITOR", "");
+    Object.defineProperty(process.stdin, "isTTY", { value: false, configurable: true });
+    Object.defineProperty(process.stdout, "isTTY", { value: false, configurable: true });
+    const root = createTempProject({ projectJson: projectJson() });
+
+    const result = await runCommandInProcess(configCommand, ["edit"], root);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "config edit needs a terminal; edit .flisk/project.json directly",
+    );
+    expect(result.stderr).toContain(
+      `Edit it in your own editor: ${path.join(root, ".flisk", "project.json")}`,
+    );
+    expect(result.stderr).toContain("flisk config regenerate");
     expect(result.stdout).not.toContain("Opening");
     expect(spawnSync).not.toHaveBeenCalled();
   });

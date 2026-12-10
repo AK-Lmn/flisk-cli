@@ -5,6 +5,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import chalk from "chalk";
 import { areMasterFilesStale, ensureProjectRuntimeAssets, generateMasterConfigs, isTiltfileOrchestration, isVendoredEngineStale, isWrappedTiltfileStale, ProjectConfigNotFoundError, readProjectConfig, verifyMasterConfigs, } from "../generator/template-engine.js";
+import { DATABASE_RESOURCE_TYPE } from "../types/index.js";
 import { CLOUD_AGENT_DOCKER_FIX, DEVCONTAINER_DOCKER_FIX, detectHost, isCloudAgentHost, isContainerHost, WEBCONTAINER_UP_MESSAGE, } from "../utils/agent-host.js";
 import { assertGatewayOptOutIsConfigured, disableDatabaseCapability, isDatabaseCapabilityEnabled, isGatewayEnabled, projectNeedsDatabaseKeys, } from "../utils/capabilities.js";
 import { claimCheckoutHost } from "../utils/checkout-host.js";
@@ -389,13 +390,17 @@ export function selectNativeRun(stackName, only, fail, cwd = process.cwd()) {
             fail("MIXED_RUNTIME", formatImageOnlyRuntimeRefusal(selection.selected.map((service) => service.name), mixed));
         }
         const blamed = selection.selected.some(isNativeService) ? selection.selected : committed;
-        const containerNames = blamed
-            .filter((service) => !isNativeService(service))
+        const blockers = blamed.filter((service) => !isNativeService(service) && !isNativeContainerService(service));
+        const sharedDatabaseNames = blockers
+            .filter((service) => service.type === DATABASE_RESOURCE_TYPE)
+            .map((service) => service.name);
+        const containerNames = blockers
+            .filter((service) => service.type !== DATABASE_RESOURCE_TYPE)
             .map((service) => service.name);
         // A `comand` hides `command`: the service then reads as a Docker service, so the refusal names the typo.
-        const named = new Set([...mixed, ...containerNames]);
+        const named = new Set([...mixed, ...containerNames, ...sharedDatabaseNames]);
         const typoNotes = serviceManifestTypoNotes(committed.filter((service) => named.has(service.name)));
-        fail("MIXED_RUNTIME", formatMixedRuntimeRefusal(mixed, containerNames, typoNotes));
+        fail("MIXED_RUNTIME", formatMixedRuntimeRefusal(mixed, containerNames, typoNotes, sharedDatabaseNames));
     }
     // Native path chosen: now read per-machine files. A native stack may still depend on image-based
     // containers (Postgres, Redis); those are not local processes, so their committed runtime config
@@ -755,16 +760,32 @@ export function createUpRun(stackName, options) {
         },
         guardDisk(isDockerRun) {
             // Before any build or process starts: fail below the hard threshold, warn below the soft one (#3708).
+            // A container warning is held until selection validates the stack (#97): the hard fail still exits
+            // here, but the soft warning must not bury a usage error such as an unknown stack. The native path
+            // already validated its selection before calling this, so it warns immediately.
             if (run.options.dryRun)
                 return;
+            const quiet = run.options.quiet || run.options.json;
             const disk = enforceDiskGuard({
                 vmFreeGib: isDockerRun ? readDockerVmFreeGib() : null,
                 runtime: isDockerRun ? "container" : "native",
                 emit: run.baseEmit,
-                quiet: run.options.quiet || run.options.json,
+                quiet: quiet || isDockerRun,
                 warn: (line) => console.warn(chalk.yellow(line)),
             });
             run.diskWarning = diskWarningField(disk) ?? run.diskWarning;
+            if (isDockerRun && disk.level === "warn" && !quiet) {
+                run.pendingDiskWarning = [
+                    `⚠ ${disk.message}`,
+                    ...(disk.fix ? disk.fix.split("\n").map((line) => `  ${line}`) : []),
+                ];
+            }
+        },
+        flushDiskWarning() {
+            const lines = run.pendingDiskWarning;
+            run.pendingDiskWarning = undefined;
+            for (const line of lines ?? [])
+                console.warn(chalk.yellow(line));
         },
         versionRoot: null,
         hasClonedRepos: false,
@@ -1513,6 +1534,8 @@ export function containerServiceSelection(run) {
     // refused above; a dry run with a repository still pending clone reaches the pending-clone warning instead.
     if (run.noResources)
         refuseNoResources(run);
+    // Selection is valid from here on: a held-back disk warning may print before anything is built (#97).
+    run.flushDiskWarning();
 }
 /**
  * The checkout-host claim, then the "Starting N services" banner with the routed frontend/backend URLs, the

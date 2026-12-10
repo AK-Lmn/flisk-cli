@@ -46,16 +46,19 @@ it("rejects unknown resource features before scaffolding", async () => {
 });
 
 it.each([
-  { args: ["--health-path", "/ready"] },
-  { args: ["--no-proxy"] },
-  { args: ["--image", "nginx"] },
-  { args: ["--dockerfile", "./Dockerfile"] },
-  { args: ["--base-path", "/x"] },
-])("refuses ignored backend flags $args before writing", async ({ args }) => {
+  { args: ["--health-path", "/ready"], types: "bring-your-own or inference" },
+  { args: ["--no-proxy"], types: "bring-your-own or inference" },
+  { args: ["--image", "nginx"], types: "bring-your-own, inference, or an infrastructure preset" },
+  { args: ["--dockerfile", "./Dockerfile"], types: "bring-your-own or inference" },
+  { args: ["--base-path", "/x"], types: "frontend" },
+  { args: ["--restart", "always"], types: "bring-your-own" },
+])("refuses ignored backend flags $args before writing (#611)", async ({ args, types }) => {
   const root = createTempProject({ projectJson: projectJsonFixture("test") });
   const result = await runResource(["api", "--type", "backend", ...args, "--json"], root);
   expect(result.status).toBe(1);
-  expect(JSON.parse(result.stdout).errors[0].message).toContain(`${args[0]} can only be used`);
+  expect(JSON.parse(result.stdout).errors[0].message).toContain(
+    `${args[0]} can only be used with --type ${types}`,
+  );
   expect(existsSync(join(root, "services", "main", "api"))).toBe(false);
 });
 
@@ -456,5 +459,31 @@ describe("existing resource directory with a different appName (#553)", () => {
     expect(
       JSON.parse(readFileSync(join(projectRoot, "site", "service.json"), "utf8")).healthCheckPath,
     ).toBe("/ping");
+  });
+
+  it("reports action unchanged in --json when existing service.json is unchanged (#705)", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "api/service.json": JSON.stringify({
+          appName: "api",
+          name: "api",
+          appType: "backend",
+          stack: "main",
+          port: 4001,
+        }),
+      },
+    });
+    await runResource(
+      ["api", "--type", "backend", "--path", "api", "--stack", "main", "--yes", "--json"],
+      projectRoot,
+    );
+    const res = await runResource(
+      ["api", "--type", "backend", "--path", "api", "--stack", "main", "--yes", "--json"],
+      projectRoot,
+    );
+    expect(res.status, res.stderr).toBeUndefined();
+    const parsed = JSON.parse(res.stdout) as { data: { action: string } };
+    expect(parsed.data.action).toBe("unchanged");
   });
 });

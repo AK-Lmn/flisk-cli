@@ -518,6 +518,40 @@ describe("import coverage summary reports explicit restart policies", () => {
   });
 });
 
+describe("import coverage summary reports build.target and build.args (#612)", () => {
+  it("reports dropped build.target and records build.args", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    build:",
+      "      context: .",
+      "      dockerfile: Dockerfile",
+      "      target: runner",
+      "      args:",
+      "        NODE_ENV: production",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "    build:     ./ with Dockerfile",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toContainEqual({
+      label:
+        'build.target "runner" for api is not carried over; Flisk builds the default Dockerfile stage',
+      anchor: "cov-build-target",
+    });
+    expect(coverage.byDesign).toContainEqual({
+      label: "build.args for api (NODE_ENV) are written to service.json buildArgs",
+      anchor: "cov-build-args",
+    });
+  });
+});
+
 describe("import coverage summary reports dropped build.cache_from (#638)", () => {
   it("names services whose build.cache_from is dropped", () => {
     const compose = [

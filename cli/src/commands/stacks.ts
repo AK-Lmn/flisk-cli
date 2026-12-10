@@ -21,7 +21,7 @@ export const stacksCommand = addProjectOption(
   .argument("[stack]", "Only show this stack (default: all stacks)")
   .option("-v, --verbose", "Show detailed information about each stack", false)
   .option("--services", "Include the list of resources in each stack", false)
-  .option("--stack <name>", "Only show this stack")
+  .option("-s, --stack <stack>", "Only show this stack")
   .option("--json", "Output a versioned JSON stack report", false)
   .addHelpText(
     "after",

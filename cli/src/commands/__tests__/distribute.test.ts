@@ -19,6 +19,7 @@ import {
   createInitialDistribution,
   type DistributionFile,
   distributionWarnings,
+  formatBoard,
   formatStatusGrid,
   readDistributionFile,
   readToolsAndPrompts,
@@ -170,6 +171,29 @@ describe("distribute board", () => {
       text: "Toolradar",
       isMissing: false,
     });
+  });
+
+  it("ignores unknown channels and truncates long values in formatBoard (#544)", () => {
+    const root = project({
+      ...fullDist,
+      apps: {
+        ...fullDist.apps,
+        helper: {
+          ...fullDist.apps.helper,
+          tagline: "x".repeat(220),
+          channels: {
+            ...fullDist.apps.helper?.channels,
+            nope: { status: "live" },
+          },
+        },
+      },
+    });
+    const board = buildBoard(discoverResourcesFromRoot(root), readDistributionFile(root));
+    const planner = board.rows.find((r) => r.perspective === "Planner");
+    expect(planner?.cells.Where.text).not.toContain("nope");
+    const rendered = formatBoard(board);
+    expect(rendered).toContain("…");
+    expect(rendered).not.toContain("x".repeat(220));
   });
 
   it("exits 1 like status when there is no distribution.json, and 0 when there is one", async () => {
@@ -508,6 +532,23 @@ describe("distribute kit", () => {
     expect(out).toContain("flisk distribute kit my-resource --dry-run");
     expect(out).toContain("flisk distribute kit my-resource --out ./listing");
     expect(out).toContain("flisk distribute kit my-resource --force");
+  });
+
+  it("prints an absolute --out path outside the project instead of ../../.. (#540)", async () => {
+    const root = project(fullDist);
+    const outDir = fs.mkdtempSync(path.join(path.dirname(root), "flisk-kit-abs-"));
+    try {
+      await runDistribute(root, ["kit", "helper", "--out", outDir, "--json"]);
+      const envelope = parseEnvelope(logs.join("\n"));
+      const paths = (envelope.data as { writtenFiles: string[] }).writtenFiles;
+      expect(paths.length).toBeGreaterThan(0);
+      for (const p of paths) {
+        expect(p).not.toContain("..");
+        expect(path.isAbsolute(p)).toBe(true);
+      }
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });
 

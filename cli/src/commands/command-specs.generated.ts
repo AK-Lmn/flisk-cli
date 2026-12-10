@@ -1930,7 +1930,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "--problems-only",
         description:
-          "Show only failing checks (in --json mode, drops passed checks and adds summary counts)",
+          "Show only failing checks and summary counts (drops passed checks and progress lines)",
         defaultValue: false,
       },
       {

@@ -209,8 +209,8 @@ export async function runDoctor(options) {
     let results;
     let errors = [];
     // Plain mode names each check as it runs, so a wedged check keeps its name on screen instead of
-    // stalling at "Checking environment...". --json stays silent until the report prints.
-    const progress = options.json
+    // stalling at "Checking environment...". --json and --problems-only stay silent until the report prints.
+    const progress = options.json || options.problemsOnly
         ? undefined
         : createDoctorProgress({
             write: (text) => process.stderr.write(text),

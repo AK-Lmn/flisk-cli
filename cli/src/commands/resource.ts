@@ -115,6 +115,7 @@ import { generateNpmLockfile, LOCKFILE_COMMAND } from "../utils/npm-lockfile.js"
 import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
 import { readProjectJson } from "../utils/project-reader.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { promptSelect, promptText } from "../utils/prompt.js";
 import {
   getDefaultFeaturesForResourceType,
@@ -1452,7 +1453,10 @@ export function resourceNoInputError(
   ]);
 }
 
-export const resourceCommand = addResourceListHint(addYesOption(new Command("resource")))
+export const resourceCommand = addProjectOption(
+  addResourceListHint(addYesOption(new Command("resource"))),
+  "resource",
+)
   .description("Create a new resource (service) from scratch, or register an existing one")
   .argument("[name]", "Resource name (kebab-case)")
   .option(

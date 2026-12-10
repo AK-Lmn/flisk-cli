@@ -31,4 +31,35 @@ describe("resource module contract", () => {
     expect(bunOk.status ?? 0).toBe(0);
     expect(bunOk.stdout).toContain("prisma.config.ts");
   });
+
+  it("splits comma-separated --feature values like space-separated and repeated forms (#623)", async () => {
+    const root = createTempProject();
+    const comma = await runCommandInProcess(
+      resourceCommand,
+      ["one", "--type", "backend", "--feature", "prisma,drizzle", "--dry-run"],
+      root,
+    );
+    const spaced = await runCommandInProcess(
+      resourceCommand,
+      ["two", "--type", "backend", "--feature", "prisma", "drizzle", "--dry-run"],
+      root,
+    );
+    const repeated = await runCommandInProcess(
+      resourceCommand,
+      ["three", "--type", "backend", "--feature", "prisma", "--feature", "drizzle", "--dry-run"],
+      root,
+    );
+    for (const res of [comma, spaced, repeated]) {
+      expect(res.status ?? 0).toBe(0);
+      expect(res.stdout).toContain("prisma.config.ts");
+      expect(res.stdout).toContain("drizzle.config.ts");
+    }
+    const bad = await runCommandInProcess(
+      resourceCommand,
+      ["four", "--type", "backend", "--feature", "prisma,bogus", "--dry-run"],
+      root,
+    );
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain("bogus");
+  });
 });

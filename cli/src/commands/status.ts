@@ -18,7 +18,7 @@ export const statusCommand = addProjectOption(
   .option("-v, --verbose", "Show detailed information", false)
   .option("--stacks", "Show stack information", true)
   .option("--no-stacks", "Hide stack information")
-  .option("--stack <name>", "Only report services in this stack")
+  .option("-s, --stack <stack>", "Only report services in this stack")
   .option("--resources", "Show all discovered resources", false)
   .option("--tilt", "Show Tilt resource status (Docker/Tilt stacks only)", false)
   .option("--no-gateway", "Disable gateway status reporting")

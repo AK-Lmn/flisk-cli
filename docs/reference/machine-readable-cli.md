@@ -16,7 +16,7 @@ Every response uses this envelope:
 
 `data` is `null` when a command cannot produce its report. Errors have stable `code` and `message` fields; the emitter of `up` and `down` also sets `suggestions` on every entry (an empty array when the command has no hint), so a script reads it without checking for the key first. Diagnostics are written to stderr; stdout contains one JSON document (one line per call). Exit code 0 means the report succeeded (doctor readiness permits warnings), 1 means a blocking finding or command failure, and 2 means invalid arguments or an unexpected internal error (`flisk up` also exits 2 when hand-edited generated files drift from `service.json`, while native Windows startup refusal exits 1). Consumers should check the exit code and still parse the envelope when one is emitted.
 
-A call the argument parser rejects (an unknown command or option, a missing required argument or option value, extra arguments) also returns the envelope when `--json` appears anywhere before `--`: `data` is `null` and `errors` has one `USAGE` entry with the parser's message. A "Did you mean" hint becomes a `suggestions` entry. Nothing is written to stderr, and the exit code is `2`, the same one the commands use for a rejected value (`flisk logs --tail abc`): the code says "your arguments are wrong", whatever rejected them. An unknown command is the exception: its envelope exits `1`, like any other command failure (#4533). Outside JSON the same parser error goes to stderr with exit code `2` as well:
+A call the argument parser rejects (an unknown command or option, a missing required argument or option value, extra arguments) also returns the envelope when `--json` appears anywhere before `--`: `data` is `null` and `errors` has one `USAGE` entry with the parser's message. A "Did you mean" hint becomes a `suggestions` entry, and the plain message is also written to stderr. It exits `2` in both modes, including an unknown command: one usage error maps to `2` whatever rejected it, the same code the commands use for a rejected value (`flisk logs --tail abc`). Outside JSON the same parser error goes to stderr with exit code `2`:
 
 ```json
 {
@@ -25,8 +25,8 @@ A call the argument parser rejects (an unknown command or option, a missing requ
   "errors": [
     {
       "code": "USAGE",
-      "message": "error: unknown command 'nope'",
-      "suggestions": ["Did you mean open?"]
+      "message": "Unknown command 'nope'",
+      "suggestions": ["Did you mean open?", "Run flisk --help to see available commands."]
     }
   ]
 }

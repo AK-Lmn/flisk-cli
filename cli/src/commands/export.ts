@@ -365,7 +365,7 @@ export const exportCommand = new Command("export")
   .allowUnknownOption()
   .addHelpText(
     "after",
-    "\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
+    "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
   )
   .action(
     async (args: string[], options: { dryRun?: boolean; version?: boolean; json?: boolean }) => {
@@ -377,6 +377,14 @@ export const exportCommand = new Command("export")
       // exporter error (or its network hint, #179).
       const dir = exportProjectDir(args);
       const action = async () => {
+        if (args.includes("--check") && args.includes("--force")) {
+          throw new JsonCommandError(
+            "USAGE",
+            "--check and --force cannot be used together",
+            ["Run without --force to check, or without --check to overwrite."],
+            2,
+          );
+        }
         if (dir && !findProjectRoot(canonicalDir(dir))) throw errorFactories.notInProject();
         const capture = { stdout: "", stderr: "", json: Boolean(options.json) };
         const status = await runExport(

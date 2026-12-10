@@ -284,10 +284,11 @@ describe("flisk status", () => {
     expect(output).not.toContain("flisk list-stacks");
     expect(output).toContain('Run "flisk up <stack-name>" to start a stack.');
 
-    // Resource names are only listed with --verbose.
+    // Services section lists every discovered resource with its unknown state (#706).
     for (const { appName } of FIXTURE_SERVICES) {
-      expect(output).not.toContain(appName);
+      expect(output).toContain(appName);
     }
+    expect(output).toContain("unknown: no Tilt answers on port 10350");
   });
 
   it("points to the Tilt install guide when Tilt is not installed", async () => {

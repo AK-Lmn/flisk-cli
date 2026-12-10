@@ -277,7 +277,7 @@ describe("restart command unit tests", () => {
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain('Resource "nope" not found in project.');
-    expect(stderr).toContain("Resources: api, local, web, unknown-service");
+    expect(stderr).toContain("Resources: api, local, unknown-service, web");
     expect(stderr).toContain("See the names with: flisk resources");
     expect(tilt.isTiltAvailable).not.toHaveBeenCalled();
     expect(tilt.runTilt).not.toHaveBeenCalled();
@@ -292,7 +292,7 @@ describe("restart command unit tests", () => {
       code: "UNKNOWN_RESOURCE",
       message: 'Resource "nope" not found in project.',
       suggestions: [
-        "Resources: api, local, web, unknown-service",
+        "Resources: api, local, unknown-service, web",
         "See the names with: flisk resources",
       ],
     });

@@ -406,7 +406,7 @@ describe("bring-your-own resource type", () => {
       await resourcesCommand
         .parseAsync(["node", "flisk", "--type", "unknown"], { from: "node" })
         .catch(() => {});
-      expect(exit).toHaveBeenCalledWith(1);
+      expect(exit).toHaveBeenCalledWith(2);
       const combined = [...output, ...errors].join("\n");
       expect(combined).toContain('Invalid resource type "unknown"');
       expect(combined).toContain(`Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`);

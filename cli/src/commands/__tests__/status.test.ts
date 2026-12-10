@@ -1433,4 +1433,14 @@ describe("flisk status in a local-process project", () => {
       rmSync(runDir, { recursive: true, force: true });
     }
   });
+
+  it("explains that --tilt does not apply in text and --json (#645)", async () => {
+    const text = await runStatus(["--tilt"]);
+    expect(text).toContain("Tilt does not apply: this project runs local processes.");
+    const json = JSON.parse(await runStatus(["--tilt", "--json"])) as {
+      data: { runtime: string; tiltNote?: string };
+    };
+    expect(json.data.runtime).toBe("native");
+    expect(json.data.tiltNote).toBe("Tilt does not apply: this project runs local processes");
+  });
 });

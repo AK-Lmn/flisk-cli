@@ -285,6 +285,9 @@ export async function statusAction(options, command) {
             showStep("Flisk Status\n");
             if (nativeStates) {
                 console.log(chalk.bold("Runtime:"), "local processes (no Docker, no Tilt)");
+                if (options.tilt) {
+                    showDetail("Tilt does not apply: this project runs local processes.");
+                }
             }
             else {
                 console.log(chalk.bold("Tilt:"), tiltAvailable ? chalk.green("available") : chalk.red("not found"));
@@ -435,7 +438,12 @@ export async function statusAction(options, command) {
                 ...(projectRoot ? { checkout: getCheckoutIdentity(projectRoot) } : {}),
                 // A project of local processes has no Tilt at all (#5131): readiness is a top-level answer there, not a tilt block.
                 ...(nativeStates
-                    ? { readiness: readinessOut }
+                    ? {
+                        readiness: readinessOut,
+                        ...(options.tilt
+                            ? { tiltNote: "Tilt does not apply: this project runs local processes" }
+                            : {}),
+                    }
                     : {
                         tilt: {
                             // A Tilt answer from another project means this project has no Tilt, even if the Tilt CLI is installed.
@@ -666,7 +674,7 @@ export async function statusAction(options, command) {
                 }
             }
         }
-        if (options.tilt && tiltAvailable && !foreignTilt) {
+        if (options.tilt && !nativeStates && tiltAvailable && !foreignTilt) {
             console.log();
             showStep("Tilt Resources:");
             if (tiltProbe?.hasListener === false) {

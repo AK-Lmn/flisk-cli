@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import {
   DEFAULT_AGENT_RUNTIME,
   resolveAgentDurability,
@@ -1338,7 +1338,7 @@ export function frameworkInventoryReport(options: {
  * service.json, and `would-create` is a `--dry-run` that wrote nothing. `port` is null for an SDK. `discovered` is whether discovery.paths covers `path`, so `flisk up` starts it.
  */
 export interface ResourceReport {
-  action: "created" | "registered" | "would-create";
+  action: "created" | "registered" | "unchanged" | "would-create";
   name: string;
   type: string;
   stack: string;
@@ -1498,7 +1498,12 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     "--ddd",
     "Scaffold DDD (domain-driven design) folders + path aliases (Premium - requires FLISK_LICENSE_KEY)",
   )
-  .option("--dockerfile <path>", "Path to Dockerfile relative to resource dir (for bring-your-own)")
+  .addOption(
+    new Option(
+      "--dockerfile <path>",
+      "Path to Dockerfile relative to resource dir (for bring-your-own)",
+    ).conflicts("image"),
+  )
   .option(
     "--health-path <path>",
     "HTTP health check path (for bring-your-own; inference defaults to /v1/models)",
@@ -1583,7 +1588,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       };
       if (name) assertValid(validateResourceName(name));
 
-      const requestedFeatures: string[] = Array.isArray(options.feature) ? options.feature : [];
+      const requestedFeatures: string[] = (
+        Array.isArray(options.feature) ? (options.feature as string[]) : []
+      ).flatMap((entry) =>
+        String(entry)
+          .split(",")
+          .map((part) => part.trim()),
+      );
       const supportedFeatures: readonly string[] = RESOURCE_COMMAND_FEATURES;
       const unknownFeatures = requestedFeatures.filter(
         (feature) => !supportedFeatures.includes(feature),
@@ -2163,13 +2174,15 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
           "Leave --local out to scaffold the Prisma migrator and Postgres for Docker and Tilt.",
         ]);
       }
-      if (
-        requestedFeatures.includes("drizzle") &&
-        (resourceType !== "backend" || backendLanguage?.createFiles)
-      ) {
-        throw new FliskError("--feature drizzle is only supported for Bun backends.", [
-          "Use --type backend without --language, or drop --feature drizzle",
-        ]);
+      for (const feature of ["drizzle", "prisma"] as const) {
+        if (
+          requestedFeatures.includes(feature) &&
+          (resourceType !== "backend" || backendLanguage?.createFiles)
+        ) {
+          throw new FliskError(`--feature ${feature} is only supported for Bun backends.`, [
+            `Use --type backend without --language, or drop --feature ${feature}`,
+          ]);
+        }
       }
       // Registering an existing inference server without --port keeps the port its service.json already has.
       const existingInferencePort = isInference && !options.port ? previousResourcePort : undefined;
@@ -2606,7 +2619,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       if (updatedServiceJson) {
         if (registrationUnchanged) {
           if (options.dryRun) return preview();
-          return report("registered");
+          return report("unchanged");
         }
         // Write updated service.json
         plan.text(existingServiceJsonPath, `${JSON.stringify(updatedServiceJson, null, 2)}\n`);

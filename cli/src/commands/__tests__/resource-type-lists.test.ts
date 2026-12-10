@@ -59,10 +59,7 @@ describe("resource type lists across commands (#581)", () => {
     const filterable = resourceTypeValues("filter");
 
     expect(creatable.every((type) => filterable.includes(type))).toBe(true);
-    expect(filterable.filter((type) => !creatable.includes(type))).toEqual([
-      "library",
-      "migrator",
-    ]);
+    expect(filterable.filter((type) => !creatable.includes(type))).toEqual(["library", "migrator"]);
     expect(helpOf(resourceCommand)).toContain(formatCreatableResourceTypes());
     expect(helpOf(resourcesCommand)).toContain(formatFilterableResourceTypes());
   });

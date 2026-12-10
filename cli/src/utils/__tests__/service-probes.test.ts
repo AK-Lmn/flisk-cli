@@ -45,6 +45,14 @@ describe("summarizeServiceProbes", () => {
     expect(result.fix).toContain("If `flisk up` is already running");
   });
 
+  it("names the chosen ingress port, not :80, when nothing responded (#698)", () => {
+    const result = summarizeServiceProbes([refused("orders-api")], 8080);
+    expect(result.isSkipped).toBe(true);
+    expect(result.message).toContain("Traefik never bound :8080");
+    expect(result.message).not.toContain("Traefik never bound :80)");
+    expect(result.fix).toContain("Traefik/port 8080");
+  });
+
   it("fails, not skips, when the only service gets a 404 from Traefik", () => {
     // The case doctor missed: ingress is up and answering, but has no route.
     const result = summarizeServiceProbes([answered("orders-api", 404)]);

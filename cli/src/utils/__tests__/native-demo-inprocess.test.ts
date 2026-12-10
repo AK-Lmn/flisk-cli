@@ -177,7 +177,7 @@ describe("runNativeDemo", () => {
     });
     expect(code).toBe(1);
     expect(errors.join("\n")).toContain("already exists and is not a Flisk demo folder");
-    expect(errors.join("\n")).toContain("--project <dir>");
+    expect(errors.join("\n")).toContain("--dir <path>");
     expect(open).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();
   });

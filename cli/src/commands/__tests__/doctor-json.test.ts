@@ -1050,4 +1050,32 @@ describe("doctor --agents opt-in check", () => {
       Object.defineProperty(process, "platform", platform);
     }
   });
+
+  it("normalizes all isWarning checks to didPass: true in --json (#697)", async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform");
+    if (!platform) throw new Error("Missing process.platform descriptor");
+    vi.mocked(getHostPortPlan).mockResolvedValue(linuxPortPlan);
+    vi.mocked(collectDoctorChecks).mockImplementationOnce(async () => ({
+      checks: [
+        { name: "Flisk installs", didPass: false, isWarning: true, message: "2 installs" },
+        { name: "Latest Flisk version", didPass: true, isWarning: true, message: "older" },
+        { name: "Generated Files", didPass: false, isWarning: true, message: "missing" },
+      ],
+      errors: [],
+    }));
+
+    try {
+      Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+      const { log } = captureOutput();
+      await doctorCommand.parseAsync(["--json", "--no-ping"], { from: "user" });
+      const report = parseEnvelope(String(log.mock.calls[0]?.[0]));
+      const warningChecks = report.data.checks.filter((c: CheckResult) => c.isWarning);
+      expect(warningChecks.length).toBe(3);
+      for (const check of warningChecks) {
+        expect(check.didPass).toBe(true);
+      }
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+    }
+  });
 });

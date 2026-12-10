@@ -44,10 +44,10 @@ export async function runResourcesList(options) {
             writeMachineError(errorFactories.notInProject());
         }
         if (options.type !== undefined && !includes(RESOURCE_FILTER_TYPE_VALUES, options.type)) {
-            throw new FliskError(`Invalid resource type "${options.type}"`, [
+            throw Object.assign(new FliskError(`Invalid resource type "${options.type}"`, [
                 `Valid types: ${formatFilterableResourceTypes()}`,
                 `Also accepted: ${formatResourceTypeAliases()}`,
-            ]);
+            ], 2), { code: "USAGE" });
         }
         readProjectJson(projectRoot, { rejectInvalid: true });
         const discovery = createDiscoveryContext();

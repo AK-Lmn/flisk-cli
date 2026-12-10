@@ -154,11 +154,27 @@ export function formatMixedRuntimeRefusal(
   nativeNames: string[],
   containerNames: string[],
   typoNotes: readonly string[] = [],
+  sharedDatabaseNames: readonly string[] = [],
 ): string {
+  if (sharedDatabaseNames.length > 0 && containerNames.length === 0) {
+    return [
+      `This run mixes services that run as local processes (${nativeNames.join(", ")}) with shared database resource${sharedDatabaseNames.length === 1 ? "" : "s"} (${sharedDatabaseNames.join(", ")}), which require the Docker/Tilt runtime.`,
+      "A local-process run can start a standalone container only from a ready-made `image` (for example `flisk resource <name> --type byo --image postgres:17 --port 5432`); a shared `database` resource cannot join it.",
+      "Replace the shared database resource with an image-backed `byo` service, run only the local services with `--only`, or remove `command` from the local services to run everything in Docker.",
+      ...typoNotes,
+    ].join("\n");
+  }
+  const dbNote =
+    sharedDatabaseNames.length > 0
+      ? [
+          `Shared database resource${sharedDatabaseNames.length === 1 ? "" : "s"} (${sharedDatabaseNames.join(", ")}) also require the Docker/Tilt runtime.`,
+        ]
+      : [];
   return [
     `This run mixes services that run as local processes (${nativeNames.join(", ")}) with services that run in Docker (${containerNames.join(", ")}).`,
     "A local-process run can start containers only from a ready-made `image` (a database, a cache); a service built from a Dockerfile cannot join it.",
     "Give the Docker services an `image` instead of a Dockerfile, give every service a `command`, or remove `command` from the local services to run everything in Docker.",
+    ...dbNote,
     ...typoNotes,
   ].join("\n");
 }

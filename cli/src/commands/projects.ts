@@ -19,6 +19,7 @@ import {
 import { formatBytes, formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { readProjectJson } from "../utils/project-reader.js";
 import { promptConfirm } from "../utils/prompt.js";
 import { discoverResourcesFromRoot } from "../utils/services.js";
 import {
@@ -340,6 +341,8 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
       if (!projectRoot) {
         throw errorFactories.notInProject();
       }
+
+      readProjectJson(projectRoot, { rejectInvalid: true });
 
       const outDir = join(projectRoot, ".flisk", ".flisk-out");
       // A local-process project never gets the Tilt master configs (#4434): `flisk up` runs its services on the

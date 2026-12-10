@@ -13,13 +13,12 @@ export const statusCommand = addProjectOption(attachNoPositionalHint(new Command
     .option("--stacks", "Show stack information", true)
     .option("--no-stacks", "Hide stack information")
     .option("-s, --stack <stack>", "Only report services in this stack")
-    .option("--resources", "Show all discovered resources", false)
     .option("--tilt", "Show Tilt resource status (Docker/Tilt stacks only)", false)
     .option("--no-gateway", "Disable gateway status reporting")
     .option("--unhealthy", "Show only services that are failing or still starting", false)
     .option("--strict", "Exit 1 when any service is not ready or nothing is running", false)
     .option("--usage", "Show CPU, memory and process usage per service", false)
-    .addHelpText("after", "\nExamples:\n  flisk status\n  flisk status --resources\n  flisk status --unhealthy\n  flisk status --usage\n  flisk status --json\n  flisk status --strict")
+    .addHelpText("after", "\nExamples:\n  flisk status\n  flisk status --unhealthy\n  flisk status --usage\n  flisk status --json\n  flisk status --strict")
     .action(async (options, command) => {
     await statusAction(options, command);
 });

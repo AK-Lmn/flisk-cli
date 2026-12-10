@@ -888,11 +888,6 @@ export const COMMAND_SPECS = [
                 description: "Only report services in this stack",
             },
             {
-                flags: "--resources",
-                description: "Show all discovered resources",
-                defaultValue: false,
-            },
-            {
                 flags: "--tilt",
                 description: "Show Tilt resource status (Docker/Tilt stacks only)",
                 defaultValue: false,
@@ -920,7 +915,7 @@ export const COMMAND_SPECS = [
         arguments: [],
         helpTexts: {
             after: [
-                "\nExamples:\n  flisk status\n  flisk status --resources\n  flisk status --unhealthy\n  flisk status --usage\n  flisk status --json\n  flisk status --strict",
+                "\nExamples:\n  flisk status\n  flisk status --unhealthy\n  flisk status --usage\n  flisk status --json\n  flisk status --strict",
             ],
         },
         subcommands: [],

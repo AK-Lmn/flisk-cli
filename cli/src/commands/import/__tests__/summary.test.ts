@@ -518,6 +518,50 @@ describe("import coverage summary reports explicit restart policies", () => {
   });
 });
 
+describe("import coverage summary reports name, profiles, and include (#641)", () => {
+  it("reports dropped top-level name, service profiles, and include", () => {
+    const compose = [
+      "name: custom-name",
+      "include:",
+      "  - extra.yml",
+      "services:",
+      "  api:",
+      "    image: nginx",
+      "  debug:",
+      "    image: busybox",
+      "    profiles: [dev]",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are what flisk-import would write:",
+      "  api  (service)",
+      "  debug  (service)",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label:
+            'top-level name "custom-name" is not carried over; Flisk names the project from its directory',
+          anchor: "cov-top-level-name",
+        }),
+        expect.objectContaining({
+          label:
+            "profiles for debug is not carried over; every imported service starts on flisk up",
+          anchor: "cov-profiles",
+        }),
+        expect.objectContaining({
+          label: "include is not supported by flisk import (extra.yml)",
+          anchor: "cov-include",
+        }),
+      ]),
+    );
+  });
+});
+
 describe("import coverage summary reports build.target and build.args (#612)", () => {
   it("reports dropped build.target and records build.args", () => {
     const compose = [

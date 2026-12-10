@@ -44,6 +44,12 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  * finding, because the plan never mentions the range.
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/** Extracts top-level `include:` file paths from a Compose file. */
+export declare function composeIncludeTargets(composeText: string): string[];
+/** Returns any `include:` targets in the root Compose file that do not exist on disk. */
+export declare function missingComposeIncludeTargets(dir: string, exists?: (path: string) => boolean, readFile?: (path: string) => string | null): string[];
+/** Reports dropped top-level `name`, `include`, and per-service `profiles` (#641). */
+export declare function composeStructureFindings(dir: string, files: string[], importerStdout: string, readFile?: (path: string) => string | null): CoverageFinding[];
 interface BuildSpec {
     service: string;
     context: string;

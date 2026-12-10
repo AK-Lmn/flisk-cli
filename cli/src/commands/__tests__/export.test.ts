@@ -1,9 +1,16 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import path, { join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +23,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
 }));
 
 import {
+  createTempDir,
   createTempProject,
   npxArgs,
   parseEnvelope,
@@ -27,6 +35,7 @@ import { findProjectRoot } from "../../utils/paths.js";
 import {
   buildForwardedExportArgs,
   canonicalDir,
+  composeCheckFile,
   EXPORT_PACKAGE,
   exportCommand,
   exportInvocation,
@@ -477,6 +486,305 @@ describe("flisk export", () => {
       expect(error.mock.calls).toHaveLength(1);
     } finally {
       error.mockRestore();
+    }
+  });
+});
+
+describe("compose --check on a file that was never generated (#122)", () => {
+  const makeProject = () => {
+    const tmp = createTempDir();
+    fs.mkdirSync(path.join(tmp, ".flisk"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, ".flisk", "project.json"), '{"project":{"name":"t"}}\n');
+    return { tmp, fs, path };
+  };
+
+  it.each([
+    ["linux", "'my app'", "'build output'"],
+    ["win32", "'my app'", "'build output'"],
+  ] as const)("quotes a project and output directory with spaces on %s", (platform, dir, out) => {
+    const { tmp, fs, path } = makeProject();
+    fs.cpSync(path.join(tmp, ".flisk"), path.join(tmp, "my app", ".flisk"), { recursive: true });
+    const hint = (args: string[]) => composeCheckFile(args, tmp, platform)?.hint;
+    expect(hint(["compose", "my app", "--check", "--out", "build output"])).toBe(
+      `-> Run flisk export compose ${dir} --out ${out} to create it, then commit it`,
+    );
+    expect(hint(["compose", "my app", "--check", "--out=build output"])).toBe(
+      `-> Run flisk export compose ${dir} --out=${out} to create it, then commit it`,
+    );
+  });
+
+  it("keeps a literal $ in a directory name when the hint is read by PowerShell (#503)", () => {
+    // PowerShell is not installed on the Linux/macOS CI runners, so the test records
+    // argv with a small parser that follows PowerShell's argument parsing rules:
+    // single-quoted strings are literal ('' is an escaped quote), double-quoted
+    // strings expand $variables, and a backtick escapes the next character. With
+    // $fliskLabel defined, as in the review, double quotes would mangle the name.
+    const recordPowerShellArgv = (command: string, variables: Record<string, string>): string[] => {
+      const argv: string[] = [];
+      let current = "";
+      let hasCurrent = false;
+      const push = () => {
+        if (hasCurrent) argv.push(current);
+        current = "";
+        hasCurrent = false;
+      };
+      const expand = (text: string, at: number): number => {
+        const name = /^\$([A-Za-z_][A-Za-z0-9_]*)/.exec(text.slice(at))?.[1];
+        if (name === undefined) {
+          current += "$";
+          return at + 1;
+        }
+        current += variables[name] ?? "";
+        return at + name.length + 1;
+      };
+      let i = 0;
+      while (i < command.length) {
+        const ch = command[i] as string;
+        if (ch === " " || ch === "\t") {
+          push();
+          i += 1;
+        } else if (ch === "'") {
+          hasCurrent = true;
+          i += 1;
+          while (i < command.length) {
+            if (command[i] === "'") {
+              if (command[i + 1] === "'") {
+                current += "'";
+                i += 2;
+              } else {
+                i += 1;
+                break;
+              }
+            } else {
+              current += command[i];
+              i += 1;
+            }
+          }
+        } else if (ch === '"') {
+          hasCurrent = true;
+          i += 1;
+          while (i < command.length) {
+            const c = command[i] as string;
+            if (c === '"') {
+              if (command[i + 1] === '"') {
+                current += '"';
+                i += 2;
+              } else {
+                i += 1;
+                break;
+              }
+            } else if (c === "`" && i + 1 < command.length) {
+              current += command[i + 1];
+              i += 2;
+            } else if (c === "$") {
+              i = expand(command, i);
+            } else {
+              current += c;
+              i += 1;
+            }
+          }
+        } else if (ch === "`" && i + 1 < command.length) {
+          current += command[i + 1];
+          hasCurrent = true;
+          i += 2;
+        } else if (ch === "$") {
+          hasCurrent = true;
+          i = expand(command, i);
+        } else {
+          current += ch;
+          hasCurrent = true;
+          i += 1;
+        }
+      }
+      push();
+      return argv;
+    };
+
+    const { tmp, fs, path } = makeProject();
+    fs.cpSync(path.join(tmp, ".flisk"), path.join(tmp, "build $fliskLabel", ".flisk"), {
+      recursive: true,
+    });
+    const hint = (args: string[]) => composeCheckFile(args, tmp, "win32")?.hint;
+    expect(hint(["compose", "build $fliskLabel", "--check", "--out", "out $x"])).toBe(
+      "-> Run flisk export compose 'build $fliskLabel' --out 'out $x' to create it, then commit it",
+    );
+    expect(hint(["compose", "build $fliskLabel", "--check", "--out=out $x"])).toBe(
+      "-> Run flisk export compose 'build $fliskLabel' --out='out $x' to create it, then commit it",
+    );
+    // The printed command, passed to PowerShell with $fliskLabel defined, must still
+    // hand the recorder the original directory names.
+    const variables = { fliskLabel: "expanded", x: "expanded" };
+    for (const args of [
+      ["compose", "build $fliskLabel", "--check", "--out", "out $x"],
+      ["compose", "build $fliskLabel", "--check", "--out=out $x"],
+    ]) {
+      const printed = hint(args) as string;
+      const command = printed.replace(/^-> Run /, "").replace(/ to create it, then commit it$/, "");
+      expect(recordPowerShellArgv(command, variables)).toEqual([
+        "flisk",
+        "export",
+        "compose",
+        "build $fliskLabel",
+        ...(args.includes("--out") ? ["--out", "out $x"] : ["--out=out $x"]),
+      ]);
+    }
+  });
+
+  it("resolves the compose file under <project>/.autogenerated", () => {
+    const { tmp, path } = makeProject();
+    expect(composeCheckFile(["compose", "--check"], tmp)).toEqual({
+      file: path.join(tmp, ".autogenerated", "docker-compose.yml"),
+      shown: ".autogenerated/docker-compose.yml",
+      hint: "-> Run flisk export compose to create it, then commit it",
+    });
+    expect(composeCheckFile(["compose", ".", "--check"], tmp)).toEqual({
+      file: path.join(tmp, ".autogenerated", "docker-compose.yml"),
+      shown: ".autogenerated/docker-compose.yml",
+      hint: "-> Run flisk export compose . to create it, then commit it",
+    });
+    expect(composeCheckFile(["compose", "--check", "--out", "out"], tmp)).toEqual({
+      file: path.join(tmp, "out", "docker-compose.yml"),
+      shown: "out/docker-compose.yml",
+      hint: "-> Run flisk export compose --out out to create it, then commit it",
+    });
+    expect(composeCheckFile(["compose", "--check", "--out=out"], tmp)).toEqual({
+      file: path.join(tmp, "out", "docker-compose.yml"),
+      shown: "out/docker-compose.yml",
+      hint: "-> Run flisk export compose --out=out to create it, then commit it",
+    });
+  });
+
+  it("follows a link before applying .., so the linked project is checked (#122)", () => {
+    const tmp = createTempDir();
+    const projectB = path.join(tmp, "B");
+    fs.mkdirSync(path.join(projectB, ".flisk"), { recursive: true });
+    fs.writeFileSync(path.join(projectB, ".flisk", "project.json"), '{"project":{"name":"b"}}\n');
+    fs.mkdirSync(path.join(projectB, ".autogenerated"), { recursive: true });
+    fs.writeFileSync(path.join(projectB, ".autogenerated", "docker-compose.yml"), "current\n");
+    fs.mkdirSync(path.join(projectB, "sub"), { recursive: true });
+    const projectA = path.join(tmp, "A");
+    fs.mkdirSync(path.join(projectA, ".flisk"), { recursive: true });
+    fs.writeFileSync(path.join(projectA, ".flisk", "project.json"), '{"project":{"name":"a"}}\n');
+    fs.symlinkSync(path.join(projectB, "sub"), path.join(projectA, "link"), "junction");
+    expect(composeCheckFile(["compose", "link/..", "--check"], projectA)?.file).toBe(
+      path.join(projectB, ".autogenerated", "docker-compose.yml"),
+    );
+  });
+
+  it("reports the linked project's missing file as not generated (#122)", async () => {
+    const tmp = createTempDir();
+    const projectB = path.join(tmp, "B");
+    fs.mkdirSync(path.join(projectB, ".flisk"), { recursive: true });
+    fs.writeFileSync(path.join(projectB, ".flisk", "project.json"), '{"project":{"name":"b"}}\n');
+    fs.mkdirSync(path.join(projectB, "sub"), { recursive: true });
+    const projectA = path.join(tmp, "A");
+    fs.mkdirSync(path.join(projectA, ".flisk"), { recursive: true });
+    fs.writeFileSync(path.join(projectA, ".flisk", "project.json"), '{"project":{"name":"a"}}\n');
+    fs.symlinkSync(path.join(projectB, "sub"), path.join(projectA, "link"), "junction");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cwd = process.cwd();
+    process.chdir(projectA);
+    try {
+      const spawned = fakeSpawn({ code: 0 });
+      expect(await runExport(["compose", "link/..", "--check"], spawned.spawnFn, {})).toBe(1);
+      expect(spawned.calls).toHaveLength(0);
+      expect(error.mock.calls.map((call) => String(call[0]))).toEqual([
+        "Error: ../B/.autogenerated/docker-compose.yml does not exist yet",
+        "-> Run flisk export compose link/.. to create it, then commit it",
+      ]);
+    } finally {
+      error.mockRestore();
+      process.chdir(cwd);
+    }
+  });
+
+  it("preserves the project and output directory in the generation hint (#122)", async () => {
+    const { tmp } = makeProject();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cwd = process.cwd();
+    process.chdir(tmp);
+    try {
+      const spawned = fakeSpawn({ code: 0 });
+      expect(
+        await runExport(["compose", ".", "--check", "--out", "out"], spawned.spawnFn, {}),
+      ).toBe(1);
+      expect(spawned.calls).toHaveLength(0);
+      expect(error.mock.calls.map((call) => String(call[0]))).toEqual([
+        "Error: out/docker-compose.yml does not exist yet",
+        "-> Run flisk export compose . --out out to create it, then commit it",
+      ]);
+    } finally {
+      error.mockRestore();
+      process.chdir(cwd);
+    }
+  });
+
+  it("puts the missing-file error and hint in the --json envelope (#122)", async () => {
+    const { tmp } = makeProject();
+    const result = await runCommandInProcess(exportCommand, ["compose", "--check", "--json"], tmp);
+    expect(result.status).toBe(1);
+    expect(parseEnvelope(result.stdout)).toMatchObject({
+      errors: [
+        {
+          code: "EXPORT_FAILED",
+          message: ".autogenerated/docker-compose.yml does not exist yet",
+          suggestions: ["Run flisk export compose to create it, then commit it"],
+        },
+      ],
+    });
+  });
+
+  it("returns null when the run is not compose --check, or there is no project", () => {
+    const { tmp } = makeProject();
+    expect(composeCheckFile(["compose"], tmp)).toBeNull();
+    expect(composeCheckFile(["render", "--check"], tmp)).toBeNull();
+    expect(composeCheckFile(["compose", "--check"], createTempDir())).toBeNull();
+  });
+
+  it("reports a missing file as not generated and never runs the exporter", async () => {
+    const { tmp } = makeProject();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cwd = process.cwd();
+    process.chdir(tmp);
+    try {
+      const spawned = fakeSpawn({ code: 0 });
+      expect(await runExport(["compose", "--check"], spawned.spawnFn, {})).toBe(1);
+      expect(spawned.calls).toHaveLength(0);
+      expect(error.mock.calls.map((call) => String(call[0]))).toEqual([
+        "Error: .autogenerated/docker-compose.yml does not exist yet",
+        "-> Run flisk export compose to create it, then commit it",
+      ]);
+    } finally {
+      error.mockRestore();
+      process.chdir(cwd);
+    }
+  });
+
+  it("still runs the exporter when the file exists, so a stale file stays 'out of date'", async () => {
+    const { tmp, fs, path } = makeProject();
+    fs.mkdirSync(path.join(tmp, ".autogenerated"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, ".autogenerated", "docker-compose.yml"), "stale\n");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const cwd = process.cwd();
+    process.chdir(tmp);
+    try {
+      const spawned = fakeSpawn({
+        code: 1,
+        stderr: [
+          "Error: .autogenerated/docker-compose.yml is out of date\n",
+          "-> Run `flisk export compose --force` and commit the result\n",
+        ],
+      });
+      expect(await runExport(["compose", "--check"], spawned.spawnFn, {})).toBe(1);
+      expect(spawned.calls).toHaveLength(1);
+      expect(error.mock.calls.map((call) => String(call[0])).join("\n")).not.toContain(
+        "does not exist yet",
+      );
+    } finally {
+      error.mockRestore();
+      stderr.mockRestore();
+      process.chdir(cwd);
     }
   });
 });

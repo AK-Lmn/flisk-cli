@@ -247,6 +247,10 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             if (source === "build") {
                 fail("BUILD_LOGS_UNAVAILABLE", "Build logs are not available: local-process services have no build step. Use --source runtime for what they printed.", 2);
             }
+            // A local-process project has no Tilt daemon, so --port has no effect and should not be silently ignored (#625).
+            if (options.port !== undefined) {
+                fail("USAGE", "--port applies to Docker/Tilt projects; this project runs local processes.", 2);
+            }
             // A local-process project has no Tilt to reach, so an idle run is not a "Tilt not running" error.
             // Report the actual state instead, with a runtime-neutral code and command to start the stack.
             const states = nativeServiceStates(projectRoot, available);

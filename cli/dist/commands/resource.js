@@ -1950,7 +1950,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             if (registrationUnchanged) {
                 if (options.dryRun)
                     return preview();
-                return report("registered");
+                return report("unchanged");
             }
             // Write updated service.json
             plan.text(existingServiceJsonPath, `${JSON.stringify(updatedServiceJson, null, 2)}\n`);

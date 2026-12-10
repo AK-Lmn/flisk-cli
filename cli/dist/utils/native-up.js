@@ -387,7 +387,12 @@ export function nativeUpPlan(run) {
 export function nativeUpStaticPreflight(run) {
     const problems = nativeUpPreflight(run.input.selected, run.plan);
     if (problems.length > 0) {
-        run.failProblems(problems, run.input.dryRun ? { dryRun: true } : {});
+        if (run.input.dryRun) {
+            // Dry-run is a preview: record static toolchain/install problems so the banner and JSON preview still emit.
+            run.staticProblems = problems;
+            return;
+        }
+        run.failProblems(problems);
     }
 }
 /**
@@ -471,6 +476,11 @@ export async function nativeUpDryRun(run) {
     if (portProblems.length > 0) {
         run.failProblems(portProblems, { dryRun: true });
     }
+    if (!run.quiet && run.staticProblems?.length) {
+        for (const problem of run.staticProblems) {
+            console.warn(chalk.yellow(`⚠️  ${problem.message}`));
+        }
+    }
     input.emit?.({
         ok: true,
         dryRun: true,
@@ -485,6 +495,7 @@ export async function nativeUpDryRun(run) {
         ...(run.containers.length > 0
             ? { containers: run.containers.map((service) => service.name) }
             : {}),
+        ...(run.staticProblems?.length ? { problems: run.staticProblems } : {}),
         ...(literalWarnings.length > 0 ? { warnings: literalWarnings } : {}),
     });
     if (!run.quiet)

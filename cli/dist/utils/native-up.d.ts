@@ -151,6 +151,8 @@ export interface NativeUpRun {
     containers: NativeServicePlan[];
     /** The banner step's product: the dependency waves the dry-run plan reports. */
     startOrder: string[][];
+    /** Static preflight problems (e.g. missing toolchain or node_modules) deferred so --dry-run still previews. */
+    staticProblems?: readonly UpPreflightProblem[];
     /** The ports a checkout running under its own name moved to, by service (#4047). Empty for a single checkout. */
     chosenPorts: Map<string, number>;
     /** The ports service.json declares, by service, before any remap. */

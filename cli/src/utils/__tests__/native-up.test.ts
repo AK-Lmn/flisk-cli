@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTempDir } from "../../test-support/index.js";
-import { runVariables } from "../native-up.js";
+import { runNativeUp, runVariables } from "../native-up.js";
 
 const originalEnv = process.env;
 
@@ -80,5 +80,66 @@ describe("runVariables", () => {
 
     expect(vars.FLISK_NU_KEPT).toBe("from-file");
     expect(vars).not.toHaveProperty("FLISK_NU_GONE");
+  });
+
+  it("previews services and reports missing toolchain problems under --dry-run instead of exiting 1", async () => {
+    const root = createTempDir();
+    mkdirSync(join(root, ".flisk"), { recursive: true });
+    writeFileSync(
+      join(root, ".flisk", "project.json"),
+      JSON.stringify({ version: "1.0.0", project: { name: "app1" } }),
+    );
+    const emitted: Array<Record<string, unknown>> = [];
+    const logs: string[] = [];
+    const warns: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      logs.push(args.map(String).join(" "));
+    });
+    vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+      warns.push(args.map(String).join(" "));
+    });
+
+    await runNativeUp({
+      projectRoot: root,
+      selected: [
+        {
+          name: "app1-web",
+          type: "frontend",
+          stack: "app",
+          path: join(root, "services", "web"),
+          configPath: join(root, "services", "web", "service.json"),
+          config: {
+            appName: "app1-web",
+            name: "app1-web",
+            appType: "frontend",
+            stack: "app",
+            port: 3000,
+            command: "definitely-missing-binary-for-dry-run-test --port 3000",
+          },
+        },
+      ],
+      stackName: "app",
+      dependencies: [],
+      dryRun: true,
+      quiet: false,
+      emit: (data: Record<string, unknown>) => {
+        emitted.push(data);
+      },
+    });
+
+    expect(logs.join("\n")).toContain("Would start");
+    expect(logs.join("\n")).toContain("app1-web");
+    expect(warns.join("\n")).toContain("definitely-missing-binary-for-dry-run-test");
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      ok: true,
+      dryRun: true,
+      runtime: "native",
+      services: ["app1-web"],
+    });
+    expect(Array.isArray(emitted[0]?.problems)).toBe(true);
+    expect((emitted[0]?.problems as Array<{ message: string }>)[0]?.message).toContain(
+      "definitely-missing-binary-for-dry-run-test",
+    );
   });
 });

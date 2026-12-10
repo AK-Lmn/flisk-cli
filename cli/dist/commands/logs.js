@@ -19,7 +19,7 @@ import { EnvUnreadableError, envSecretValues, redactLogLines, redactSecrets, red
 import { parseServiceNames } from "../utils/service-names.js";
 import { deriveServiceStates } from "../utils/service-runtime-state.js";
 import { discoverResourcesWithProblems, warnAboutSkippedFiles } from "../utils/services.js";
-import { unhealthyServiceNames } from "../utils/status-groups.js";
+import { hasNoOwnProcess, unhealthyServiceNames, } from "../utils/status-groups.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import { compileLogGrep, DEFAULT_LOG_TAIL, filterLogContent, filterLogLinesSince, filterLogSource, isTiltConnectionFailure, isValidLogContext, isValidLogSource, isValidSince, isValidTail, LOG_SOURCES, MAX_LOG_TAIL, parseTiltLogLines, parseTiltWebviewLogLines, sinceMilliseconds, } from "../utils/tilt-logs.js";
 import { tiltUnreachableMessage } from "../utils/tilt-unreachable-message.js";
@@ -171,7 +171,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     const tail = Number(options.tail);
     const after = options.after === undefined ? undefined : Number(options.after);
     const services = parseServiceNames(options.service) ?? [];
-    const reportAllHealthy = () => {
+    const reportAllHealthy = (stopped = []) => {
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({
                 services,
@@ -181,9 +181,14 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
                 ...(source ? { source } : {}),
                 lines: [],
                 unhealthy: [],
+                ...(stopped.length > 0 ? { stopped } : {}),
                 nextCursor: after ?? 0,
                 truncated: false,
             })));
+            return;
+        }
+        if (stopped.length > 0) {
+            console.log(`No failing or starting services; stopped (not running): ${stopped.join(", ")}.`);
             return;
         }
         console.log("All services are healthy; nothing to show with --unhealthy.");
@@ -255,9 +260,15 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             let sinceMs = options.since === undefined ? undefined : sinceMilliseconds(options.since);
             if (options.unhealthy) {
                 const bad = new Set(unhealthyServiceNames(available.map((name) => ({ name })), states));
+                const stopped = selected.filter((name) => {
+                    const state = states?.[name];
+                    return (!bad.has(name) &&
+                        notRunning(state?.status ?? "unknown") &&
+                        !hasNoOwnProcess(resources.find((resource) => resource.name === name) ?? { type: undefined }, state));
+                });
                 selected = selected.filter((name) => bad.has(name));
                 if (selected.length === 0)
-                    return reportAllHealthy();
+                    return reportAllHealthy(stopped);
                 const run = readNativeRunState(projectRoot);
                 // The service logs are appended to across runs: without an explicit --since, only lines written since
                 // this run's supervisor started can explain its state, never lines from an earlier `flisk up` (#5109).

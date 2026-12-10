@@ -69,3 +69,15 @@ it("no command prints a quoted numeric default in help output", () => {
   }
   expect(offenders).toEqual([]);
 });
+
+it("every --stack option uses -s, --stack <stack> (#725)", () => {
+  const offenders: string[] = [];
+  for (const command of collectCommands(createProgram())) {
+    for (const option of command.options) {
+      if (option.long === "--stack" && option.flags !== "-s, --stack <stack>") {
+        offenders.push(`${commandPath(command)}: ${option.flags}`);
+      }
+    }
+  }
+  expect(offenders).toEqual([]);
+});

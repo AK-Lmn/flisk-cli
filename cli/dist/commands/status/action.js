@@ -6,7 +6,7 @@ import { getCheckoutIdentity } from "../../utils/checkout-id.js";
 import { dependsOnOf } from "../../utils/dependency-graph.js";
 import { createDiscoveryContext } from "../../utils/discovery-context.js";
 import { findStaleDisabledResources, getDeferredResourceNames, } from "../../utils/doctor-runtime.js";
-import { FliskError, runCommand } from "../../utils/errors.js";
+import { errorFactories, runCommand } from "../../utils/errors.js";
 import { projectEnvLookup } from "../../utils/extra-port-publish.js";
 import { formatBytes, formatCount, showDetail, showStep } from "../../utils/formatting.js";
 import { getHostPortPlan, resolveRuntimeTiltPort } from "../../utils/host-port-config.js";
@@ -89,9 +89,7 @@ export async function statusAction(options, command) {
             if (inferredProject) {
                 // An inferred project has no stacks, so a requested stack cannot match.
                 if (options.stack) {
-                    throw new FliskError(`Unknown stack "${options.stack}".`, [
-                        "This project has no stacks. Run flisk status without --stack.",
-                    ]);
+                    throw errorFactories.stackNotFound(options.stack);
                 }
                 const stateRoot = inferredStateRoot(process.cwd());
                 const runState = readNativeRunState(stateRoot);
@@ -179,9 +177,7 @@ export async function statusAction(options, command) {
         const stack = options.stack;
         const stacks = stack ? all.stacks.filter((entry) => entry.name === stack) : all.stacks;
         if (stack && !stacks.length) {
-            throw new FliskError(`Unknown stack "${stack}".`, [
-                "Use flisk stacks to list the available stacks.",
-            ]);
+            throw errorFactories.stackNotFound(stack, all.stackNames);
         }
         const discovery = stack
             ? {

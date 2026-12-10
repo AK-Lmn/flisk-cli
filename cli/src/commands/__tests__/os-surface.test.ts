@@ -163,4 +163,16 @@ describe("flisk os --help", () => {
     expect(help).toContain("flisk os --project ./my-app");
     expect(help).toContain("flisk os --no-open --json");
   });
+
+  it("uses the shared --project <path> placeholder and wording (#726)", () => {
+    let help = "";
+    osCommand.configureOutput({ writeOut: (text) => (help += text) });
+    osCommand.outputHelp();
+    const normalized = help.replace(/\s+/g, " ");
+    expect(normalized).toContain("--project <path>");
+    expect(normalized).toContain(
+      "Use the Flisk project in this folder (default: the current project)",
+    );
+    expect(normalized).not.toContain("--project <dir>");
+  });
 });

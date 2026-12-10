@@ -44,6 +44,22 @@ export declare function importCoverageSummary(importerStdout: string, options?: 
  * finding, because the plan never mentions the range.
  */
 export declare function portRangeFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+interface BuildSpec {
+    service: string;
+    context: string;
+    dockerfile: string;
+    target?: string;
+    args: string[];
+}
+/** Extracts per-service `build.target` and `build.args` from a Compose file (#612). */
+export declare function parseComposeBuildSpecs(composeText: string): BuildSpec[];
+/** Returns error messages for any `build.target` stage that does not exist in its Dockerfile. */
+export declare function missingBuildTargetErrors(dir: string, readFile?: (path: string) => string | null): string[];
+/** Coverage findings for `build.target` (dropped) and `build.args` (translated) (#612). */
+export declare function buildTargetAndArgsFindings(dir: string, files: string[], readFile?: (path: string) => string | null): {
+    dropped: CoverageFinding[];
+    byDesign: CoverageFinding[];
+};
 /**
  * Finds `${VAR:-default}` fallbacks (whose default is dropped) and bare `$VAR` references
  * (which the importer's `.env` note omits) inside Compose `environment:` blocks (#640).
@@ -72,3 +88,4 @@ export declare function restartPolicyFindings(dir: string, files: string[], read
  * skipped by design.
  */
 export declare function formatCoverageBlock(coverage: ImportCoverage): string;
+export {};

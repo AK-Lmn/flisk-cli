@@ -45,7 +45,7 @@ export declare function resolveRuntimeMode(selected: DiscoveredResource[], all?:
 };
 /** The refusal for a selection that mixes native and container services. `typoNotes` names near-miss
  * service.json keys of the services in the error, so a `comand` reads as the cause, not the Dockerfile mix. */
-export declare function formatMixedRuntimeRefusal(nativeNames: string[], containerNames: string[], typoNotes?: readonly string[]): string;
+export declare function formatMixedRuntimeRefusal(nativeNames: string[], containerNames: string[], typoNotes?: readonly string[], sharedDatabaseNames?: readonly string[]): string;
 /**
  * The refusal for a selection of ready-made images alone in a project with local-process services. The run is not mixed:
  * it contains no local process, and an image starts only next to one (a container run would make Tilt discover the

@@ -219,6 +219,7 @@ describe("flisk up with local processes (no Docker, no Tilt)", () => {
     expect(parseEnvelope(down.stdout).data).toEqual({
       ok: true,
       runtime: "native",
+      idle: false,
       stopped: ["unopinionated-api", "unopinionated-web"],
       stoppedEventWatchers: [],
     });

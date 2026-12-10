@@ -31,6 +31,7 @@ import {
 } from "../utils/formatting.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { discoverResourcesWithProblems } from "../utils/services.js";
 import { PROJECT_FEATURES } from "../utils/project-features.js";
 import { jsonSyntaxLine, preflightProjectFolder } from "../utils/project-preflight.js";
 import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
@@ -350,7 +351,14 @@ export const projectCommand = addYesOption(new Command("project"))
         const missingFiles = MASTER_CONFIG_FILES.filter(
           (f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f)),
         );
-        const valid = projectConfig !== undefined && missingFiles.length === 0;
+        const skipped = projectConfig
+          ? discoverResourcesWithProblems(projectRoot).problems.map((problem) => ({
+              file: relative(projectRoot, problem.path).replaceAll("\\", "/"),
+              reason: problem.reason,
+            }))
+          : [];
+        const valid =
+          projectConfig !== undefined && missingFiles.length === 0 && skipped.length === 0;
 
         if (json) {
           return {
@@ -360,15 +368,21 @@ export const projectCommand = addYesOption(new Command("project"))
               valid,
               hasProjectJson: projectConfig !== undefined,
               missingFiles,
+              skipped,
             },
             errors: valid
               ? []
               : [
                   {
                     code: "PROJECT_INCOMPLETE",
-                    message: "Project configuration incomplete",
+                    message:
+                      skipped.length > 0 && missingFiles.length === 0 && projectConfig !== undefined
+                        ? `Project configuration has ${skipped.length} skipped service.json ${skipped.length === 1 ? "file" : "files"}`
+                        : "Project configuration incomplete",
                     suggestions: [
-                      `Run \`flisk project --yes${pathArg}\` to create the missing files`,
+                      skipped.length > 0 && missingFiles.length === 0 && projectConfig !== undefined
+                        ? "Fix the skipped service.json file(s) or run `flisk config verify`"
+                        : `Run \`flisk project --yes${pathArg}\` to create the missing files`,
                     ],
                   },
                 ],
@@ -384,10 +398,20 @@ export const projectCommand = addYesOption(new Command("project"))
           }
           process.exit(0);
         } else {
-          console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
+          const problemCount = (projectConfig ? 0 : 1) + missingFiles.length + skipped.length;
+          console.log(
+            chalk.yellow(
+              skipped.length > 0
+                ? `⚠️  Project configuration has ${problemCount} ${problemCount === 1 ? "problem" : "problems"}:`
+                : "⚠️  Project configuration incomplete:",
+            ),
+          );
           if (!projectConfig) showDetail(".flisk/project.json (not found)", 3);
           for (const f of missingFiles) showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
-          showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+          for (const s of skipped) showDetail(`${s.file} (${s.reason})`, 3);
+          if (!projectConfig || missingFiles.length > 0) {
+            showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+          }
           process.exit(1);
         }
       }

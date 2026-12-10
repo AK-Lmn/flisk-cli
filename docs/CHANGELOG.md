@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk --help` Quick start now numbers steps `1.`–`4.` with aligned command columns, moves `flisk create` to the alternative row below step 4, and uses the non-interactive `flisk stack my-stack --resources api web` form for step 3 (#710).
 - `flisk demo` and one-command starter templates now take their destination folder via `--dir <path>` instead of `--project <dir>`. `--project` is kept as a deprecated alias for `demo` and templates that prints a deprecation note pointing to `--dir <path>`, while `flisk os` now uses the shared `--project <path>` placeholder and wording (`Use the Flisk project in this folder (default: the current project)`) (#726).
 - `flisk project --check --config-file <file>` is refused with a message that `--config-file` does not apply to `--check`, instead of ignoring the file and reporting the project on disk as valid. Drop `--check` to create a project from the file, or drop `--config-file` to check the project on disk (#643).
 - `flisk resource <name> --type bring-your-own --health-path <path>` now checks the path with the service schema's rule before writing anything: `--health-path "bad path"` or a path without a leading slash such as `health` exits 1 with `Try --health-path /health`, and no service.json is written (#628).

@@ -216,4 +216,29 @@ describe("flisk --help examples", () => {
       expect(options.help).toBe(true);
     });
   });
+
+  describe("Quick start", () => {
+    it("numbers steps 1-4 with aligned columns and non-interactive stack flags", () => {
+      const lines: string[] = [];
+      const log = vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+        lines.push(String(line));
+      });
+      try {
+        showHelp();
+      } finally {
+        log.mockRestore();
+      }
+
+      const plain = lines.join("\n").replace(/\u001b\[[0-9;]*m/g, "");
+      const section = plain.split("Quick start:")[1]?.split("Examples:")[0] ?? "";
+      expect(section).not.toContain("0.");
+      expect(section).toContain("flisk stack my-stack --resources api web");
+      const cmdCols = section
+        .split("\n")
+        .map((line) => line.indexOf("flisk "))
+        .filter((col) => col >= 0);
+      expect(cmdCols.length).toBe(5);
+      expect(new Set(cmdCols).size).toBe(1);
+    });
+  });
 });

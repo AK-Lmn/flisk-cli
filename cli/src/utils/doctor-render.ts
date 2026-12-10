@@ -82,7 +82,7 @@ export function renderDoctorOutput(
       if (projectResults.length > 0) {
         printDoctorResults(projectResults, options);
       }
-    } else {
+    } else if (!options.problemsOnly) {
       console.log(
         `${chalk.gray("○")} ${chalk.gray("Not in a Flisk project, so project checks were skipped")}`,
       );
@@ -94,6 +94,10 @@ export function renderDoctorOutput(
   } else {
     printDoctorResults(results, options);
     console.log("");
+    if (options.problemsOnly) {
+      console.log(formatDoctorSummary(results));
+      console.log("");
+    }
     printFixFirst();
 
     const allPassed = results.every(

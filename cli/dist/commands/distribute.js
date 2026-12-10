@@ -13,6 +13,7 @@ import { errorFactories, FliskError, NoResourcesError, runCommand } from "../uti
 import { formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { discoverResourcesFromRoot } from "../utils/services.js";
 function projectRootOrThrow() {
     const root = findProjectRoot();
@@ -152,7 +153,7 @@ function describeAdditions(baseline, next) {
     return lines;
 }
 const statusSubcommand = new Command("status")
-    .description(`Print the channel grid from ${DISTRIBUTION_FILE}`)
+    .description(`Print the channel grid from ${DISTRIBUTION_FILE}; exits 1 on an unknown channel id or status value`)
     .option("--json", "Output the grid as a versioned JSON envelope", false)
     .option("--init", `Write an empty ${DISTRIBUTION_FILE} for the project's resources`, false)
     .option("--merge", `With --init, add missing apps and channels to an existing ${DISTRIBUTION_FILE}, keeping its entries`, false)
@@ -226,10 +227,18 @@ const statusSubcommand = new Command("status")
             }
             return;
         }
-        const dist = readDistribution(root);
+        const dist = readDistributionFile(root);
         if (!dist) {
             throw new FliskError(`No ${DISTRIBUTION_FILE} in ${root}`, [
                 "Run flisk distribute status --init to create one",
+            ]);
+        }
+        // An unknown channel id fails like an unknown status does, so a CI step that runs
+        // `flisk distribute status` catches a typo in either field (#550).
+        const unknownChannels = distributionWarnings(dist);
+        if (unknownChannels.length > 0) {
+            throw new FliskError(unknownChannels.join("\n"), [
+                "Fix the channel id in distribution.json, or remove the entry",
             ]);
         }
         const grid = buildStatusGrid(dist, discoverResourcesFromRoot(root));
@@ -241,7 +250,7 @@ const statusSubcommand = new Command("status")
     });
 })
     .addHelpText("after", `\nExamples:\n  flisk distribute status --init --dry-run\n  flisk distribute status --init --merge\n  flisk distribute status --init --reset`);
-export const distributeCommand = new Command("distribute")
+export const distributeCommand = addProjectOption(new Command("distribute"), "distribute")
     .description("How an app gets to its users: board, listing kit and channel status (local files only)")
     .addCommand(boardCommand)
     .addCommand(kitCommand)

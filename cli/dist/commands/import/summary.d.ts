@@ -100,6 +100,22 @@ export declare function composeRestartPolicies(composeText: string): {
  */
 export declare function restartPolicyFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
+ * The `env_file` entries a Compose text declares, per service: a scalar, a block list of scalars
+ * or `{path, required}` maps, or a flow list. `required` is false only where Compose says so.
+ */
+export declare function composeEnvFiles(composeText: string): {
+    service: string;
+    path: string;
+    required: boolean;
+}[];
+/**
+ * The required `env_file` references a Compose file declares that do not exist (#593): the
+ * importer carries the paths into `envFile` without checking them, so a missing file (which
+ * Compose would reject) would otherwise import silently. Read from the Compose file like the
+ * port-range finding, because the plan never mentions `env_file`.
+ */
+export declare function envFileFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
+/**
  * The one block `flisk import` prints after the plan (#3108): each finding with the anchor of
  * its row in docs/project/ADOPTER-COVERAGE.md. Empty when nothing was dropped, approximated or
  * skipped by design.

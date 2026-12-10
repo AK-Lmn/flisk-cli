@@ -88,7 +88,7 @@ export const doctorCommand = addProjectOption(new Command("doctor"), "doctor")
   .option("--all", "Run every check and show Machine and Project sections with a summary", false)
   .option(
     "--problems-only",
-    "Show only failing checks (in --json mode, drops passed checks and adds summary counts)",
+    "Show only failing checks and summary counts (drops passed checks and progress lines)",
     false,
   )
   .option(

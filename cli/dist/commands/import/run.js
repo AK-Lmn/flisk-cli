@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path, { basename, dirname } from "node:path";
 import { installAgentSkills } from "../../utils/agent-skills.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
+import { FliskError } from "../../utils/errors.js";
 import { ensureGitignore } from "../../utils/file-helpers.js";
 import { discardEmptyEnvFile, secureEnvFileForImport, tightenEnvFileMode, } from "../../utils/generated-secrets.js";
 import { JsonCommandError, runJsonCommand } from "../../utils/json-command.js";
@@ -461,7 +462,7 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         return;
     }
     if (dirCheck.status === "error") {
-        console.error(`Error: ${dirCheck.message}\n  -> ${dirCheck.suggestion}`);
+        new FliskError(dirCheck.message, [dirCheck.suggestion]).display();
         process.exitCode = 1;
         return;
     }

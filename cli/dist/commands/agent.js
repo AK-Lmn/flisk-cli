@@ -13,6 +13,7 @@ import { getHostPortPlan } from "../utils/host-port-config.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { buildServicePorts } from "../utils/status-ports.js";
 import { createNoStackOption, runResourcesList } from "./resources.js";
 export { formatAge } from "../utils/agent-format.js";
@@ -47,7 +48,7 @@ function isEmptySessionPayload(body) {
     const record = body;
     return record.turns === 0 && Array.isArray(record.messages) && record.messages.length === 0;
 }
-export const agentCommand = new Command("agent")
+export const agentCommand = addProjectOption(new Command("agent"), "agent")
     .description("Inspect and operate AI agent resources")
     .addHelpText("after", "\nExamples:\n  flisk agent list\n  flisk agent list --json\n  flisk agent sessions <resource>");
 routeUsageErrorsToJson(agentCommand.command("list"))

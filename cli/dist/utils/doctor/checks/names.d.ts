@@ -20,5 +20,10 @@ export declare function catchAllBasePathWarning(resources: DiscoveredResource[])
  * port on the host and gives each resource its own container, which Traefik reaches as <container>:<port>,
  * so two containers can listen on 4000 at once. The pair still confuses the checks and URLs that identify
  * a backend by its port, and usually means a copied service.json.
+ *
+ * A local-process (native) run is different: a service with a `command` binds its port on the host, and a
+ * ready-made image service is published at 127.0.0.1:<port> next to it, so two of those on one port is the
+ * failure `flisk up` refuses — a hard failure here too, not a warning. In a container project an image
+ * service keeps its port inside its own container, so it is not counted (#579).
  */
 export declare function checkDuplicateResourcePorts(projectRoot?: string, resources?: DiscoveredResource[]): CheckResult;

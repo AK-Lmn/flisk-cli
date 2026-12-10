@@ -10,6 +10,7 @@ import { JsonCommandError, runJsonCommand } from "../utils/json-command.js";
 import { isProcessAlive, readNativeRunState } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { resolveServicePath, resolveSubdomainBases } from "../utils/service-urls.js";
 import { discoverResourcesWithProblems } from "../utils/services.js";
 import { readProjectName } from "../utils/shared-infra.js";
@@ -286,8 +287,9 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
         return null;
     }
     if (targets.length === 0) {
-        report(chalk.yellow("This project has no frontend service to open."));
-        report(chalk.gray("Start the stack with `flisk up` and add a frontend with `flisk resource`."));
+        new FliskError("This project has no frontend service to open.", [
+            "Add a frontend with `flisk resource`, then start the stack with `flisk up`.",
+        ]).display();
         return null;
     }
     const selected = selectFrontends(targets, options.resource);
@@ -389,7 +391,7 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
     showDetail("Run `flisk open <name>` to open another frontend.");
     return first.url;
 }
-export const openCommand = new Command("open")
+export const openCommand = addProjectOption(new Command("open"), "open")
     .description("Open the first ready frontend in your browser, or the frontend you name")
     .argument("[resource]", "Frontend to open; defaults to the first ready one")
     .option("--print", "Print the frontend URL without opening a browser")
@@ -408,7 +410,7 @@ export const openCommand = new Command("open")
                 throw new JsonCommandError("UNKNOWN_FRONTEND", namedProblem.message, namedProblem.suggestions);
             }
             if (targets.length === 0) {
-                throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Start the stack with `flisk up` and add a frontend with `flisk resource`."]);
+                throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Add a frontend with `flisk resource`, then start the stack with `flisk up`."]);
             }
             const selected = selectFrontends(targets, resource);
             const runState = await inspectFrontendRun(projectRoot, selected);

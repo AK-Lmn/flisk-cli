@@ -38,7 +38,7 @@ export const DOCTOR_FIXES = {
 export const doctorCommand = addProjectOption(new Command("doctor"), "doctor")
     .description("Check environment readiness for Flisk")
     .option("--all", "Run every check and show Machine and Project sections with a summary", false)
-    .option("--problems-only", "Show only failing checks (in --json mode, drops passed checks and adds summary counts)", false)
+    .option("--problems-only", "Show only failing checks and summary counts (drops passed checks and progress lines)", false)
     .option("--json", `Output a versioned JSON readiness report (schemaVersion ${DOCTOR_SCHEMA_VERSION})`, false)
     .exitOverride((error) => {
     if (error.exitCode === 0)

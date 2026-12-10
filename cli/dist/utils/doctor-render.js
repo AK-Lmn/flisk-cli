@@ -76,7 +76,7 @@ export function renderDoctorOutput(machineResults, projectResults, inProject, op
                 printDoctorResults(projectResults, options);
             }
         }
-        else {
+        else if (!options.problemsOnly) {
             console.log(`${chalk.gray("○")} ${chalk.gray("Not in a Flisk project, so project checks were skipped")}`);
         }
         console.log("");
@@ -86,6 +86,10 @@ export function renderDoctorOutput(machineResults, projectResults, inProject, op
     else {
         printDoctorResults(results, options);
         console.log("");
+        if (options.problemsOnly) {
+            console.log(formatDoctorSummary(results));
+            console.log("");
+        }
         printFixFirst();
         const allPassed = results.every((check) => check.didPass === true || Boolean(check.isSkipped) || Boolean(check.isWarning));
         if (allPassed && !inProject && !options.problemsOnly) {

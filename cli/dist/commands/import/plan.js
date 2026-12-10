@@ -52,6 +52,70 @@ function parseWrite(value) {
     const action = WRITE_ACTIONS[tag.split(/[ ,]/)[0]];
     return action === undefined ? undefined : { path, action };
 }
+function parseHealthcheck(value) {
+    if (value === "false")
+        return { disabled: true };
+    if (!value.startsWith("["))
+        return undefined;
+    // The command prints as a JSON array; find its end past brackets inside quoted strings.
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let i = 0; i < value.length; i++) {
+        const ch = value.charAt(i);
+        if (escaped) {
+            escaped = false;
+        }
+        else if (ch === "\\" && inString) {
+            escaped = true;
+        }
+        else if (ch === '"') {
+            inString = !inString;
+        }
+        else if (!inString && ch === "[") {
+            depth += 1;
+        }
+        else if (!inString && ch === "]") {
+            depth -= 1;
+            if (depth === 0) {
+                end = i;
+                break;
+            }
+        }
+    }
+    if (end < 0)
+        return undefined;
+    let command;
+    try {
+        command = JSON.parse(value.slice(0, end + 1));
+    }
+    catch {
+        return undefined;
+    }
+    if (!Array.isArray(command) || !command.every((part) => typeof part === "string"))
+        return undefined;
+    const healthCheck = { command: command };
+    const timing = /^\((.*)\)$/.exec(value.slice(end + 1).trim());
+    if (timing?.[1]) {
+        for (const part of timing[1].split(", ")) {
+            const seconds = /^(interval|timeout|start period) ([0-9]+(?:\.[0-9]+)?)s$/.exec(part);
+            const retries = /^retries ([0-9]+)$/.exec(part);
+            if (seconds?.[1] && seconds[2]) {
+                const key = seconds[1] === "interval"
+                    ? "interval"
+                    : seconds[1] === "timeout"
+                        ? "timeout"
+                        : "startPeriod";
+                healthCheck[key] = Number(seconds[2]);
+            }
+            else if (retries?.[1]) {
+                healthCheck.retries = Number(retries[1]);
+            }
+        }
+    }
+    return healthCheck;
+}
 function setHealth(service, value) {
     if (value.endsWith(" (assumed)")) {
         service.healthCheckPath = value.slice(0, -" (assumed)".length);
@@ -81,6 +145,11 @@ const SERVICE_FIELDS = {
             service.proxy = proxy;
     },
     health: (service, value) => setHealth(service, value),
+    healthcheck: (service, value) => {
+        const healthCheck = parseHealthcheck(value);
+        if (healthCheck)
+            service.healthCheck = healthCheck;
+    },
     depends: (service, value) => {
         service.dependsOn = value.split(", ");
     },

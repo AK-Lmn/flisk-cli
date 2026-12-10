@@ -30,6 +30,10 @@ import {
   relativeResourceFolder,
   relativeResourceManifest,
 } from "../utils/resource-relative-path.js";
+import {
+  formatFilterableResourceTypes,
+  formatResourceTypeAliases,
+} from "../utils/resource-type-list.js";
 import { applyServiceLocalOverrides } from "../utils/service-local-overrides.js";
 import { skippedServiceFiles, stackExists } from "../utils/services.js";
 import { includes } from "../utils/validation.js";
@@ -75,7 +79,10 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
       throw Object.assign(
         new FliskError(
           `Invalid resource type "${options.type}"`,
-          [`Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`],
+          [
+            `Valid types: ${formatFilterableResourceTypes()}`,
+            `Also accepted: ${formatResourceTypeAliases()}`,
+          ],
           2,
         ),
         { code: "USAGE" as const },
@@ -256,7 +263,10 @@ export const resourcesCommand = addProjectOption(
     false,
   )
   .option("-s, --stack <stack>", "Filter resources by stack name")
-  .option("-t, --type <type>", "Filter resources by type")
+  .option(
+    "-t, --type <type>",
+    `Filter resources by type: ${formatFilterableResourceTypes()}; ${formatResourceTypeAliases()}`,
+  )
   .addOption(noStackOption)
   .option(
     "--ports",

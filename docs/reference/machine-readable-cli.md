@@ -401,13 +401,16 @@ When services declare a `smoke` check, the checks are executed against public in
 }
 ```
 
-Example output for `flisk down --json`:
+Example output for `flisk down --json` (both `"native"` and `"docker"` runtimes share the base keys `ok`, `runtime`, `idle`, and `stopped`):
 
 ```json
 {
   "schemaVersion": 1,
   "data": {
     "ok": true,
+    "runtime": "docker",
+    "idle": false,
+    "stopped": ["tilt:48213"],
     "stoppedTilt": [48213]
   },
   "errors": []

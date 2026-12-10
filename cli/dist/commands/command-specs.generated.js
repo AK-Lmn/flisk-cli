@@ -116,7 +116,7 @@ export const COMMAND_SPECS = [
         options: [
             {
                 flags: "-y, --yes",
-                description: "Skip prompts and confirmations; use defaults",
+                description: "With --prune: delete without asking",
                 defaultValue: false,
             },
             {

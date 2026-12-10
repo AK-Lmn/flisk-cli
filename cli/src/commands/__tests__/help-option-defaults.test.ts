@@ -60,6 +60,16 @@ it.each([createProgram, buildProgram])(
   },
 );
 
+it("no command prints a quoted numeric default in help output", () => {
+  const offenders: string[] = [];
+  for (const command of collectCommands(createProgram())) {
+    const help = command.helpInformation();
+    const match = help.match(/\(default:\s*"\d+"\)/);
+    if (match) offenders.push(`${commandPath(command)}: ${match[0]}`);
+  }
+  expect(offenders).toEqual([]);
+});
+
 it("every --stack option uses -s, --stack <stack> (#725)", () => {
   const offenders: string[] = [];
   for (const command of collectCommands(createProgram())) {

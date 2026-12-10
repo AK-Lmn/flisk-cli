@@ -12,6 +12,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk --help` Quick start now numbers steps `1.`–`4.` with aligned command columns, moves `flisk create` to the alternative row below step 4, and uses the non-interactive `flisk stack my-stack --resources api web` form for step 3 (#710).
 - `flisk project --check` (and `--json`) now fails with exit 1 and reports skipped invalid `service.json` files instead of reporting `Project configuration is valid` (#708).
 - `flisk import` now reports `build.dockerfile_inline is not imported; extract the inline contents into a Dockerfile and reference it with build.dockerfile` instead of claiming `Dockerfile "Dockerfile" not found` when a Compose service uses `build.dockerfile_inline` (#639).
+- `flisk wait --timeout` and `flisk logs --tail` now print unquoted numeric defaults (`(default: 1800)` and `(default: 200)`) in `--help` output (#702).
 - `flisk status --tilt` in a local-process project now prints `Tilt does not apply: this project runs local processes.` in text output and includes `data.tiltNote` in `--json` instead of silently ignoring `--tilt` or querying Tilt (#645).
 - `flisk doctor` "Fix first" (`rankDoctorFixes`) now includes failing `Local service dependencies` and `Service commands` checks using their `fix` commands, ranking them ahead of advisory warnings like `Flisk installs` (#714).
 - `flisk status` text output now lists each discovered resource (with its URL when present and `unknown` state) above the "no Tilt answers" hint when no Tilt is running (#706).

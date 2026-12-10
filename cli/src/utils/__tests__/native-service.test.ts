@@ -285,6 +285,13 @@ describe("the refusal messages", () => {
     );
   });
 
+  it("explains shared database resources accurately when mixed with local processes (#587)", () => {
+    const refusal = formatMixedRuntimeRefusal(["web"], [], [], ["dbpg"]);
+    expect(refusal).toContain("shared database resource (dbpg)");
+    expect(refusal).toContain("Docker/Tilt runtime");
+    expect(refusal).not.toContain("Give the Docker services an `image` instead of a Dockerfile");
+  });
+
   it("names the image and suggests a local service for an image-only selection", () => {
     expect(formatImageOnlyRuntimeRefusal(["jobs-q"], ["shop-demo-api"])).toBe(
       [

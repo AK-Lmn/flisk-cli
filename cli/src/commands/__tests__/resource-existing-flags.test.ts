@@ -457,4 +457,30 @@ describe("existing resource directory with a different appName (#553)", () => {
       JSON.parse(readFileSync(join(projectRoot, "site", "service.json"), "utf8")).healthCheckPath,
     ).toBe("/ping");
   });
+
+  it("reports action unchanged in --json when existing service.json is unchanged (#705)", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "api/service.json": JSON.stringify({
+          appName: "api",
+          name: "api",
+          appType: "backend",
+          stack: "main",
+          port: 4001,
+        }),
+      },
+    });
+    await runResource(
+      ["api", "--type", "backend", "--path", "api", "--stack", "main", "--yes", "--json"],
+      projectRoot,
+    );
+    const res = await runResource(
+      ["api", "--type", "backend", "--path", "api", "--stack", "main", "--yes", "--json"],
+      projectRoot,
+    );
+    expect(res.status, res.stderr).toBeUndefined();
+    const parsed = JSON.parse(res.stdout) as { data: { action: string } };
+    expect(parsed.data.action).toBe("unchanged");
+  });
 });

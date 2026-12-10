@@ -530,6 +530,61 @@ describe("runDemoBootstrap --reset", () => {
     expect(existsSync(unmarked)).toBe(true);
   });
 
+  it("honours --dir without a deprecation note and warns when deprecated --project is used (#726)", async () => {
+    const dirTarget = join(workdir, "my-demo-dir");
+    mkdirSync(join(dirTarget, ".flisk"), { recursive: true });
+    writeFileSync(join(dirTarget, ".flisk", "demo-docker.json"), "{}\n");
+    writeFileSync(join(dirTarget, "big.bin"), "x".repeat(4096));
+
+    const errors: string[] = [];
+    const errSpy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    });
+    try {
+      expect(
+        await runDemoBootstrap(
+          resetInput({
+            rootOptions: {
+              keep: false,
+              reset: true,
+              help: false,
+              yes: true,
+              template: "demo",
+              dir: "my-demo-dir",
+            },
+          }),
+        ),
+      ).toBe(0);
+      expect(existsSync(dirTarget)).toBe(false);
+      expect(errors.join("\n")).not.toContain("deprecated");
+
+      const legacyTarget = join(workdir, "my-demo-legacy");
+      mkdirSync(join(legacyTarget, ".flisk"), { recursive: true });
+      writeFileSync(join(legacyTarget, ".flisk", "demo-docker.json"), "{}\n");
+      expect(
+        await runDemoBootstrap(
+          resetInput({
+            rootOptions: {
+              keep: false,
+              reset: true,
+              help: false,
+              yes: true,
+              template: "demo",
+              dir: "my-demo-legacy",
+              project: "my-demo-legacy",
+              usedDeprecatedProject: true,
+            },
+          }),
+        ),
+      ).toBe(0);
+      expect(existsSync(legacyTarget)).toBe(false);
+      expect(errors.join("\n")).toContain("--project is deprecated");
+      expect(errors.join("\n")).toContain("--dir <path>");
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
   it("honours --project and leaves unrelated folders alone", async () => {
     const project = join(workdir, "my-demo");
     mkdirSync(join(project, ".flisk"), { recursive: true });

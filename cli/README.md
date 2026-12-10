@@ -432,7 +432,7 @@ FliskOS is running at http://localhost:4300/?token=<access-token>
 
 With the `fliskos` command, `flisk os` stays in the foreground until FliskOS stops and then exits with its exit code. Ctrl+C in the terminal reaches FliskOS directly; a signal sent to `flisk os` alone is passed on. `FliskOS.app` opens its own window, takes none of the options, and `flisk os` names the ones it could not pass on before returning.
 
-- `--project <dir>`: Open this Flisk project (default: the project around the current folder). A folder that is not a Flisk project fails; with no project at all, FliskOS lists the projects it finds.
+- `--project <path>`: Use the Flisk project in this folder (default: the current project). A folder that is not a Flisk project fails; with no project at all, FliskOS lists the projects it finds.
 - `--port <port>`: Port FliskOS listens on, an integer from 0 (pick a free port, the default) to 65535.
 - `--no-open`: Start the server without opening a window or browser.
 - `--scan-root <dir>`: Also look for Flisk projects under this folder; repeat it for more roots.

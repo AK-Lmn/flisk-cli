@@ -72,9 +72,14 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
     }
 
     if (options.type !== undefined && !includes(RESOURCE_FILTER_TYPE_VALUES, options.type)) {
-      throw new FliskError(`Invalid resource type "${options.type}"`, [
-        `Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`,
-      ]);
+      throw Object.assign(
+        new FliskError(
+          `Invalid resource type "${options.type}"`,
+          [`Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`],
+          2,
+        ),
+        { code: "USAGE" as const },
+      );
     }
 
     readProjectJson(projectRoot, { rejectInvalid: true });

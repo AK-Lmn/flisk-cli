@@ -3,6 +3,8 @@
 import chalk from "chalk";
 import { showDemoHelp, showHelp } from "../commands/help.js";
 import { resolveHelpTarget } from "../utils/help-command.js";
+import { createMachineEnvelope } from "../utils/machine-output.js";
+import { getBuildCommit, getPackageVersion } from "../utils/paths.js";
 /**
  * The early gates of the one-command flow, each answered before any setup runs.
  *
@@ -84,6 +86,18 @@ export async function checkColimaGate() {
 export function checkHelpGates(argv, program) {
     if (argv[2] === "--doctor")
         argv[2] = "doctor";
+    const args = argv.slice(2);
+    const stopAt = args.indexOf("--");
+    const head = stopAt === -1 ? args : args.slice(0, stopAt);
+    if (!head.some((arg) => !arg.startsWith("-")) &&
+        (head.includes("-v") || head.includes("--version")) &&
+        head.includes("--json")) {
+        console.log(JSON.stringify(createMachineEnvelope({
+            version: getPackageVersion(),
+            commit: getBuildCommit(),
+        })));
+        return 0;
+    }
     const helpArg = argv[2];
     if (argv.length === 3 && helpArg && ["-h", "--help", "help"].includes(helpArg)) {
         showHelp();

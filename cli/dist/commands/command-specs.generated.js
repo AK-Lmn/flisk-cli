@@ -26,7 +26,7 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
-                flags: "--stack <name>",
+                flags: "-s, --stack <stack>",
                 description: "Only show this stack",
             },
             {
@@ -116,7 +116,7 @@ export const COMMAND_SPECS = [
         options: [
             {
                 flags: "-y, --yes",
-                description: "Skip prompts and confirmations; use defaults",
+                description: "With --prune: delete without asking",
                 defaultValue: false,
             },
             {
@@ -470,7 +470,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--tail <n>",
                 description: "Number of most recent lines to return",
-                defaultValue: "200",
+                defaultValue: 200,
             },
             {
                 flags: "--since <duration>",
@@ -534,7 +534,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--timeout <seconds>",
                 description: "How long to wait before giving up",
-                defaultValue: "1800",
+                defaultValue: 1800,
             },
             {
                 flags: "--json",
@@ -636,7 +636,7 @@ export const COMMAND_SPECS = [
         ],
         helpTexts: {
             after: [
-                "\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
+                "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
             ],
         },
         subcommands: [],
@@ -872,7 +872,7 @@ export const COMMAND_SPECS = [
                 description: "Hide stack information",
             },
             {
-                flags: "--stack <name>",
+                flags: "-s, --stack <stack>",
                 description: "Only report services in this stack",
             },
             {
@@ -1843,7 +1843,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--docker-probe-timeout <ms>",
                 description: "Hard timeout for the Docker bind-mount probe in milliseconds",
-                defaultValue: "15000",
+                defaultValue: 15000,
             },
             {
                 flags: "--strict",
@@ -1877,7 +1877,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--ping-timeout <ms>",
                 description: "Per-service ping timeout in milliseconds",
-                defaultValue: "5000",
+                defaultValue: 5000,
             },
         ],
         arguments: [],
@@ -2152,7 +2152,7 @@ export const COMMAND_SPECS = [
             {
                 flags: "--wait <seconds>",
                 description: "Local processes: how long to wait for the service to be ready again (0: return once the restart has begun)",
-                defaultValue: "60",
+                defaultValue: 60,
             },
             {
                 flags: "--json",

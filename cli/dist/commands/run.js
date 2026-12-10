@@ -61,9 +61,7 @@ export function resolveRunTarget(projectRoot, serviceName, command, options) {
     }
     const [file, ...args] = command;
     if (!file) {
-        throw new FliskError("Give the command to run after --.", [
-            `For example: flisk run ${serviceName} -- printenv DATABASE_URL`,
-        ]);
+        throw new FliskError("Give the command to run after --.", [`For example: flisk run ${serviceName} -- printenv DATABASE_URL`], 2);
     }
     if (isNativeService(committed)) {
         // Only a local-process target reads service.local.json. A one-off run of a disabled service still needs its env and PORT.

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { DEFAULT_AGENT_RUNTIME, resolveAgentDurability, resolveAgentRuntime, } from "../agent-runtimes/registry.js";
 import { DEFAULT_BACKEND_FRAMEWORK, listBackendFrameworks, resolveBackendFramework, } from "../backend-frameworks/registry.js";
 import { getBackendIndexTemplate, getDrizzleBackendIndexTemplate, } from "../backend-languages/bun.js";
@@ -1058,7 +1058,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
     .option("--resource-path <path>", "Alias for --path (for backward compatibility)")
     .option("--register-existing", "Register an existing resource without creating templates")
     .option("--ddd", "Scaffold DDD (domain-driven design) folders + path aliases (Premium - requires FLISK_LICENSE_KEY)")
-    .option("--dockerfile <path>", "Path to Dockerfile relative to resource dir (for bring-your-own)")
+    .addOption(new Option("--dockerfile <path>", "Path to Dockerfile relative to resource dir (for bring-your-own)").conflicts("image"))
     .option("--health-path <path>", "HTTP health check path (for bring-your-own; inference defaults to /v1/models)", "/health")
     .option("--no-proxy", "Disable the Traefik route (bring-your-own only)")
     .option("--restart <policy>", "Compose restart policy: no, on-failure, unless-stopped, always (bring-your-own only; use no for one-shot jobs)")
@@ -1605,11 +1605,13 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
                 "Leave --local out to scaffold the Prisma migrator and Postgres for Docker and Tilt.",
             ]);
         }
-        if (requestedFeatures.includes("drizzle") &&
-            (resourceType !== "backend" || backendLanguage?.createFiles)) {
-            throw new FliskError("--feature drizzle is only supported for Bun backends.", [
-                "Use --type backend without --language, or drop --feature drizzle",
-            ]);
+        for (const feature of ["drizzle", "prisma"]) {
+            if (requestedFeatures.includes(feature) &&
+                (resourceType !== "backend" || backendLanguage?.createFiles)) {
+                throw new FliskError(`--feature ${feature} is only supported for Bun backends.`, [
+                    `Use --type backend without --language, or drop --feature ${feature}`,
+                ]);
+            }
         }
         // Registering an existing inference server without --port keeps the port its service.json already has.
         const existingInferencePort = isInference && !options.port ? previousResourcePort : undefined;
@@ -1950,7 +1952,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             if (registrationUnchanged) {
                 if (options.dryRun)
                     return preview();
-                return report("registered");
+                return report("unchanged");
             }
             // Write updated service.json
             plan.text(existingServiceJsonPath, `${JSON.stringify(updatedServiceJson, null, 2)}\n`);

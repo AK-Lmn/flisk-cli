@@ -133,7 +133,7 @@ Show the command list with `flisk help` or get command-specific options with `fl
 Clone a starter, install its dependencies, start it and open the frontend in your browser. The default directory is `~/.flisk/flisk-demo`. When Docker is unavailable, the small demo runs as local processes.
 
 ```bash
-flisk demo --no-docker --dir ./flisk-demo
+flisk demo --dir ./flisk-demo           # clone the demo into ./flisk-demo
 ```
 
 | Flag | Effect |
@@ -281,7 +281,7 @@ Export configuration from `service.json`. Choose `render`, `wrangler` or `compos
 
 ### `flisk tool`
 
-Use `flisk tool --help` (`-h`) to see the subcommands or `flisk tool help <command>` for subcommand help.
+Use `flisk tool --help` (`-h`) to see the subcommands or `flisk tool add --help` and `flisk tool list --help` for subcommand help.
 
 #### `flisk tool list`
 

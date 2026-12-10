@@ -76,7 +76,7 @@ describe("networks, projects, resources and eject positional hints preserve the 
           await expect(
             program.parseAsync([name, "a1", ...(json ? ["--json"] : [])], { from: "user" }),
           ).rejects.toThrow();
-          expect(exit).toHaveBeenCalledWith(1);
+          expect(exit).toHaveBeenCalledWith(2);
         } finally {
           errorLog.mockRestore();
           exit.mockRestore();
@@ -97,7 +97,7 @@ describe("networks, projects, resources and eject positional hints preserve the 
 
     it(`flisk ${name} a1 prints its usage error and suggestions`, () => {
       const result = runFlisk([name, "a1"], { cwd: process.cwd() });
-      expect(result.status).toBe(1);
+      expect(result.status).toBe(2);
       expect(result.stdout).toBe("");
       expect(result.stderr).toContain(`❌ ${message}`);
       for (const suggestion of suggestions) expect(result.stderr).toContain(suggestion);
@@ -107,7 +107,7 @@ describe("networks, projects, resources and eject positional hints preserve the 
 
     it(`flisk ${name} ${target} --json puts the suggestions in the USAGE envelope`, () => {
       const result = runFlisk([name, target, "--json"], { cwd: process.cwd() });
-      expect(result.status).toBe(1);
+      expect(result.status).toBe(2);
       expect(result.stderr).toBe("");
       expect(parseEnvelope(result.stdout)).toEqual({
         schemaVersion: 1,
@@ -121,7 +121,7 @@ describe("networks, projects, resources and eject positional hints preserve the 
     const result = runFlisk(["--verbose", "urls", "a1", "a2", "--json"], {
       cwd: process.cwd(),
     });
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(2);
     expect(result.stderr).toBe("");
     const envelope = parseEnvelope(result.stdout);
     expect(envelope.errors[0]?.code).toBe("USAGE");

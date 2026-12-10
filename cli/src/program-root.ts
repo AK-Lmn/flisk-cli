@@ -10,7 +10,7 @@
  * can never drift.
  */
 import chalk from "chalk";
-import { Command, Help } from "commander";
+import { Command, Help, Option } from "commander";
 import pkg from "../package.json" with { type: "json" };
 import { showHelp } from "./commands/help.js";
 
@@ -53,7 +53,16 @@ export function createRootProgram(): Command {
       "--template <name>",
       "Create a project from a starter template in one command (see the names with: flisk project --list)",
     )
-    .option("--project <dir>", "Directory to create the project in (default: the template name)")
+    .option(
+      "--dir <path>",
+      "Directory to create the demo or template in (default: the template name)",
+    )
+    .addOption(
+      new Option(
+        "--project <path>",
+        "Deprecated alias for --dir (use --dir <path> instead)",
+      ).hideHelp(),
+    )
     .option("--reset", "Remove demo folders and their host dependencies, then exit")
     .configureOutput({
       outputError: (str, write) => write(chalk.red(str)),

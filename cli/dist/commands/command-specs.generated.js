@@ -1688,8 +1688,8 @@ export const COMMAND_SPECS = [
         allowExcessArguments: false,
         options: [
             {
-                flags: "--project <dir>",
-                description: "Open this Flisk project (default: the project around the current folder)",
+                flags: "--project <path>",
+                description: "Use the Flisk project in this folder (default: the current project)",
             },
             {
                 flags: "--port <port>",

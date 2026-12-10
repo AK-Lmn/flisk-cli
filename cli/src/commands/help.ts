@@ -16,7 +16,7 @@ export const COMMAND_GROUPS = [
       {
         name: "demo",
         desc: "Clone, boot and open a small app",
-        alias: "--no-docker, --project <dir>",
+        alias: "--no-docker, --dir <path>",
       },
       {
         name: "create",
@@ -213,13 +213,14 @@ export function showDemoHelp(): void {
   console.log(chalk.gray("  Modes: a Docker/Tilt stack by default; without Docker (or with"));
   console.log(chalk.gray("  --no-docker) the small two-service demo runs as local processes.\n"));
   console.log(
-    chalk.gray("  Writes ~/.flisk/flisk-demo by default, or the --project <dir> folder instead.\n"),
+    chalk.gray("  Writes ~/.flisk/flisk-demo by default, or the --dir <path> folder instead.\n"),
   );
   console.log(chalk.gray("  Delete that folder to remove the demo: rm -rf ~/.flisk/flisk-demo\n"));
   console.log(chalk.gray("  Usage: flisk demo [options]\n"));
   console.log(chalk.bold.yellow("  Options:"));
   printOptions([
-    ["--project <dir>", "Clone the demo into this directory"],
+    ["--dir <path>", "Clone the demo into this directory"],
+    ["--project <path>", "Deprecated alias for --dir <path>"],
     ["--template <name>", "Name the starter to run (same as flisk <name>)"],
     ["--keep", "Keep the cloned directory after the demo"],
     ["--reset", "Remove demo folders and their host dependencies, then exit"],
@@ -252,7 +253,7 @@ export function showHelp(): void {
     ["-v, --version", "Show the version number"],
     ["--verbose", "Show the error details that commands hide"],
     ["--template <name>", "Create a project from a starter template"],
-    ["--project <dir>", "Directory to create the project in (default: the template name)"],
+    ["--dir <path>", "Directory to create the demo or template in (default: the template name)"],
     ["--reset", "Remove demo folders and their host dependencies, then exit"],
     ["-h, --help", "Show help"],
   ]);

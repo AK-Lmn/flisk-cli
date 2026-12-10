@@ -38,6 +38,7 @@ import {
   importFailure,
   importInvocation,
   importReport,
+  missingBuildContextFindings,
   isVersionAtLeast,
   MIN_CORE_VERSION,
   nonInteractiveRefusal,
@@ -1093,5 +1094,33 @@ describe("flisk import --json stderr contract", () => {
     expect(envelope.errors).toEqual([]);
     expect(envelope.data.dryRun).toBe(true);
     expect(envelope.data.output).toBe(dryRunReport.trim());
+  });
+
+  it("reports build.dockerfile_inline as unsupported instead of missing Dockerfile (#639)", () => {
+    const dir = createTempDir();
+    fs.writeFileSync(
+      path.join(dir, "docker-compose.yml"),
+      "services:\n  api:\n    build:\n      dockerfile_inline: |\n        FROM nginx:alpine\n",
+      "utf8",
+    );
+    const findings = missingBuildContextFindings(
+      [
+        {
+          name: "api",
+          kind: "backend",
+          dependsOn: [],
+          notes: [],
+          build: { context: ".", dockerfile: "Dockerfile" },
+        },
+      ],
+      dir,
+    );
+    expect(findings).toEqual([
+      {
+        label:
+          "api: build.dockerfile_inline is not imported; extract the inline contents into a Dockerfile and reference it with build.dockerfile",
+        anchor: "cov-build-context",
+      },
+    ]);
   });
 });

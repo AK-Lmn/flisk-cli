@@ -37,16 +37,90 @@ export function findMissingBuildContexts(services, dir, statFn = defaultStat) {
     }
     return missing;
 }
+const COMPOSE_FILES = [
+    "compose.yaml",
+    "compose.yml",
+    "docker-compose.yaml",
+    "docker-compose.yml",
+];
+/** Services in `dir`'s Compose file whose `build:` block uses `dockerfile_inline`. */
+export function findInlineDockerfileServices(dir) {
+    const result = new Set();
+    for (const name of COMPOSE_FILES) {
+        const filePath = join(dir, name);
+        if (!existsSync(filePath))
+            continue;
+        let text;
+        try {
+            text = readFileSync(filePath, "utf8");
+        }
+        catch {
+            continue;
+        }
+        let inServices = false;
+        let servicesIndent = -1;
+        let currentService = null;
+        let serviceIndent = -1;
+        let inBuild = false;
+        let buildIndent = -1;
+        for (const rawLine of text.split(/\r?\n/)) {
+            const trimmed = rawLine.trim();
+            if (!trimmed || trimmed.startsWith("#"))
+                continue;
+            const indent = rawLine.length - rawLine.trimStart().length;
+            if (!inServices) {
+                if (/^services\s*:\s*$/.test(trimmed)) {
+                    inServices = true;
+                    servicesIndent = indent;
+                }
+                continue;
+            }
+            if (indent <= servicesIndent) {
+                inServices = false;
+                currentService = null;
+                inBuild = false;
+                continue;
+            }
+            if (currentService === null || indent <= serviceIndent) {
+                const svcMatch = /^([A-Za-z0-9_.-]+)\s*:\s*(?:#.*)?$/.exec(trimmed);
+                currentService = svcMatch ? svcMatch[1] : null;
+                serviceIndent = indent;
+                inBuild = false;
+                buildIndent = -1;
+                continue;
+            }
+            if (inBuild && indent <= buildIndent) {
+                inBuild = false;
+            }
+            if (!inBuild && /^build\s*:\s*(?:#.*)?$/.test(trimmed)) {
+                inBuild = true;
+                buildIndent = indent;
+                continue;
+            }
+            if (inBuild && /^dockerfile_inline\s*:/.test(trimmed)) {
+                result.add(currentService);
+            }
+        }
+        break;
+    }
+    return result;
+}
 /**
  * The missing builds as dropped coverage findings, each naming the path that is not there, so
  * the summary prints them after the plan instead of letting the importer's `with Dockerfile`
  * stand unchallenged.
  */
 export function missingBuildContextFindings(services, dir, statFn = defaultStat) {
-    return findMissingBuildContexts(services, dir, statFn).map((entry) => ({
+    const missing = findMissingBuildContexts(services, dir, statFn);
+    const inlineServices = missing.some((e) => e.missing === "dockerfile")
+        ? findInlineDockerfileServices(dir)
+        : new Set();
+    return missing.map((entry) => ({
         label: entry.missing === "context"
             ? `${entry.service}: build context "${entry.context}" does not exist; build is not imported`
-            : `${entry.service}: Dockerfile "${entry.dockerfile}" not found in build context "${entry.context}"; Dockerfile is not imported`,
+            : inlineServices.has(entry.service)
+                ? `${entry.service}: build.dockerfile_inline is not imported; extract the inline contents into a Dockerfile and reference it with build.dockerfile`
+                : `${entry.service}: Dockerfile "${entry.dockerfile}" not found in build context "${entry.context}"; Dockerfile is not imported`,
         anchor: "cov-build-context",
     }));
 }

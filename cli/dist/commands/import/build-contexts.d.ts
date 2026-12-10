@@ -25,6 +25,8 @@ export type BuildContextStat = (path: string) => {
  * itself, so it always exists; the Dockerfile inside it is still checked.
  */
 export declare function findMissingBuildContexts(services: ImportPlannedService[], dir: string, statFn?: BuildContextStat): MissingBuildContext[];
+/** Services in `dir`'s Compose file whose `build:` block uses `dockerfile_inline`. */
+export declare function findInlineDockerfileServices(dir: string): Set<string>;
 /**
  * The missing builds as dropped coverage findings, each naming the path that is not there, so
  * the summary prints them after the plan instead of letting the importer's `with Dockerfile`

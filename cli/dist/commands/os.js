@@ -11,6 +11,7 @@
  * launch (starting it and reporting it) in `os/launch.ts`; this file keeps the command tree and re-exports both.
  */
 import { Command } from "commander";
+import { PROJECT_OPTION_DESCRIPTION, PROJECT_OPTION_FLAGS } from "../utils/project-resolution.js";
 import { runOs } from "./os/launch.js";
 import { FLISKOS_APP, FLISKOS_COMMAND, FLISKOS_PACKAGE, FLISKOS_REPOSITORY, } from "./os/surface.js";
 export { FLISKOS_COMMAND_REQUIRED_CODE, FLISKOS_OPTION_UNSUPPORTED_CODE, launchFliskOs, READY_TIMEOUT_MS, runOs, } from "./os/launch.js";
@@ -20,7 +21,7 @@ function collect(value, previous) {
 }
 export const osCommand = new Command("os")
     .description("Start FliskOS, the local desktop app for your Flisk projects, coding agents and Flisk apps")
-    .option("--project <dir>", "Open this Flisk project (default: the project around the current folder)")
+    .option(PROJECT_OPTION_FLAGS, PROJECT_OPTION_DESCRIPTION)
     .option("--port <port>", "Port FliskOS listens on (default: a free one)")
     .option("--no-open", "Start the server without opening a window or browser\nNeeds the `fliskos` command; FliskOS.app always opens a window")
     .option("--scan-root <dir>", "Also look for Flisk projects under this folder (repeatable)", collect)

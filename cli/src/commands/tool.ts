@@ -23,6 +23,7 @@ import { createMachineEnvelope } from "../utils/machine-output.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { readProjectNameOrUndefined } from "../utils/project-reader.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { discoverResourcesWithProblems } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import {
@@ -399,9 +400,9 @@ const toolAddCommand = addYesOption(new Command("add"))
         );
       } else {
         console.error(message);
-        listTools({});
+        console.error("Run `flisk tool list` to see available tools, or `flisk tool add --help`.");
       }
-      process.exitCode = 1;
+      process.exitCode = 2;
       return;
     }
     if (options.json) {
@@ -432,7 +433,7 @@ const toolListCommand = new Command("list")
   });
 
 /** `flisk tool`: tools by their everyday name. `list` and `add` are its subcommands. */
-export const toolCommand = new Command("tool")
+export const toolCommand = addProjectOption(new Command("tool"), "tool")
   .description(
     "Add or list tools by name: flisk tool add react, postgresql, fastapi, rag (cloud providers such as aws and kubernetes are rejected); list with flisk tool list",
   )

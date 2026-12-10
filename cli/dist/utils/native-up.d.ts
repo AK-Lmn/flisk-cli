@@ -97,6 +97,10 @@ export interface UpPreflightProblem {
         program?: string;
     };
 }
+export declare function formatNativeFailureLine(failure: {
+    name: string;
+    reason: string;
+}): string;
 /**
  * The static preflight shared by `flisk up` and `flisk up --dry-run`: an invalid plan (including two services on one
  * port), a binding toolchain mismatch and a command whose program is not installed. Everything here only reads, so a

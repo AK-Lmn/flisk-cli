@@ -18,7 +18,7 @@ import { resourcesCommand } from "../../commands/resources.js";
 import { statusCommand } from "../../commands/status.js";
 import { upCommand } from "../../commands/up.js";
 import { captureExit, runFlisk } from "../../test-support/index.js";
-import { RESOURCE_FILTER_TYPE_VALUES } from "../../types/index.js";
+import { formatFilterableResourceTypes } from "../../utils/resource-type-list.js";
 
 const jsonOutput = vi.hoisted(() => ({ createJsonEmitter: vi.fn() }));
 vi.mock("../../utils/json-output.js", () => ({ ...jsonOutput }));
@@ -409,7 +409,9 @@ describe("bring-your-own resource type", () => {
       expect(exit).toHaveBeenCalledWith(2);
       const combined = [...output, ...errors].join("\n");
       expect(combined).toContain('Invalid resource type "unknown"');
-      expect(combined).toContain(`Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`);
+      expect(combined).toContain(`Valid types: ${formatFilterableResourceTypes()}`);
+      expect(combined).toContain("library (filter only)");
+      expect(combined).toContain("migrator (filter only)");
     } finally {
       log.mockRestore();
       error.mockRestore();

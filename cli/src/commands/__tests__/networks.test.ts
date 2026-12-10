@@ -307,14 +307,16 @@ describe("networksCommand and helpers", () => {
       expectNoCurlSpawn();
     });
 
-    it("falls back to the port check when the HTTP check cannot run", async () => {
+    it("does not report running from a bare port check when the HTTP check fails and no container runs", async () => {
       vi.spyOn(console, "warn").mockImplementation(() => {});
       vi.mocked(globalThis.fetch).mockRejectedValueOnce(new Error("fetch failed"));
       vi.spyOn(portAssignment, "checkPortStatus").mockResolvedValueOnce("running");
+      vi.mocked(childProcess.spawn).mockImplementationOnce(() =>
+        createMockChildProcess({ stdout: "" }),
+      );
 
-      expect(await checkServiceStatus("web", 3000, "http://app.acme.localhost/")).toBe("running");
-      expect(portAssignment.checkPortStatus).toHaveBeenCalledWith(3000);
-      expect(childProcess.spawn).not.toHaveBeenCalled();
+      expect(await checkServiceStatus("web", 3000, "http://app.acme.localhost/")).toBe("stopped");
+      expect(portAssignment.checkPortStatus).not.toHaveBeenCalled();
     });
 
     it("returns running on 2xx/3xx HTTP status and stopped on 4xx/5xx", async () => {
@@ -333,20 +335,14 @@ describe("networksCommand and helpers", () => {
       expect(childProcess.spawn).not.toHaveBeenCalled();
     });
 
-    it("falls back to port probe and Docker container check, handling Docker command failure", async () => {
+    it("falls back to Docker container check, handling Docker command failure", async () => {
       const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-      vi.spyOn(portAssignment, "checkPortStatus").mockResolvedValueOnce("running");
-      expect(await checkServiceStatus("orders-api", 4000)).toBe("running");
-
-      vi.spyOn(portAssignment, "checkPortStatus").mockResolvedValueOnce("unknown");
       vi.mocked(childProcess.spawn).mockImplementationOnce(() =>
         createMockChildProcess({ stdout: "flisk-orders-api\n" }),
       );
       expect(await checkServiceStatus("orders-api", 4000)).toBe("running");
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("Could not check port 4000"));
 
-      vi.spyOn(portAssignment, "checkPortStatus").mockResolvedValueOnce("stopped");
       vi.mocked(childProcess.spawn).mockImplementationOnce(() =>
         createMockChildProcess({ error: new Error("docker ENOENT") }),
       );
@@ -975,6 +971,33 @@ describe("networksCommand and helpers", () => {
             (service) => service.status === "running",
           ),
         ).toBe(true);
+        expect(warnSpy).not.toHaveBeenCalled();
+      });
+
+      it("marks services stopped when a foreign process listens on their port while the stack is down", async () => {
+        setupProject("acme", [
+          { name: "api", appType: "backend", stack: "main", port: 4000 },
+          { name: "web", appType: "frontend", stack: "main", port: 3000 },
+        ]);
+        dockerUp();
+        vi.spyOn(portAssignment, "checkPortStatus").mockResolvedValue("running");
+        vi.mocked(globalThis.fetch).mockRejectedValue(new Error("connect ECONNREFUSED"));
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const lines = captureLogLines();
+
+        await networksCommand.parseAsync(["node", "flisk", "--json"], { from: "node" });
+
+        const envelope = parseEnvelope(lines.join("\n"));
+        expect(envelope.data.warnings).toEqual(["2 URLs not reachable"]);
+        expect(
+          (envelope.data.services as Array<{ name: string; status: string }>).map((s) => ({
+            name: s.name,
+            status: s.status,
+          })),
+        ).toEqual([
+          { name: "api", status: "stopped" },
+          { name: "web", status: "stopped" },
+        ]);
         expect(warnSpy).not.toHaveBeenCalled();
       });
     });

@@ -19,6 +19,7 @@ import {
 import { formatBytes, formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { promptConfirm } from "../utils/prompt.js";
 import { discoverResourcesFromRoot } from "../utils/services.js";
 import {
@@ -156,8 +157,11 @@ async function confirmPrune(
   return confirmed;
 }
 
-export const projectsCommand = attachNoPositionalHint(
-  new Command("projects").option("-y, --yes", "With --prune: delete without asking", false),
+export const projectsCommand = addProjectOption(
+  attachNoPositionalHint(
+    new Command("projects").option("-y, --yes", "With --prune: delete without asking", false),
+  ),
+  "projects",
 )
   .description(
     "Show project information and configuration status. Outside a project it lists the Flisk projects running on this machine and exits 0. --check exits 1 when there is no project or it is incomplete; with --stale it exits 0 when no stale projects are found",

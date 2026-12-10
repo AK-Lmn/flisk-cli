@@ -15,6 +15,7 @@ import { findProjectRoot } from "../utils/paths.js";
 import { readProjectJson } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { relativeResourceFolder, relativeResourceManifest, } from "../utils/resource-relative-path.js";
+import { formatFilterableResourceTypes, formatResourceTypeAliases, } from "../utils/resource-type-list.js";
 import { applyServiceLocalOverrides } from "../utils/service-local-overrides.js";
 import { skippedServiceFiles, stackExists } from "../utils/services.js";
 import { includes } from "../utils/validation.js";
@@ -43,7 +44,10 @@ export async function runResourcesList(options) {
             writeMachineError(errorFactories.notInProject());
         }
         if (options.type !== undefined && !includes(RESOURCE_FILTER_TYPE_VALUES, options.type)) {
-            throw Object.assign(new FliskError(`Invalid resource type "${options.type}"`, [`Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`], 2), { code: "USAGE" });
+            throw Object.assign(new FliskError(`Invalid resource type "${options.type}"`, [
+                `Valid types: ${formatFilterableResourceTypes()}`,
+                `Also accepted: ${formatResourceTypeAliases()}`,
+            ], 2), { code: "USAGE" });
         }
         readProjectJson(projectRoot, { rejectInvalid: true });
         const discovery = createDiscoveryContext();
@@ -176,7 +180,7 @@ export const resourcesCommand = addProjectOption(attachNoPositionalHint(new Comm
     .description("List all resources (services) in the project")
     .option("-v, --verbose", "Show resource details including the port in text view (JSON output is unchanged)", false)
     .option("-s, --stack <stack>", "Filter resources by stack name")
-    .option("-t, --type <type>", "Filter resources by type")
+    .option("-t, --type <type>", `Filter resources by type: ${formatFilterableResourceTypes()}; ${formatResourceTypeAliases()}`)
     .addOption(noStackOption)
     .option("--ports", "Short text view with each resource's port (--verbose also includes ports)", false)
     .option("--json", "Output a versioned JSON resource report", false)

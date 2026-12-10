@@ -164,10 +164,13 @@ export const stackCommand = addYesOption(new Command("stack"))
         return report();
       }
 
+      // An invalid name is reported before the TTY/confirmation checks, so a script that
+      // is told to add --yes does not then hit a different error (#583).
+      if (stackName) assertValid(validateStackName(stackName));
+
       // --json never prompts: it takes the same arguments as a run without a terminal.
       assertNonInteractiveInputs(stackName, options, process.stdin.isTTY === true);
 
-      if (stackName) assertValid(validateStackName(stackName));
       let targetStack = options.remove ? null : stackName;
       if (!targetStack && !options.remove) {
         targetStack = await promptForStackName();

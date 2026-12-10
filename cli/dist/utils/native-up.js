@@ -388,14 +388,28 @@ export function nativeUpPlan(run) {
     }
 }
 /**
- * One preflight for both modes: a dry run must refuse the same project a real start would refuse. It only reads,
- * so the problems are collected before the dry-run plan is printed, and no generated file is written.
+ * One preflight for both modes. It only reads, so the problems are collected before the dry-run plan is printed, and
+ * no generated file is written. A dry run is a preview (#718): a missing toolchain or uninstalled dependencies are
+ * reported as problems alongside the plan, while an invalid plan (e.g. duplicate ports) still refuses.
  */
+const DRY_RUN_PREVIEW_PROBLEM_CODES = new Set([
+    "TOOLCHAIN_MISMATCH",
+    "NATIVE_COMMAND_NOT_FOUND",
+]);
 export function nativeUpStaticPreflight(run) {
     const problems = nativeUpPreflight(run.input.selected, run.plan);
-    if (problems.length > 0) {
-        run.failProblems(problems, run.input.dryRun ? { dryRun: true } : {});
+    if (problems.length === 0)
+        return;
+    if (!run.input.dryRun) {
+        run.failProblems(problems);
+        return;
     }
+    const blocking = problems.filter((problem) => !DRY_RUN_PREVIEW_PROBLEM_CODES.has(problem.code));
+    if (blocking.length > 0) {
+        run.failProblems(blocking, { dryRun: true });
+        return;
+    }
+    run.staticProblems = problems;
 }
 /**
  * Check for a live run before printing the start banner: a second `flisk up` starts nothing, so it must not
@@ -474,9 +488,25 @@ export async function nativeUpDryRun(run) {
     if (!literalPortsCheck.didPass && !run.quiet) {
         console.warn(chalk.yellow(`⚠️  Literal ports: ${literalPortsCheck.message}`));
     }
-    const portProblems = await nativeUpPortPreflight(run.plan.services);
+    // A stack this project already runs holds its own ports: they are not a conflict, a restart frees them (#621).
+    const running = readNativeRunState(input.projectRoot);
+    const alreadyRunning = Boolean(running && running.pid !== process.pid && isProcessAlive(running.pid));
+    const ownServices = new Set(alreadyRunning
+        ? run.plan.services
+            .filter((service) => {
+            const own = running?.services?.[service.name];
+            return own && !own.failed && own.port !== undefined && own.port === service.port;
+        })
+            .map((service) => service.name)
+        : []);
+    const portProblems = await nativeUpPortPreflight(run.plan.services.filter((service) => !ownServices.has(service.name)));
     if (portProblems.length > 0) {
         run.failProblems(portProblems, { dryRun: true });
+    }
+    if (!run.quiet && run.staticProblems?.length) {
+        for (const problem of run.staticProblems) {
+            console.warn(chalk.yellow(`⚠️  ${problem.message}`));
+        }
     }
     input.emit?.({
         ok: true,
@@ -492,6 +522,7 @@ export async function nativeUpDryRun(run) {
         ...(run.containers.length > 0
             ? { containers: run.containers.map((service) => service.name) }
             : {}),
+        ...(run.staticProblems?.length ? { problems: run.staticProblems } : {}),
         ...(literalWarnings.length > 0 ? { warnings: literalWarnings } : {}),
     });
     if (!run.quiet)

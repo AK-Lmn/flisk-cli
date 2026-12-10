@@ -164,8 +164,9 @@ describe("openFirstFrontend, in process", () => {
     } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
 
     expect(await open(root)).toBeNull();
-    expect(stdout).toContain("This project has no frontend service to open.");
-    expect(stdout).toContain("add a frontend with `flisk resource`");
+    // Rendered through FliskError, which writes to stderr (#716).
+    expect(stderr).toContain("This project has no frontend service to open.");
+    expect(stderr).toContain("Add a frontend with `flisk resource`");
     expect(openUrl).not.toHaveBeenCalled();
   });
 

@@ -718,9 +718,12 @@ describe("executeImport path errors on a terminal", () => {
       await executeImport([missing], { dryRun: true });
       expect(process.exitCode).toBe(1);
       expect(calls).toHaveLength(0);
-      expect(err).toHaveBeenCalledWith(
-        `Error: ${missing} does not exist\n` +
-          "  -> Run `flisk import` in the directory that holds docker-compose.yml (or compose.yaml)",
+      // Rendered through the shared FliskError format (#716).
+      const output = err.mock.calls.map((args) => args.join(" ")).join("\n");
+      expect(output).toContain(`❌ ${missing} does not exist`);
+      expect(output).toContain("💡 Suggestions:");
+      expect(output).toContain(
+        "→ Run `flisk import` in the directory that holds docker-compose.yml (or compose.yaml)",
       );
     } finally {
       err.mockRestore();
@@ -764,10 +767,9 @@ describe("executeImport path errors on a terminal", () => {
       await executeImport([file, "--dry-run"], {});
       expect(process.exitCode).toBe(1);
       expect(calls).toHaveLength(0);
-      expect(err).toHaveBeenCalledWith(
-        `Error: ${file} is a file, not a directory\n` +
-          `  -> Pass the directory that holds it: flisk import ${dir}`,
-      );
+      const output = err.mock.calls.map((args) => args.join(" ")).join("\n");
+      expect(output).toContain(`❌ ${file} is a file, not a directory`);
+      expect(output).toContain(`→ Pass the directory that holds it: flisk import ${dir}`);
     } finally {
       err.mockRestore();
       mocks.spawn.mockReset();

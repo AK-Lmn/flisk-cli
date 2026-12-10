@@ -68,6 +68,10 @@ export declare function envInterpolationFindings(dir: string, files: string[], r
     dropped: CoverageFinding[];
     approximated: CoverageFinding[];
 };
+/** Services in a Compose file that declare `build.cache_from`, which the importer drops. */
+export declare function composeBuildCacheFromServices(composeText: string): string[];
+/** Dropped findings for `build.cache_from` keys that `flisk-import` omits without a note. */
+export declare function buildCacheFromFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.
  * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`

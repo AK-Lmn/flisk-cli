@@ -168,12 +168,16 @@ export interface UpRun {
     readonly projectWarnings: string[];
     /** The low-disk field the disk guard produced, reported with the --json result. */
     diskWarning: Record<string, unknown> | undefined;
+    /** Warn-level disk lines held back until selection validates the stack, so a usage error prints first (#97). */
+    pendingDiskWarning?: string[];
     /** The one refusal path: emit the error's machine form, print it and exit. */
     fail(code: string, message: string, suggestions?: string[], exitCode?: number): never;
     /** `fail` for a FliskError: emit its machine form, then display it and exit with its own code. */
     failError(error: FliskError): never;
     /** The disk guard as configured for this run; a dry run skips it. */
     guardDisk(isDockerRun: boolean): void;
+    /** Print the held-back container disk warning once; selection calls this after it validates the stack. */
+    flushDiskWarning(): void;
     /** Set by a step that ended the run without an error; the pipeline stops before the next step. */
     didFinish: boolean;
     /** The TILT_PORT the run was configured with, when the value parsed. */

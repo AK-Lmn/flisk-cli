@@ -1128,12 +1128,16 @@ export interface UpRun {
   readonly projectWarnings: string[];
   /** The low-disk field the disk guard produced, reported with the --json result. */
   diskWarning: Record<string, unknown> | undefined;
+  /** Warn-level disk lines held back until selection validates the stack, so a usage error prints first (#97). */
+  pendingDiskWarning?: string[];
   /** The one refusal path: emit the error's machine form, print it and exit. */
   fail(code: string, message: string, suggestions?: string[], exitCode?: number): never;
   /** `fail` for a FliskError: emit its machine form, then display it and exit with its own code. */
   failError(error: FliskError): never;
   /** The disk guard as configured for this run; a dry run skips it. */
   guardDisk(isDockerRun: boolean): void;
+  /** Print the held-back container disk warning once; selection calls this after it validates the stack. */
+  flushDiskWarning(): void;
   /** Set by a step that ended the run without an error; the pipeline stops before the next step. */
   didFinish: boolean;
 
@@ -1250,15 +1254,30 @@ export function createUpRun(stackName: string | undefined, options: UpOptions): 
     },
     guardDisk(isDockerRun) {
       // Before any build or process starts: fail below the hard threshold, warn below the soft one (#3708).
+      // A container warning is held until selection validates the stack (#97): the hard fail still exits
+      // here, but the soft warning must not bury a usage error such as an unknown stack. The native path
+      // already validated its selection before calling this, so it warns immediately.
       if (run.options.dryRun) return;
+      const quiet = run.options.quiet || run.options.json;
       const disk = enforceDiskGuard({
         vmFreeGib: isDockerRun ? readDockerVmFreeGib() : null,
         runtime: isDockerRun ? "container" : "native",
         emit: run.baseEmit,
-        quiet: run.options.quiet || run.options.json,
+        quiet: quiet || isDockerRun,
         warn: (line) => console.warn(chalk.yellow(line)),
       });
       run.diskWarning = diskWarningField(disk) ?? run.diskWarning;
+      if (isDockerRun && disk.level === "warn" && !quiet) {
+        run.pendingDiskWarning = [
+          `⚠ ${disk.message}`,
+          ...(disk.fix ? disk.fix.split("\n").map((line) => `  ${line}`) : []),
+        ];
+      }
+    },
+    flushDiskWarning() {
+      const lines = run.pendingDiskWarning;
+      run.pendingDiskWarning = undefined;
+      for (const line of lines ?? []) console.warn(chalk.yellow(line));
     },
     versionRoot: null,
     hasClonedRepos: false,
@@ -2133,6 +2152,9 @@ export function containerServiceSelection(run: UpRun): void {
   // does not start Traefik, Postgres and the gateway for an empty stack (#3781). The --only path already
   // refused above; a dry run with a repository still pending clone reaches the pending-clone warning instead.
   if (run.noResources) refuseNoResources(run);
+
+  // Selection is valid from here on: a held-back disk warning may print before anything is built (#97).
+  run.flushDiskWarning();
 }
 
 /**

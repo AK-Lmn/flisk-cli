@@ -59,8 +59,11 @@ export function createDoctorUsageReport(errors) {
 }
 /** Produce the same readiness decision for human and machine consumers. */
 export function createDoctorReport(checks, inProject, errors = [], portPlan, host, capabilities, buildCache, commit, options) {
-    checks = checks.map((check) => check.isWarning && !check.isSkipped ? { ...check, didPass: true } : check);
+    // Rank fixes before normalizing: an advisory warning that did not pass still
+    // has a fix worth listing in fixFirst (#714).
     const fixFirst = rankDoctorFixes(checks);
+    // Every non-skipped warning reports didPass: true so warnings share one encoding (#697).
+    checks = checks.map((check) => check.isWarning && !check.isSkipped ? { ...check, didPass: true } : check);
     const warnings = checks.filter((check) => check.isWarning).map((check) => check.message);
     const observedOwner = checks.find((check) => check.observed !== undefined)?.observed;
     const dockerBuildCacheCheck = checks.find((check) => check.name === "Docker Build Cache");

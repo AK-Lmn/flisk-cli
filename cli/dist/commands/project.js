@@ -24,6 +24,8 @@ import { jsonSyntaxLine, preflightProjectFolder } from "../utils/project-preflig
 import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
 import { promptConfirm, promptMultiSelect, promptText } from "../utils/prompt.js";
 import { cleanStaleVolumesForScaffold } from "../utils/scaffold-volume-cleanup.js";
+import { checkDockerfilePorts, checkServicePorts } from "../utils/service-config-checks.js";
+import { discoverResourcesFromRoot } from "../utils/services.js";
 import { deriveProjectName, isTargetDirSafe, validateProjectName } from "../utils/validation.js";
 import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, isLocalRuntimeProject, LOCAL_DEFAULT_PROJECT_JSON, lastLine, rawConfigHasDockerContent, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
 import { backupProjectJson, formatProjectConfigChanges, projectConfigChanges, } from "./project/force-reset.js";
@@ -256,19 +258,20 @@ export const projectCommand = addYesOption(new Command("project"))
                     throw error;
             }
             const missingFiles = MASTER_CONFIG_FILES.filter((f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f)));
-            const valid = projectConfig !== undefined && missingFiles.length === 0;
+            const resources = projectConfig ? discoverResourcesFromRoot(projectRoot) : [];
+            const portErrors = projectConfig
+                ? [
+                    checkServicePorts(projectRoot, resources),
+                    checkDockerfilePorts(projectRoot, resources),
+                ]
+                    .filter((check) => check.didPass === false)
+                    .map((check) => check.message)
+                : [];
+            const valid = projectConfig !== undefined && missingFiles.length === 0 && portErrors.length === 0;
             if (json) {
-                return {
-                    data: {
-                        action: "check",
-                        projectRoot,
-                        valid,
-                        hasProjectJson: projectConfig !== undefined,
-                        missingFiles,
-                    },
-                    errors: valid
-                        ? []
-                        : [
+                const errors = [
+                    ...(!projectConfig || missingFiles.length > 0
+                        ? [
                             {
                                 code: "PROJECT_INCOMPLETE",
                                 message: "Project configuration incomplete",
@@ -276,7 +279,28 @@ export const projectCommand = addYesOption(new Command("project"))
                                     `Run \`flisk project --yes${pathArg}\` to create the missing files`,
                                 ],
                             },
-                        ],
+                        ]
+                        : []),
+                    ...(portErrors.length > 0
+                        ? [
+                            {
+                                code: "CONFIG_OUT_OF_SYNC",
+                                message: portErrors.join("; "),
+                                suggestions: ["Run `flisk config verify` to inspect mismatches"],
+                            },
+                        ]
+                        : []),
+                ];
+                return {
+                    data: {
+                        action: "check",
+                        projectRoot,
+                        valid,
+                        hasProjectJson: projectConfig !== undefined,
+                        missingFiles,
+                        ...(portErrors.length > 0 ? { portErrors } : {}),
+                    },
+                    errors,
                     exitCode: valid ? 0 : 1,
                 };
             }
@@ -289,12 +313,17 @@ export const projectCommand = addYesOption(new Command("project"))
                 process.exit(0);
             }
             else {
-                console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
-                if (!projectConfig)
-                    showDetail(".flisk/project.json (not found)", 3);
-                for (const f of missingFiles)
-                    showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
-                showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+                if (!projectConfig || missingFiles.length > 0) {
+                    console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
+                    if (!projectConfig)
+                        showDetail(".flisk/project.json (not found)", 3);
+                    for (const f of missingFiles)
+                        showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
+                    showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+                }
+                for (const err of portErrors) {
+                    console.log(chalk.red(`❌ ${err}`));
+                }
                 process.exit(1);
             }
         }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+const RESOLVED_ANCHORS_NOTE = /uses YAML anchors\/aliases; values were read after resolution/i;
 // `  api  (service, api/)`: two leading spaces, the name, then the kind and an optional directory.
 const SERVICE_HEADER = /^ {2}(\S+)\s{2,}\(([^),]+)(?:,\s*(\S[^)]*)\/)?\)$/;
 // `  .flisk/project.json  [create Flisk project]`: a planned file line, indented like a service header.
@@ -97,6 +98,7 @@ export function parseImportPlan(stdout) {
     const services = [];
     const skipped = [];
     const planned = [];
+    const notes = [];
     const rejected = [];
     let current;
     let inSkips = false;
@@ -115,8 +117,14 @@ export function parseImportPlan(stdout) {
         }
         else if (inSkips) {
             const skip = SKIP_LINE.exec(line);
-            if (skip)
-                skipped.push({ source: skip[1], detector: skip[2], reason: skip[3] });
+            if (skip) {
+                if (RESOLVED_ANCHORS_NOTE.test(skip[3])) {
+                    notes.push(`${skip[1]} [${skip[2]}]: ${skip[3]}`);
+                }
+                else {
+                    skipped.push({ source: skip[1], detector: skip[2], reason: skip[3] });
+                }
+            }
         }
         else if (notWritten) {
             rejected.push({ name: notWritten[1], reason: notWritten[2] });
@@ -152,5 +160,5 @@ export function parseImportPlan(stdout) {
             planned.push(service.write.path);
         }
     }
-    return { services, skipped, planned };
+    return { services, skipped, planned, ...(notes.length > 0 ? { notes } : {}) };
 }

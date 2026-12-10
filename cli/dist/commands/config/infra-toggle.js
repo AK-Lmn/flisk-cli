@@ -44,6 +44,10 @@ export async function toggleInfraService(service, enabled, options = {}) {
     }
     assertValid(validation);
     const config = readProjectConfig(projectRoot);
+    const rawRuntime = JSON.parse(readFileSync(join(projectRoot, ".flisk", PROJECT_JSON), "utf-8")).runtime;
+    if (enabled && rawRuntime === "local") {
+        throw new FliskError(`Infrastructure service "${service}" is not available in a local-process project.`, ["Switch to a Docker/Tilt runtime or drop `enable-infra`."]);
+    }
     // Runtime validation: ensure service is a valid key of optional_infra
     if (!isOptionalInfraKey(service, config)) {
         throw new FliskError(`Invalid infrastructure service: "${service}". ` +

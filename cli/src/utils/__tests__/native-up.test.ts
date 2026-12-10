@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTempDir } from "../../test-support/index.js";
-import { runVariables } from "../native-up.js";
+import { formatNativeFailureLine, runVariables } from "../native-up.js";
 
 const originalEnv = process.env;
 
@@ -80,5 +80,20 @@ describe("runVariables", () => {
 
     expect(vars.FLISK_NU_KEPT).toBe("from-file");
     expect(vars).not.toHaveProperty("FLISK_NU_GONE");
+  });
+
+  it("does not repeat the service name prefix in failure lines (#715)", () => {
+    expect(
+      formatNativeFailureLine({
+        name: "app1-web",
+        reason: 'app1-web: script "dev" starts vite, which is not installed.',
+      }),
+    ).toBe('  ✗ app1-web: script "dev" starts vite, which is not installed.');
+    expect(
+      formatNativeFailureLine({
+        name: "api",
+        reason: "exited with code 1",
+      }),
+    ).toBe("  ✗ api: exited with code 1");
   });
 });

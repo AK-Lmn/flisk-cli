@@ -265,6 +265,30 @@ describe("importReport plan fields", () => {
     expect(report.planned).toHaveLength(4);
   });
 
+  it("moves resolved YAML anchors/aliases out of skipped into notes (#620)", () => {
+    const stdout = [
+      "Import plan from docker-compose.yml:",
+      "  api  (service)",
+      "    image:     nginx:alpine",
+      "",
+      "Skipped / not fully imported:",
+      "  docker-compose.yml [compose]: uses YAML anchors/aliases; values were read after resolution",
+      '  docker-compose.yml [compose]: service "api" keys not translated: devices',
+      "",
+    ].join("\n");
+    const plan = parseImportPlan(stdout);
+    expect(plan.skipped).toEqual([
+      {
+        source: "docker-compose.yml",
+        detector: "compose",
+        reason: 'service "api" keys not translated: devices',
+      },
+    ]);
+    expect(plan.notes).toEqual([
+      "docker-compose.yml [compose]: uses YAML anchors/aliases; values were read after resolution",
+    ]);
+  });
+
   it("keeps written and planned apart on a run that wrote", () => {
     const stdout = `${servicePlan("create")}  wrote services/legacy/db/service.json\n\nWrote 1 service.json file(s) and created .flisk/project.json.\n`;
     const report = importReport([".", "--yes"], { exitCode: 0, stdout, stderr: "" });

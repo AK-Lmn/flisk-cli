@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import type { DiscoveredResource } from "../types/index.js";
 import { attachNoPositionalHint } from "../utils/command-helpers.js";
@@ -35,7 +35,11 @@ import {
 import { parseServiceNames } from "../utils/service-names.js";
 import { deriveServiceStates } from "../utils/service-runtime-state.js";
 import { discoverResourcesWithProblems, warnAboutSkippedFiles } from "../utils/services.js";
-import { type UnhealthyService, unhealthyServiceNames } from "../utils/status-groups.js";
+import {
+  hasNoOwnProcess,
+  type UnhealthyService,
+  unhealthyServiceNames,
+} from "../utils/status-groups.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import {
   compileLogGrep,
@@ -150,7 +154,9 @@ function discoverProjectResources(
 export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("logs")), "logs")
   .description("Print a bounded snapshot of recent logs from the running stack")
   .option("-s, --service <names...>", "Only these services (names as in flisk resources)")
-  .option("--tail <n>", "Number of most recent lines to return", String(DEFAULT_LOG_TAIL))
+  .addOption(
+    new Option("--tail <n>", "Number of most recent lines to return").default(DEFAULT_LOG_TAIL),
+  )
   .option(
     "--since <duration>",
     "Only logs newer than this duration, using real event times, for example 30s, 5m, 1h",
@@ -213,7 +219,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
       return showErrorAndExit(message, exitCode);
     };
 
-    if (!isValidTail(options.tail))
+    if (!isValidTail(String(options.tail)))
       fail("USAGE", `--tail must be an integer from 1 to ${MAX_LOG_TAIL}`, 2);
     if (options.since !== undefined && !isValidSince(options.since)) {
       fail("USAGE", "--since must be a duration such as 30s, 5m or 1h", 2, [
@@ -254,7 +260,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
       options.after === undefined ? undefined : Number(options.after);
     const services: string[] = parseServiceNames(options.service as string[] | undefined) ?? [];
 
-    const reportAllHealthy = (): void => {
+    const reportAllHealthy = (stopped: string[] = []): void => {
       if (options.json) {
         console.log(
           JSON.stringify(
@@ -266,10 +272,17 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
               ...(source ? { source } : {}),
               lines: [],
               unhealthy: [],
+              ...(stopped.length > 0 ? { stopped } : {}),
               nextCursor: after ?? 0,
               truncated: false,
             }),
           ),
+        );
+        return;
+      }
+      if (stopped.length > 0) {
+        console.log(
+          `No failing or starting services; stopped (not running): ${stopped.join(", ")}.`,
         );
         return;
       }
@@ -358,8 +371,19 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
               states,
             ),
           );
+          const stopped = selected.filter((name) => {
+            const state = states?.[name];
+            return (
+              !bad.has(name) &&
+              notRunning(state?.status ?? "unknown") &&
+              !hasNoOwnProcess(
+                resources.find((resource) => resource.name === name) ?? { type: undefined },
+                state,
+              )
+            );
+          });
           selected = selected.filter((name) => bad.has(name));
-          if (selected.length === 0) return reportAllHealthy();
+          if (selected.length === 0) return reportAllHealthy(stopped);
           const run = readNativeRunState(projectRoot);
           // The service logs are appended to across runs: without an explicit --since, only lines written since
           // this run's supervisor started can explain its state, never lines from an earlier `flisk up` (#5109).

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { stripVTControlCharacters } from "node:util";
 import type { Command } from "commander";
 import { describe, expect, it, vi } from "vitest";
 import { createProgram } from "../../program.js";
@@ -229,7 +230,7 @@ describe("flisk --help examples", () => {
         log.mockRestore();
       }
 
-      const plain = lines.join("\n").replace(/\u001b\[[0-9;]*m/g, "");
+      const plain = stripVTControlCharacters(lines.join("\n"));
       const section = plain.split("Quick start:")[1]?.split("Examples:")[0] ?? "";
       expect(section).not.toContain("0.");
       expect(section).toContain("flisk stack my-stack --resources api web");

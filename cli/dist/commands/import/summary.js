@@ -15,7 +15,8 @@ const FEATURE_ANCHORS = [
     [/^restart not set for /, "cov-no-restart"],
     [/host port ranges are not supported/, "cov-port-ranges"],
     [/build context .* does not exist|Dockerfile .* not found in build context/, "cov-build-context"],
-    [/depends_on condition /, "cov-depends-on-condition"],
+    [/^build\.target /, "cov-build-target"],
+    [/^build\.args /, "cov-build-args"],
     [/it is outside the project\b/, "cov-outside-project"],
 ];
 /** The anchor for the coverage row a plan line belongs to. */
@@ -230,8 +231,9 @@ export function importCoverageSummary(importerStdout, options = {}) {
         coverage.approximated.unshift(finding);
     coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
     coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
-    coverage.approximated.push(...dependsOnConditionFindings(options.dir, files, options.readFile));
-    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir));
+    const buildTargetAndArgs = buildTargetAndArgsFindings(options.dir, files, options.readFile);
+    coverage.dropped.push(...missingBuildContextFindings(parseImportPlan(importerStdout).services, options.dir), ...buildTargetAndArgs.dropped);
+    coverage.byDesign.push(...buildTargetAndArgs.byDesign);
     return coverage;
 }
 /**
@@ -261,86 +263,142 @@ export function portRangeFindings(dir, files, readFile = (path) => existsSync(pa
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
 const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
-const DEPENDS_ON_FIELD = /^\s*depends_on\s*:\s*(.*)$/;
-const CONDITION_FIELD = /^\s*condition\s*:\s*(.*)$/;
-/** Reports `depends_on` conditions like `service_completed_successfully` that Flisk downgrades (#606). */
-export function dependsOnConditionFindings(dir, files, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
-    const findings = [];
+const BUILD_KEY = /^\s*build\s*:\s*(.*)$/;
+const TARGET_KEY = /^\s*target\s*:\s*(.*)$/;
+const CONTEXT_KEY = /^\s*context\s*:\s*(.*)$/;
+const DOCKERFILE_KEY = /^\s*dockerfile\s*:\s*(.*)$/;
+const ARGS_KEY = /^\s*args\s*:\s*(.*)$/;
+/** Extracts per-service `build.target` and `build.args` from a Compose file (#612). */
+export function parseComposeBuildSpecs(composeText) {
+    const specs = new Map();
+    let inServices = false;
+    let serviceIndent = -1;
+    let fieldIndent = -1;
+    let buildIndent = -1;
+    let argsIndent = -1;
+    let service = "";
+    const ensure = (svc) => {
+        let entry = specs.get(svc);
+        if (!entry) {
+            entry = { service: svc, context: ".", dockerfile: "Dockerfile", args: [] };
+            specs.set(svc, entry);
+        }
+        return entry;
+    };
+    for (const rawLine of composeText.split("\n")) {
+        const line = stripYamlComment(rawLine).trimEnd();
+        if (!line.trim())
+            continue;
+        const indent = line.length - line.trimStart().length;
+        if (indent === 0) {
+            inServices = SERVICES_KEY.test(line);
+            serviceIndent = -1;
+            fieldIndent = -1;
+            buildIndent = -1;
+            argsIndent = -1;
+            service = "";
+            continue;
+        }
+        if (!inServices)
+            continue;
+        if (serviceIndent === -1)
+            serviceIndent = indent;
+        if (indent === serviceIndent) {
+            const key = SERVICE_KEY.exec(line);
+            service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
+            fieldIndent = -1;
+            buildIndent = -1;
+            argsIndent = -1;
+            continue;
+        }
+        if (!service)
+            continue;
+        if (fieldIndent === -1)
+            fieldIndent = indent;
+        if (indent === fieldIndent) {
+            buildIndent = BUILD_KEY.test(line) && !BUILD_KEY.exec(line)?.[1]?.trim() ? indent : -1;
+            argsIndent = -1;
+            continue;
+        }
+        if (buildIndent < 0 || indent <= buildIndent)
+            continue;
+        if (argsIndent >= 0 && indent > argsIndent) {
+            const argKey = SERVICE_KEY.exec(line);
+            const argName = argKey?.[1] ?? argKey?.[2] ?? argKey?.[3];
+            if (argName)
+                ensure(service).args.push(argName);
+            continue;
+        }
+        argsIndent = -1;
+        const ctxMatch = CONTEXT_KEY.exec(line);
+        if (ctxMatch)
+            ensure(service).context = ctxMatch[1].trim().replace(/^["']|["']$/g, "");
+        const dfMatch = DOCKERFILE_KEY.exec(line);
+        if (dfMatch)
+            ensure(service).dockerfile = dfMatch[1].trim().replace(/^["']|["']$/g, "");
+        const targetMatch = TARGET_KEY.exec(line);
+        if (targetMatch) {
+            const target = targetMatch[1].trim().replace(/^["']|["']$/g, "");
+            if (target)
+                ensure(service).target = target;
+        }
+        if (ARGS_KEY.test(line) && !ARGS_KEY.exec(line)?.[1]?.trim()) {
+            argsIndent = indent;
+        }
+    }
+    return [...specs.values()];
+}
+/** Returns error messages for any `build.target` stage that does not exist in its Dockerfile. */
+export function missingBuildTargetErrors(dir, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
+    const candidates = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"];
+    const errors = [];
+    for (const file of candidates) {
+        const compose = readFile(join(dir, file));
+        if (!compose)
+            continue;
+        for (const spec of parseComposeBuildSpecs(compose)) {
+            if (!spec.target)
+                continue;
+            const dfPath = join(dir, spec.context, spec.dockerfile);
+            const dfText = readFile(dfPath);
+            if (dfText === null)
+                continue;
+            const stagePattern = new RegExp(`^\\s*FROM\\s+[^\\n]+?\\s+AS\\s+${spec.target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "im");
+            if (!stagePattern.test(dfText)) {
+                errors.push(`service "${spec.service}" build.target "${spec.target}" not found in ${spec.dockerfile}`);
+            }
+        }
+        break;
+    }
+    return errors;
+}
+/** Coverage findings for `build.target` (dropped) and `build.args` (translated) (#612). */
+export function buildTargetAndArgsFindings(dir, files, readFile = (path) => existsSync(path) ? readFileSync(path, "utf-8") : null) {
+    const dropped = [];
+    const byDesign = [];
     const seen = new Set();
     for (const file of files) {
         const text = readFile(join(dir, file));
         if (!text)
             continue;
-        let inServices = false;
-        let serviceIndent = -1;
-        let fieldIndent = -1;
-        let dependsIndent = -1;
-        let depIndent = -1;
-        let service = "";
-        let dep = "";
-        for (const rawLine of text.split("\n")) {
-            const line = stripYamlComment(rawLine).trimEnd();
-            if (!line.trim())
-                continue;
-            const indent = line.length - line.trimStart().length;
-            if (indent === 0) {
-                inServices = SERVICES_KEY.test(line);
-                serviceIndent = -1;
-                fieldIndent = -1;
-                dependsIndent = -1;
-                depIndent = -1;
-                service = "";
-                dep = "";
-                continue;
-            }
-            if (!inServices)
-                continue;
-            if (serviceIndent === -1)
-                serviceIndent = indent;
-            if (indent === serviceIndent) {
-                const key = SERVICE_KEY.exec(line);
-                service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
-                fieldIndent = -1;
-                dependsIndent = -1;
-                depIndent = -1;
-                dep = "";
-                continue;
-            }
-            if (!service)
-                continue;
-            if (fieldIndent === -1)
-                fieldIndent = indent;
-            if (indent === fieldIndent) {
-                dependsIndent =
-                    DEPENDS_ON_FIELD.test(line) && !DEPENDS_ON_FIELD.exec(line)?.[1]?.trim() ? indent : -1;
-                depIndent = -1;
-                dep = "";
-                continue;
-            }
-            if (dependsIndent < 0 || indent <= dependsIndent)
-                continue;
-            if (depIndent === -1 || indent === depIndent) {
-                depIndent = indent;
-                const depKey = SERVICE_KEY.exec(line);
-                dep = depKey ? (depKey[1] ?? depKey[2] ?? depKey[3] ?? "") : "";
-                continue;
-            }
-            if (!dep)
-                continue;
-            const condMatch = CONDITION_FIELD.exec(line);
-            if (!condMatch)
-                continue;
-            const condition = condMatch[1].trim().replace(/^["']|["']$/g, "");
-            if (condition === "service_completed_successfully") {
-                const label = `depends_on condition "${condition}" on ${dep} for ${service} is not carried over; ${service} waits only for ${dep} to start`;
+        for (const spec of parseComposeBuildSpecs(text)) {
+            if (spec.target) {
+                const label = `build.target "${spec.target}" for ${spec.service} is not carried over; Flisk builds the default Dockerfile stage`;
                 if (!seen.has(label)) {
                     seen.add(label);
-                    findings.push({ label, anchor: "cov-depends-on-condition" });
+                    dropped.push({ label, anchor: "cov-build-target" });
+                }
+            }
+            if (spec.args.length > 0) {
+                const label = `build.args for ${spec.service} (${spec.args.join(", ")}) are written to service.json buildArgs`;
+                if (!seen.has(label)) {
+                    seen.add(label);
+                    byDesign.push({ label, anchor: "cov-build-args" });
                 }
             }
         }
     }
-    return findings;
+    return { dropped, byDesign };
 }
 /**
  * The explicit `restart:` values of each service in a Compose file, read from the file itself.

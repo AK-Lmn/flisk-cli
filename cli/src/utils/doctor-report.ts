@@ -151,6 +151,9 @@ export function createDoctorReport(
   commit?: string | null,
   options?: { problemsOnly?: boolean },
 ): DoctorReport {
+  checks = checks.map((check) =>
+    check.isWarning && !check.isSkipped ? { ...check, didPass: true } : check,
+  );
   const fixFirst = rankDoctorFixes(checks);
   const warnings = checks.filter((check) => check.isWarning).map((check) => check.message);
   const observedOwner = checks.find((check) => check.observed !== undefined)?.observed;

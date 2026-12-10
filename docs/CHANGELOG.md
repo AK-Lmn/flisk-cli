@@ -5,6 +5,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - `open`, `run`, `resource`, `info` (`projects`), `eject`, `agent`, `repos`, `tool`, and `distribute` now accept `--project <path>` (`"Use the Flisk project in this folder"`) to match `stacks`, `resources`, `status`, `logs`, `networks`, `doctor`, `up`, and `down` (#695).
+- `flisk networks` no longer falls back to a bare port probe to mark a service `"running"` when its URL is unreachable, so a foreign process listening on a declared port no longer reports `✓`/`running` while the stack is down (#694).
 - `flisk status --stack <unknown>` now throws `STACK_NOT_FOUND` via `errorFactories.stackNotFound` with the same message and suggestions as `stacks`, `networks`, `resources`, and `up` (#700).
 - `unknownResourceSuggestions` now lists `Resources:` in alphabetical (`byCodeUnit`) order across `logs`, `restart`, and `run`, matching `flisk resources` and `flisk status` (#711).
 - Argument and usage errors in `flisk resources|networks|urls|traefik|projects|info|eject <extra>`, `flisk run <service>` (missing `-- <command>`), `flisk completion <unknown-shell>` (or a shell argument that conflicts with `--shell`), and `flisk tool add <unknown-tool>` now exit with code `2` instead of `1` (#699).

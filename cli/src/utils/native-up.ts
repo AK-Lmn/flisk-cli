@@ -726,7 +726,24 @@ export async function nativeUpDryRun(run: NativeUpRun): Promise<void> {
   if (!literalPortsCheck.didPass && !run.quiet) {
     console.warn(chalk.yellow(`⚠️  Literal ports: ${literalPortsCheck.message}`));
   }
-  const portProblems = await nativeUpPortPreflight(run.plan.services);
+  // A stack this project already runs holds its own ports: they are not a conflict, a restart frees them (#621).
+  const running = readNativeRunState(input.projectRoot);
+  const alreadyRunning = Boolean(
+    running && running.pid !== process.pid && isProcessAlive(running.pid),
+  );
+  const ownServices = new Set(
+    alreadyRunning
+      ? run.plan.services
+          .filter((service) => {
+            const own = running?.services?.[service.name];
+            return own && !own.failed && own.port !== undefined && own.port === service.port;
+          })
+          .map((service) => service.name)
+      : [],
+  );
+  const portProblems = await nativeUpPortPreflight(
+    run.plan.services.filter((service) => !ownServices.has(service.name)),
+  );
   if (portProblems.length > 0) {
     run.failProblems(portProblems, { dryRun: true });
   }

@@ -772,3 +772,44 @@ describe("import coverage summary reports env interpolation defaults and bare $V
     });
   });
 });
+
+describe("import coverage summary reports service secrets and configs (#590)", () => {
+  it("names each secret and config a service references as dropped, with the replacement", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx:alpine",
+      "    secrets: [token]",
+      "    configs:",
+      "      - cfg",
+      "      - source: cfg2",
+      "        target: /etc/cfg2",
+      "  web:",
+      "    image: nginx:alpine",
+      "secrets:",
+      "  token: { file: ./token.txt }",
+      "configs:",
+      "  cfg: { file: ./cfg.txt }",
+      "",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are the plan.",
+      "Plan for . (stack app):",
+      "  api   compose   services/app/api/service.json",
+      "  web   compose   services/app/web/service.json",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped.map((finding) => finding.label)).toEqual([
+      'api: secret "token" is not translated; use secrets.required in service.json and the project .env instead',
+      'api: configs "cfg", "cfg2" are not translated; Flisk does not mount Compose configs, so pass their values as env in service.json',
+    ]);
+    expect(
+      coverage.dropped.every((finding) => finding.anchor === "cov-service-secrets-configs"),
+    ).toBe(true);
+    expect(formatCoverageBlock(coverage)).toContain("cov-service-secrets-configs");
+  });
+});

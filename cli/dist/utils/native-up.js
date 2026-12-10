@@ -150,6 +150,13 @@ export function explicitCheckoutName(projectRoot, vars) {
     const { FLISK_CHECKOUT_NAME: given, ...rest } = vars;
     return perCheckoutName(projectRoot, given !== undefined && given !== getCheckoutName(projectRoot) ? vars : rest);
 }
+export function formatNativeFailureLine(failure) {
+    const prefix = `${failure.name}: `;
+    const reason = failure.reason.startsWith(prefix)
+        ? failure.reason.slice(prefix.length)
+        : failure.reason;
+    return `  ✗ ${failure.name}: ${reason}`;
+}
 /**
  * The static preflight shared by `flisk up` and `flisk up --dry-run`: an invalid plan (including two services on one
  * port), a binding toolchain mismatch and a command whose program is not installed. Everything here only reads, so a
@@ -638,7 +645,7 @@ export async function nativeUpStart(run) {
             "Local process startup failed:",
             // Quiet (--json, MCP): nothing was printed above, so each failure carries its service's last lines.
             ...failures.flatMap((failure) => [
-                `  ✗ ${failure.name}: ${failure.reason}`,
+                formatNativeFailureLine(failure),
                 ...(run.quiet ? (failure.logs ?? []).map((line) => `      ${line}`) : []),
             ]),
             ...(ready.length > 0

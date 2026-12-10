@@ -22,7 +22,13 @@ describe("flisk --help", () => {
       expect(help.status).toBe(0);
       expect(help.stderr).toBe("");
 
-      for (const args of [["--verbose"], ["--project=example"], ["--project", "example"]]) {
+      for (const args of [
+        ["--verbose"],
+        ["--dir=example"],
+        ["--dir", "example"],
+        ["--project=example"],
+        ["--project", "example"],
+      ]) {
         const result = runFlisk(args, { cwd: dir });
         expect(result.status, args.join(" ")).toBe(0);
         expect(result.stderr, args.join(" ")).toBe("");
@@ -30,7 +36,7 @@ describe("flisk --help", () => {
       }
 
       const globalOptions = help.stdout.split("Global Options:")[1]?.split("\n\n")[0];
-      for (const option of buildProgram().options) {
+      for (const option of buildProgram().options.filter((candidate) => !candidate.hidden)) {
         expect(globalOptions).toContain(option.flags);
       }
     } finally {
@@ -134,7 +140,8 @@ describe("flisk --help", () => {
       showDemoHelp();
       const output = logs.join("\n");
       expect(output).toContain("Usage: flisk demo [options]");
-      expect(output).toContain("--project <dir>");
+      expect(output).toContain("--dir <path>");
+      expect(output).toContain("Deprecated alias for --dir <path>");
       expect(output).toContain("--keep");
       expect(output).toContain("--no-docker");
       expect(output).toContain("-y, --yes");
@@ -151,7 +158,7 @@ describe("flisk --help", () => {
       expect(res.status).toBe(0);
       expect(res.stdout).toMatch(/demo\s+Clone, boot and open a small app/);
       expect(res.stdout).toContain("--no-docker");
-      expect(res.stdout).toContain("--project <dir>");
+      expect(res.stdout).toContain("--dir <path>");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -168,7 +175,7 @@ describe("flisk --help", () => {
         expect(res.status).toBe(0);
         expect(res.stdout).toContain("Usage: flisk demo [options]");
         expect(res.stdout).toContain("--no-docker");
-        expect(res.stdout).toContain("--project <dir>");
+        expect(res.stdout).toContain("--dir <path>");
         expect(res.stdout).toContain("~/.flisk/flisk-demo");
         expect(res.stdout).toMatch(/remove|delete/i);
         expect(res.stdout).not.toContain("Project Level");

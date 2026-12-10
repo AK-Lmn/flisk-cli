@@ -399,9 +399,9 @@ const toolAddCommand = addYesOption(new Command("add"))
         );
       } else {
         console.error(message);
-        listTools({});
+        console.error("Run `flisk tool list` to see available tools, or `flisk tool add --help`.");
       }
-      process.exitCode = 1;
+      process.exitCode = 2;
       return;
     }
     if (options.json) {

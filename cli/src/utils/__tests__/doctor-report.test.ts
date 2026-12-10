@@ -27,7 +27,7 @@ describe("doctor report contract", () => {
           {
             durationMs: 0,
             name: "WSL path",
-            didPass: false,
+            didPass: true,
             isWarning: true,
             message: "Move from /mnt/c",
             status: "warn",

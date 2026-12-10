@@ -284,10 +284,11 @@ describe("flisk status", () => {
     expect(output).not.toContain("flisk list-stacks");
     expect(output).toContain('Run "flisk up <stack-name>" to start a stack.');
 
-    // Resource names are only listed with --verbose.
+    // Services section lists every discovered resource with its unknown state (#706).
     for (const { appName } of FIXTURE_SERVICES) {
-      expect(output).not.toContain(appName);
+      expect(output).toContain(appName);
     }
+    expect(output).toContain("unknown: no Tilt answers on port 10350");
   });
 
   it("points to the Tilt install guide when Tilt is not installed", async () => {
@@ -1432,5 +1433,15 @@ describe("flisk status in a local-process project", () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true });
     }
+  });
+
+  it("explains that --tilt does not apply in text and --json (#645)", async () => {
+    const text = await runStatus(["--tilt"]);
+    expect(text).toContain("Tilt does not apply: this project runs local processes.");
+    const json = JSON.parse(await runStatus(["--tilt", "--json"])) as {
+      data: { runtime: string; tiltNote?: string };
+    };
+    expect(json.data.runtime).toBe("native");
+    expect(json.data.tiltNote).toBe("Tilt does not apply: this project runs local processes");
   });
 });

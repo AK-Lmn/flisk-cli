@@ -43,15 +43,23 @@ export async function runDemoBootstrap(input: DemoBootstrapInput): Promise<numbe
   const gateCode = checkRootOptionGates(input.rootOptions);
   if (gateCode !== undefined) return gateCode;
   const templateArg = input.rootOptions.template;
+  const destinationArg = input.rootOptions.dir ?? input.rootOptions.project;
+  if ((templateArg || input.rootOptions.reset) && input.rootOptions.usedDeprecatedProject) {
+    console.error(
+      chalk.yellow(
+        "Note: --project is deprecated for `flisk demo` and templates; use --dir <path> instead.",
+      ),
+    );
+  }
   if (input.rootOptions.reset) {
     return resetDemoFolders(input);
   }
-  if (templateArg && input.rootOptions.project) {
-    const path = resolve((input.cwd ?? cwd)(), input.rootOptions.project);
+  if (templateArg && destinationArg) {
+    const path = resolve((input.cwd ?? cwd)(), destinationArg);
     // Both demo paths list this folder, which throws a raw ENOTDIR on a file (#514).
     if (statSync(path, { throwIfNoEntry: false })?.isFile()) {
       console.error(chalk.yellow(`${path} is a file, not a folder.`));
-      console.error(chalk.gray("  Use --project <dir> with a new or empty folder."));
+      console.error(chalk.gray("  Use --dir <path> with a new or empty folder."));
       return 1;
     }
   }
@@ -77,7 +85,7 @@ async function resetDemoFolders(input: DemoBootstrapInput): Promise<number> {
   const { PROJECT_TEMPLATES } = await import("../utils/project-templates.js");
   const { stopDemoStack } = await import("../utils/demo-reset.js");
 
-  const project = input.rootOptions.project;
+  const project = input.rootOptions.dir ?? input.rootOptions.project;
   const candidates = project
     ? [isAbsolute(project) ? project : resolve(cwdFn(), project)]
     : [
@@ -155,8 +163,9 @@ async function runNativeDemoFallback(input: DemoBootstrapInput): Promise<number 
     kiriContext: currentDockerContext(home(), (path) => readFileSync(path, "utf8")),
   });
   if (!reason) return undefined;
-  const destination = input.rootOptions.project
-    ? resolve(cwdFn(), input.rootOptions.project)
+  const destinationArg = input.rootOptions.dir ?? input.rootOptions.project;
+  const destination = destinationArg
+    ? resolve(cwdFn(), destinationArg)
     : join(home(), ".flisk", NATIVE_DEMO_DIR);
   return runNativeDemo({
     destination,
@@ -169,7 +178,7 @@ async function runNativeDemoFallback(input: DemoBootstrapInput): Promise<number 
 /** The full starter flow: clone, project setup, dependencies, stack, browser. */
 async function runTemplateDemo(input: DemoBootstrapInput, templateArg: string): Promise<number> {
   const { rootOptions } = input;
-  const projectArg = rootOptions.project;
+  const projectArg = rootOptions.dir ?? rootOptions.project;
   const platform = input.platform ?? process.platform;
   const env = input.env ?? process.env;
   const cwdFn = input.cwd ?? cwd;
@@ -270,9 +279,7 @@ async function runTemplateDemo(input: DemoBootstrapInput, templateArg: string): 
   if (hasPreviousDemo) {
     if (!existsSync(join(destination, ".flisk", "project.json"))) {
       console.log(chalk.yellow(`${destination} already exists and is not a Flisk project.`));
-      console.log(
-        chalk.gray("  Remove it, or use --project <dir> to put the demo somewhere else."),
-      );
+      console.log(chalk.gray("  Remove it, or use --dir <path> to put the demo somewhere else."));
       return 1;
     }
 

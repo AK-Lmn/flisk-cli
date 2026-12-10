@@ -321,6 +321,15 @@ describe("config regenerate", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Could not find project root");
   });
+
+  it("refuses enable-infra in a local-process project (#580)", async () => {
+    const root = createTempProject({
+      projectJson: { ...projectJson(), runtime: "local" },
+    });
+    const result = await runCommandInProcess(configCommand, ["enable-infra", "monitoring"], root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("local-process project");
+  });
 });
 
 describe("config verify", () => {
@@ -903,6 +912,15 @@ describe("config enable-infra and disable-infra", () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Could not find project root");
+  });
+
+  it("refuses enable-infra in a local-process project (#580)", async () => {
+    const root = createTempProject({
+      projectJson: { ...projectJson(), runtime: "local" },
+    });
+    const result = await runCommandInProcess(configCommand, ["enable-infra", "monitoring"], root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("local-process project");
   });
 });
 

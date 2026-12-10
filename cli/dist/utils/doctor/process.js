@@ -315,22 +315,27 @@ function describeProbeFailure(probe) {
  * Turns health-URL probes into a doctor result.
  *
  * "Nothing answered" (connection refused or timeout on every probe) means the
- * stack is down or Traefik never bound :80, so the check is skipped. Any HTTP
- * response counts as an answer, including a 404 or 502 from Traefik: that means
- * the ingress is up and the service behind it is not reachable, which is a
- * failure. Treating only 2xx as "responded" reported a running Traefik with no
- * route as "Traefik never bound :80" and skipped the check.
+ * stack is down or Traefik never bound the ingress port, so the check is
+ * skipped. Any HTTP response counts as an answer, including a 404 or 502 from
+ * Traefik: that means the ingress is up and the service behind it is not
+ * reachable, which is a failure. Treating only 2xx as "responded" reported a
+ * running Traefik with no route as "Traefik never bound" and skipped the check.
+ *
+ * `ingressPort` is the port the running stack actually chose (the ping port):
+ * when 80 was taken, Flisk falls back (for example to 8080), and the hint must
+ * name that port, not :80 (#698). It defaults to 80 for callers that do not know.
  */
-export function summarizeServiceProbes(probes) {
+export function summarizeServiceProbes(probes, ingressPort) {
     const answered = probes.filter((probe) => probe.status !== undefined);
     const failed = probes.filter((probe) => !probe.ok);
     if (answered.length === 0) {
+        const port = ingressPort ?? 80;
         return {
             name: "Service Health",
             didPass: null,
             isSkipped: true,
-            message: `No services responded - skipped ping of ${formatCount(probes.length, "service")} (stack may be down, or Traefik never bound :80)`,
-            fix: "If `flisk up` is already running, check Traefik/port 80 in the Tilt UI. Otherwise start with: flisk up",
+            message: `No services responded - skipped ping of ${formatCount(probes.length, "service")} (stack may be down, or Traefik never bound :${port})`,
+            fix: `If \`flisk up\` is already running, check Traefik/port ${port} in the Tilt UI. Otherwise start with: flisk up`,
         };
     }
     if (failed.length === 0) {

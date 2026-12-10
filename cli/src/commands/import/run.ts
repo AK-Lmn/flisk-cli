@@ -29,6 +29,7 @@ import {
   formatCoverageBlock,
   importCoverageSummary,
   importedFiles,
+  missingBuildTargetErrors,
   missingComposeIncludeTargets,
 } from "./summary.js";
 import { checkCoreVersion } from "./version-gate.js";
@@ -547,6 +548,15 @@ export async function executeImport(
             1,
           );
         }
+        const targetErrors = missingBuildTargetErrors(targetDir);
+        if (targetErrors.length > 0) {
+          throw new JsonCommandError(
+            "IMPORT_FAILED",
+            targetErrors.join("; "),
+            ["Use a stage name defined with `FROM ... AS <target>` in the Dockerfile."],
+            1,
+          );
+        }
       }
       // Without a terminal the importer cannot ask, so --json writes without a prompt, like --yes.
       const forwardedArgs = buildForwardedImportArgs(effectiveArgs, { ...options, yes: true });
@@ -594,6 +604,12 @@ export async function executeImport(
     const missingIncludes = missingComposeIncludeTargets(targetDir);
     if (missingIncludes.length > 0) {
       console.error(`Error: Compose include target not found: ${missingIncludes.join(", ")}`);
+      process.exitCode = 1;
+      return;
+    }
+    const targetErrors = missingBuildTargetErrors(targetDir);
+    if (targetErrors.length > 0) {
+      console.error(`Error: ${targetErrors.join("; ")}`);
       process.exitCode = 1;
       return;
     }

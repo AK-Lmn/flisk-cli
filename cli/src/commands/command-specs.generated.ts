@@ -42,7 +42,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         defaultValue: false,
       },
       {
-        flags: "--stack <name>",
+        flags: "-s, --stack <stack>",
         description: "Only show this stack",
       },
       {
@@ -134,7 +134,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     options: [
       {
         flags: "-y, --yes",
-        description: "Skip prompts and confirmations; use defaults",
+        description: "With --prune: delete without asking",
         defaultValue: false,
       },
       {
@@ -686,7 +686,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     ],
     helpTexts: {
       after: [
-        "\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
+        "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out",
       ],
     },
     subcommands: [],
@@ -929,7 +929,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         description: "Hide stack information",
       },
       {
-        flags: "--stack <name>",
+        flags: "-s, --stack <stack>",
         description: "Only report services in this stack",
       },
       {
@@ -1781,8 +1781,8 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     allowExcessArguments: false,
     options: [
       {
-        flags: "--project <dir>",
-        description: "Open this Flisk project (default: the project around the current folder)",
+        flags: "--project <path>",
+        description: "Use the Flisk project in this folder (default: the current project)",
       },
       {
         flags: "--port <port>",

@@ -734,7 +734,7 @@ describe("flag contract: --project on project-scoped commands", () => {
         .map(({ name, command }) => [name, command] as const),
     );
 
-    for (const name of ["logs", "restart", "status"]) {
+    for (const name of ["logs", "os", "restart", "status"]) {
       const option = commands
         .get(name)
         ?.options.find((candidate) => candidate.long === "--project");

@@ -25,7 +25,7 @@ import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
 import { promptConfirm, promptMultiSelect, promptText } from "../utils/prompt.js";
 import { cleanStaleVolumesForScaffold } from "../utils/scaffold-volume-cleanup.js";
 import { checkDockerfilePorts, checkServicePorts } from "../utils/service-config-checks.js";
-import { discoverResourcesFromRoot } from "../utils/services.js";
+import { discoverResourcesFromRoot, discoverResourcesWithProblems } from "../utils/services.js";
 import { deriveProjectName, isTargetDirSafe, validateProjectName } from "../utils/validation.js";
 import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, isLocalRuntimeProject, LOCAL_DEFAULT_PROJECT_JSON, lastLine, rawConfigHasDockerContent, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
 import { backupProjectJson, formatProjectConfigChanges, projectConfigChanges, } from "./project/force-reset.js";
@@ -258,6 +258,12 @@ export const projectCommand = addYesOption(new Command("project"))
                     throw error;
             }
             const missingFiles = MASTER_CONFIG_FILES.filter((f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f)));
+            const skipped = projectConfig
+                ? discoverResourcesWithProblems(projectRoot).problems.map((problem) => ({
+                    file: relative(projectRoot, problem.path).replaceAll("\\", "/"),
+                    reason: problem.reason,
+                }))
+                : [];
             const resources = projectConfig ? discoverResourcesFromRoot(projectRoot) : [];
             const portErrors = projectConfig
                 ? [
@@ -267,16 +273,23 @@ export const projectCommand = addYesOption(new Command("project"))
                     .filter((check) => check.didPass === false)
                     .map((check) => check.message)
                 : [];
-            const valid = projectConfig !== undefined && missingFiles.length === 0 && portErrors.length === 0;
+            const valid = projectConfig !== undefined &&
+                missingFiles.length === 0 &&
+                skipped.length === 0 &&
+                portErrors.length === 0;
             if (json) {
                 const errors = [
-                    ...(!projectConfig || missingFiles.length > 0
+                    ...(!projectConfig || missingFiles.length > 0 || skipped.length > 0
                         ? [
                             {
                                 code: "PROJECT_INCOMPLETE",
-                                message: "Project configuration incomplete",
+                                message: skipped.length > 0 && missingFiles.length === 0 && projectConfig !== undefined
+                                    ? `Project configuration has ${skipped.length} skipped service.json ${skipped.length === 1 ? "file" : "files"}`
+                                    : "Project configuration incomplete",
                                 suggestions: [
-                                    `Run \`flisk project --yes${pathArg}\` to create the missing files`,
+                                    skipped.length > 0 && missingFiles.length === 0 && projectConfig !== undefined
+                                        ? "Fix the skipped service.json file(s) or run `flisk config verify`"
+                                        : `Run \`flisk project --yes${pathArg}\` to create the missing files`,
                                 ],
                             },
                         ]
@@ -298,6 +311,7 @@ export const projectCommand = addYesOption(new Command("project"))
                         valid,
                         hasProjectJson: projectConfig !== undefined,
                         missingFiles,
+                        skipped,
                         ...(portErrors.length > 0 ? { portErrors } : {}),
                     },
                     errors,
@@ -313,13 +327,20 @@ export const projectCommand = addYesOption(new Command("project"))
                 process.exit(0);
             }
             else {
-                if (!projectConfig || missingFiles.length > 0) {
-                    console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
+                if (!projectConfig || missingFiles.length > 0 || skipped.length > 0) {
+                    const problemCount = (projectConfig ? 0 : 1) + missingFiles.length + skipped.length;
+                    console.log(chalk.yellow(skipped.length > 0
+                        ? `⚠️  Project configuration has ${problemCount} ${problemCount === 1 ? "problem" : "problems"}:`
+                        : "⚠️  Project configuration incomplete:"));
                     if (!projectConfig)
                         showDetail(".flisk/project.json (not found)", 3);
                     for (const f of missingFiles)
                         showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
-                    showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+                    for (const s of skipped)
+                        showDetail(`${s.file} (${s.reason})`, 3);
+                    if (!projectConfig || missingFiles.length > 0) {
+                        showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+                    }
                 }
                 for (const err of portErrors) {
                     console.log(chalk.red(`❌ ${err}`));

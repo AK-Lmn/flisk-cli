@@ -1435,6 +1435,33 @@ describe("flisk status in a local-process project", () => {
     }
   });
 
+  it("throws STACK_NOT_FOUND for an unknown --stack (#700)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
+      throw new Error(`EXIT:${code}`);
+    }) as never);
+    let output = "";
+    try {
+      await expect(
+        statusCommand.parseAsync(["--stack", "nope", "--json"], { from: "user" }),
+      ).rejects.toThrow("EXIT:1");
+      expect(log).toHaveBeenCalled();
+      output = String(log.mock.calls.at(-1)?.[0] ?? "");
+    } finally {
+      exitSpy.mockRestore();
+      log.mockRestore();
+    }
+    const parsed = JSON.parse(output) as {
+      data: unknown;
+      errors: Array<{ code: string; message: string; suggestions: string[] }>;
+    };
+    expect(parsed.data).toBeNull();
+    expect(parsed.errors[0]).toMatchObject({
+      code: "STACK_NOT_FOUND",
+      message: 'Stack "nope" not found',
+    });
+  });
+
   it("explains that --tilt does not apply in text and --json (#645)", async () => {
     const text = await runStatus(["--tilt"]);
     expect(text).toContain("Tilt does not apply: this project runs local processes.");

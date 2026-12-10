@@ -30,6 +30,7 @@ import {
   importCoverageSummary,
   importedFiles,
   missingBuildTargetErrors,
+  missingComposeIncludeTargets,
 } from "./summary.js";
 import { checkCoreVersion } from "./version-gate.js";
 
@@ -538,6 +539,15 @@ export async function executeImport(
       }
       const targetDir = importDirArg(effectiveArgs);
       if (targetDir) {
+        const missingIncludes = missingComposeIncludeTargets(targetDir);
+        if (missingIncludes.length > 0) {
+          throw new JsonCommandError(
+            "IMPORT_FAILED",
+            `Compose include target not found: ${missingIncludes.join(", ")}`,
+            ["Create the included Compose file(s) or remove the missing include entries."],
+            1,
+          );
+        }
         const targetErrors = missingBuildTargetErrors(targetDir);
         if (targetErrors.length > 0) {
           throw new JsonCommandError(
@@ -591,6 +601,12 @@ export async function executeImport(
   }
   const targetDir = importDirArg(effectiveArgs);
   if (targetDir) {
+    const missingIncludes = missingComposeIncludeTargets(targetDir);
+    if (missingIncludes.length > 0) {
+      console.error(`Error: Compose include target not found: ${missingIncludes.join(", ")}`);
+      process.exitCode = 1;
+      return;
+    }
     const targetErrors = missingBuildTargetErrors(targetDir);
     if (targetErrors.length > 0) {
       console.error(`Error: ${targetErrors.join("; ")}`);

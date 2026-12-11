@@ -5,6 +5,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - `flisk resources` and `flisk status` now exit 1 when discovery skips an invalid service manifest while retaining their partial reports. `flisk up --json` also lists the skipped files (#552).
+- `flisk logs` now names `TILT_PORT` when the invalid Tilt port came from that variable, as `flisk restart` does. It used to blame `--port` even when the flag was not passed (#816).
 
 - `flisk logs` shows each local service's current run by default. Use `--run previous` or a run ID for earlier output (#551).
 

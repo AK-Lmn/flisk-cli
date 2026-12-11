@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk resources` and `flisk status` now exit 1 when discovery skips an invalid service manifest while retaining their partial reports. `flisk up --json` also lists the skipped files (#552).
+
 - `flisk logs` shows each local service's current run by default. Use `--run previous` or a run ID for earlier output (#551).
 
 - Node-language backends scaffolded by `flisk resource` now run `build`, `test`, and `lint` through either Bun or npm. Build and lint check JavaScript syntax without starting the server (#588).

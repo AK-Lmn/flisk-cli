@@ -59,7 +59,7 @@ import { enforceServiceConfigGate, warnModelRunner, warnSchemaVersions, warnSecr
 import { applyServiceLocalOverrides } from "../utils/service-local-overrides.js";
 import { serviceManifestTypoNotes } from "../utils/service-manifest.js";
 import { appendHealthPath, isRoutableService, isRoutedBringYourOwn, isWebUiBringYourOwn, resolveServiceUrl, resolveSubdomainBases, routesAsApi, } from "../utils/service-urls.js";
-import { discoverResourcesStrict, discoverResourcesWithProblems, discoverStacks, getResourcesForStack, stackExists, warnAboutSkippedFiles, } from "../utils/services.js";
+import { discoverResourcesStrict, discoverResourcesWithProblems, discoverStacks, getResourcesForStack, skippedServiceFiles, stackExists, warnAboutSkippedFiles, } from "../utils/services.js";
 import { databaseResourceNames, evaluateSharedPlatformPostgres, namesSharedPlatformPostgres, } from "../utils/shared-platform-postgres.js";
 import { buildSmokePlans, formatSmokeFailure, runSmokePlans, safeSmokeDeps, } from "../utils/smoke.js";
 import { explainFailures, machineProblemFixes, withLoggedReasons } from "../utils/startup-fixes.js";
@@ -328,6 +328,12 @@ function envFileFailure(error) {
         exitCode: error instanceof FliskError ? error.exitCode : 2,
     };
 }
+function failInvalidDiscoveredServices(fail, projectRoot, problems) {
+    warnAboutSkippedFiles(problems);
+    return fail("INVALID_SERVICE_CONFIG", problems
+        .map((problem) => `Invalid service.json at ${problem.path}: ${problem.reason}`)
+        .join("\n"), ["Fix that service.json", "Check every service.json with: flisk config verify"], 1, skippedServiceFiles(problems, projectRoot));
+}
 /**
  * Decides whether `flisk up` runs the selection as local processes (#2229). Returns null for today's Docker + Tilt path, which
  * a project without any `command` service always takes. Outside a project, a directory whose services all declare `command`
@@ -358,9 +364,7 @@ export function selectNativeRun(stackName, only, fail, cwd = process.cwd()) {
     if (!foundRoot && !isNativeProject(committed))
         return null;
     if (discovered.problems.length > 0) {
-        fail("INVALID_SERVICE_CONFIG", discovered.problems
-            .map((problem) => `Invalid service.json at ${problem.path}: ${problem.reason}`)
-            .join("\n"));
+        failInvalidDiscoveredServices(fail, projectRoot, discovered.problems);
     }
     let requested = committed;
     if (stackName) {
@@ -750,8 +754,8 @@ export function createUpRun(stackName, options) {
         projectWarnings: [],
         diskWarning: undefined,
         didFinish: false,
-        fail(code, message, suggestions = [], exitCode = 1) {
-            run.emit?.({ ok: false }, [upError(code, message, suggestions)]);
+        fail(code, message, suggestions = [], exitCode = 1, failureData) {
+            run.emit?.({ ok: false, ...failureData }, [upError(code, message, suggestions)]);
             return showErrorAndExit(message, exitCode, suggestions);
         },
         failError(error) {
@@ -1234,9 +1238,15 @@ function containerProjectRoot(run) {
  * meanwhile, and a cloned-in service.json gets the gate it missed.
  */
 function containerDiscovery(run) {
-    const discoveredResources = discoverResourcesStrict(run.foundRoot && run.foundRoot === run.schemaRoot && !run.hasClonedRepos
+    const discovered = run.foundRoot && run.foundRoot === run.schemaRoot && !run.hasClonedRepos
         ? run.initialDiscovery
-        : undefined);
+        : run.foundRoot
+            ? discoverResourcesWithProblems(run.foundRoot)
+            : undefined;
+    if (run.foundRoot && discovered?.problems.length) {
+        failInvalidDiscoveredServices(run.fail, run.foundRoot, discovered.problems);
+    }
+    const discoveredResources = discoverResourcesStrict(discovered);
     run.resources = discoveredResources;
     // Services in a repository that was just cloned were not in the discovery the gate above checked.
     if (run.foundRoot && run.hasClonedRepos) {

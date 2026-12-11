@@ -74,7 +74,7 @@ function fakeSpawn(outcome: {
 }
 
 describe("flisk export", () => {
-  it.each(["render", "wrangler", "compose"])(
+  it.each(["render", "wrangler", "compose", "sevalla"])(
     "wraps %s output in one JSON envelope",
     async (target) => {
       mocks.spawn.mockImplementation(fakeSpawn({ code: 0, stdout: "generated config\n" }).spawnFn);
@@ -147,6 +147,20 @@ describe("flisk export", () => {
     expect(usage).toContain("compose [dir]");
   });
 
+  it("lists the sevalla target (#780) with its --resource and --location options", () => {
+    expect(exportCommand.description()).toContain("Sevalla Terraform");
+    const usage = exportCommand.registeredArguments[0]?.description ?? "";
+    expect(usage).toContain(
+      "sevalla [dir] [--resource <name>] [--location <id>] [--out <dir>] [--force]",
+    );
+  });
+
+  it("forwards sevalla and its options unchanged to flisk-export", () => {
+    const args = ["sevalla", "--resource", "api", "--location", "us-central1", "--out", "infra"];
+    const forwarded = exportInvocation(args, {}, "linux").args;
+    expect(forwarded.slice(forwarded.indexOf(EXPORT_PACKAGE))).toEqual([EXPORT_PACKAGE, ...args]);
+  });
+
   it("forwards every argument, including flags, to flisk-export", () => {
     const args = ["wrangler", "--resource", "edge", "--route", "api.example.com", "--force"];
     expect(exportInvocation(args, {}, "linux")).toEqual({
@@ -187,6 +201,11 @@ describe("flisk export", () => {
     expect(exportProjectDir(["render", "--help"], "/cwd")).toBeNull();
     expect(exportProjectDir([], "/cwd")).toBeNull();
     expect(exportProjectDir(["bogus"], "/cwd")).toBeNull();
+    expect(exportProjectDir(["sevalla", "--location", "us-central1"], "/cwd")).toBe("/cwd");
+    expect(exportProjectDir(["sevalla", "--location", "eu", "sub"], "/cwd")).toMatch(
+      /[\\/]cwd[\\/]sub$/,
+    );
+    expect(exportProjectDir(["sevalla", "--help"], "/cwd")).toBeNull();
   });
 
   it("resolves a symlink to a project subdirectory before looking for the project", () => {

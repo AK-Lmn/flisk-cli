@@ -1,6 +1,7 @@
 /**
- * `flisk export render|wrangler|compose`: runs the pinned @flisk-sh/flisk-export, which writes render.yaml, wrangler.toml
- * or a standalone docker-compose.yml from service.json and stops there. It never deploys, never creates DNS records and never calls a cloud API (the
+ * `flisk export render|wrangler|compose|sevalla`: runs the pinned @flisk-sh/flisk-export, which writes render.yaml,
+ * wrangler.toml, a standalone docker-compose.yml or Terraform files for the sevalla/sevalla provider from service.json
+ * and stops there. It never deploys, never creates DNS records and never calls a cloud API (the
  * export scope agreed in AGENTS.md, "Local-only by default").
  */
 import { type SpawnOptions, spawn } from "node:child_process";
@@ -45,7 +46,7 @@ export declare function buildForwardedExportArgs(args: string[], options?: {
 }): string[];
 /**
  * The directory an export target reads service.json from: its `[dir]` argument, or the current directory.
- * Returns null for anything that is not render, wrangler or compose, and for --help, which need no project.
+ * Returns null for anything that is not render, wrangler, compose or sevalla, and for --help, which need no project.
  */
 export declare function exportProjectDir(args: string[], cwd?: string): string | null;
 /**

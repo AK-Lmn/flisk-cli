@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk mcp check` now fails "a JSON-only Accept header is served" for any answer that is not 2xx. A 404 or 500 used to pass it, so an endpoint that serves nothing was reported with one passing check (#534).
 ## 1.4.84 (2026-12-11)
 - `flisk import` no longer claims that explicit Compose restart policies were dropped when the pinned importer preserves them in `service.json`. Text and JSON coverage still report the different default when Compose sets no restart policy, and retain actual unsupported-feature notes from the importer (related to #613).
 

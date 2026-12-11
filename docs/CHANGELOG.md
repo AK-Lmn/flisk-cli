@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk import` coverage summary now reports dropped `extra_hosts`, `init`, and `stop_grace_period` Compose keys when `flisk-import` omits them (#637).
+
 - `flisk status --strict` now exits 1 and names the stopped services (for example `1 service not ready: api`) when any discovered service is stopped while another is ready, instead of exiting 0; it already exited 1 when nothing was running (#601).
 
 - `flisk resource <name> --type database --framework postgres` in a local-process project now refuses like `flisk tool add postgresql` does (`PostgreSQL cannot be added to this local-process project...`, exit 1, nothing written, dry run included) instead of writing an image-less `service.json` that made `flisk up` fail with a message about Docker (#549).

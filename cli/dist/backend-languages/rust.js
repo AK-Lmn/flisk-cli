@@ -15,11 +15,12 @@ export const rustBackendProvider = {
     gitignore: ["target/"],
     installHint: "cargo build   # optional: Docker builds the image for you",
     createFiles(name) {
+        const packageName = /^\d/.test(name) ? `app-${name}` : name;
         return [
             {
                 filename: "Cargo.toml",
                 content: `[package]
-name = "${name}"
+name = "${packageName}"
 version = "0.1.0"
 edition = "2021"
 

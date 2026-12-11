@@ -218,7 +218,7 @@ describe("flisk logs (in-process)", () => {
         {
           tail: 50,
           sinceMs: undefined,
-          run: undefined,
+          run: "current",
         },
       );
       expect(tilt.isTiltAvailable).not.toHaveBeenCalled();
@@ -363,6 +363,7 @@ describe("flisk logs (in-process)", () => {
       expect(nativeRuntime.readNativeLogLines).toHaveBeenCalledWith("/project", ["broken-svc"], {
         tail: 200,
         sinceMs: undefined,
+        run: "current",
       });
       expect(tilt.runTilt).not.toHaveBeenCalled();
     });
@@ -475,7 +476,7 @@ describe("flisk logs (in-process)", () => {
       expect(nativeRuntime.readNativeLogLines).toHaveBeenCalledWith("/project", ["frontend"], {
         tail: 200,
         sinceMs: 300_000,
-        run: undefined,
+        run: "current",
       });
     });
 
@@ -640,6 +641,7 @@ describe("flisk logs (in-process)", () => {
       expect(nativeRuntime.readNativeLogLines).toHaveBeenCalledWith("/project", ["frontend"], {
         tail: 200,
         sinceMs: undefined,
+        run: "current",
       });
     });
 

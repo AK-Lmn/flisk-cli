@@ -106,6 +106,7 @@ export declare function readNativeLogLines(projectRoot: string, services: readon
     sinceMs?: number;
     now?: number;
     run?: string;
+    runStartedAt?: number;
 }): NativeLogLine[];
 /** `name | ` in the service's color, padded so the output of several services lines up. */
 export declare function formatPrefix(name: string, index: number, width: number): string;

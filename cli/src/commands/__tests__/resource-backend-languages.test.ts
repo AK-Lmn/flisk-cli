@@ -297,8 +297,9 @@ describe("flisk resource --language", () => {
     expect(pkg.scripts.dev).toBe("node --watch src/index.js");
     // Doctor's Startup Scripts check requires dev, build and start from a backend (#4968);
     // the plain-JS scaffold's build is a syntax check of the entrypoint.
-    expect(pkg.scripts.build).toBe("node --check src/index.js");
-    expect(pkg.scripts.test).toBe("node --test");
+    expect(pkg.scripts.build).toBe("node scripts/tasks.js check");
+    expect(pkg.scripts.test).toBe("node scripts/tasks.js test");
+    expect(pkg.scripts.lint).toBe("node scripts/tasks.js check");
 
     const index = readFileSync(join(root, "src/index.js"), "utf-8");
     expect(index).toContain('import http from "node:http"');

@@ -121,6 +121,17 @@ describe("runMcpCheck", () => {
     ]);
   });
 
+  it("passes the JSON-only Accept check only for a 2xx answer (#534)", async () => {
+    const rule = "a JSON-only Accept header is served (not 406)";
+    for (const status of [404, 500, 406]) {
+      const report = await check({ jsonOnlyStatus: status });
+      expect(failed(report), `status ${status}`).toEqual([rule]);
+      expect(byName(report, rule)?.detail).toBe(`status ${status}`);
+      expect(report.didPass).toBe(false);
+    }
+    expect(failed(await check({}))).toEqual([]);
+  });
+
   it("skips the icon check with icon: false", async () => {
     const report = await check({ hasIcon: false }, { icon: false });
     expect(failed(report)).toEqual([]);

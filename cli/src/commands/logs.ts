@@ -176,7 +176,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
   )
   .option(
     "--run <run>",
-    "Only one run of each local-process service: current, previous, or a run id",
+    "Run of each local-process service: current (default), previous, or a run id",
   )
   .option("--unhealthy", "Only services that are failing or still starting", false)
   .option(
@@ -370,6 +370,10 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
           );
         }
         let selected = services.length > 0 ? services : available;
+        const runSelector = options.run ?? "current";
+        const runState =
+          runSelector === "current" || options.unhealthy ? readNativeRunState(projectRoot) : null;
+        const startedAt = Date.parse(runState?.startedAt ?? "");
         let unhealthy: UnhealthyService[] | undefined;
         let sinceMs = options.since === undefined ? undefined : sinceMilliseconds(options.since);
         if (options.unhealthy) {
@@ -392,15 +396,13 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
           });
           selected = selected.filter((name) => bad.has(name));
           if (selected.length === 0) return reportAllHealthy(stopped);
-          const run = readNativeRunState(projectRoot);
           // The service logs are appended to across runs: without an explicit --since, only lines written since
           // this run's supervisor started can explain its state, never lines from an earlier `flisk up` (#5109).
-          if (sinceMs === undefined) {
-            const startedAt = Date.parse(run?.startedAt ?? "");
+          if (sinceMs === undefined && runSelector === "current") {
             if (Number.isFinite(startedAt)) sinceMs = Math.max(0, Date.now() - startedAt);
           }
           const selectedNames = new Set(selected);
-          unhealthy = nativeUnhealthyServices(resources, states, run).filter((entry) =>
+          unhealthy = nativeUnhealthyServices(resources, states, runState).filter((entry) =>
             selectedNames.has(entry.name),
           );
         }
@@ -439,7 +441,10 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         const read = readNativeLogLines(projectRoot, selected, {
           tail: source ? MAX_LOG_TAIL : tail,
           sinceMs,
-          run: options.run,
+          run: runSelector,
+          ...(runSelector === "current" && Number.isFinite(startedAt)
+            ? { runStartedAt: startedAt }
+            : {}),
         });
         // Number before redaction: a secret added later must not move a line's seq.
         const page = applyLogCursor(
@@ -482,7 +487,10 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         }
         const width = Math.max(0, ...lines.map((line) => line.resource.length));
         for (const line of lines) {
-          console.log(redactSecrets(`${line.resource.padEnd(width)} | ${line.text}`, secrets));
+          const runLabel = runSelector !== "current" && line.run ? `[run ${line.run}] ` : "";
+          console.log(
+            redactSecrets(`${line.resource.padEnd(width)} | ${runLabel}${line.text}`, secrets),
+          );
         }
         return;
       }

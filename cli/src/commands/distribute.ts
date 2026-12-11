@@ -159,8 +159,11 @@ const kitCommand = new Command("kit")
           }
         } else {
           const written = writeKit(kit, outDir, Boolean(options.force));
+          const didRequestAbsolutePath = options.out !== undefined && path.isAbsolute(options.out);
           console.log(`Wrote the listing kit for ${resource.name}:`);
-          for (const file of written) console.log(`  ${displayKitPath(root, file)}`);
+          for (const file of written) {
+            console.log(`  ${didRequestAbsolutePath ? file : displayKitPath(root, file)}`);
+          }
           console.log(
             "Nothing was submitted. Fill in the REPLACE-ME parts, then submit each listing by hand.",
           );

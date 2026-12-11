@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Node-language backends scaffolded by `flisk resource` now run `build`, `test`, and `lint` through either Bun or npm. Build and lint check JavaScript syntax without starting the server (#588).
+
 - `flisk distribute kit` prints absolute file paths in text output when given an absolute `--out`, including when it points inside the project (#540).
 
 - `flisk mcp check` now fails "a JSON-only Accept header is served" for any answer that is not 2xx. A 404 or 500 used to pass it, so an endpoint that serves nothing was reported with one passing check (#534).

@@ -138,4 +138,59 @@ CI6() { # "ready" means ready (#3211): flisk up printed "Flisk is up", and every
   log "CI6 $count printed URLs answer"
 }
 
+CI7() { # restart policies survive import and are not falsely reported as dropped (#613); no services started
+  log "CI7 preserved restart policies match the import coverage report"
+  local fixture="$SUITE_ROOT/restart-policies"
+  rm -rf "$fixture" && mkdir -p "$fixture" && cd "$fixture"
+  cat > docker-compose.yml <<'YAML'
+services:
+  api:
+    image: nginx:alpine
+    restart: "no"
+  worker:
+    image: busybox
+    command: ["sh", "-c", "echo hi"]
+    restart: "on-failure:3"
+  sidecar:
+    image: nginx:alpine
+    restart: always
+  persistent:
+    image: nginx:alpine
+    restart: unless-stopped
+  retrying:
+    image: nginx:alpine
+    restart: on-failure
+  defaulted:
+    image: nginx:alpine
+YAML
+  FLISK_IMPORT_DOCKER=0 flisk import . --dry-run > "$OUT/restart-plan.txt"
+  FLISK_IMPORT_DOCKER=0 flisk import . --dry-run --json > "$OUT/restart-plan.json"
+  [ ! -d .flisk ] || die "dry-run wrote project files"
+  FLISK_IMPORT_DOCKER=0 flisk import . --yes --json > "$OUT/restart-import.json"
+  node - "$OUT/restart-plan.txt" "$OUT/restart-plan.json" "$OUT/restart-import.json" "$fixture" <<'JS'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const [textFile, dryFile, importFile, dir] = process.argv.slice(2);
+const text = fs.readFileSync(textFile, "utf8");
+assert.equal(text.split("#cov-no-restart").length - 1, 1, "text must warn only about the service with no restart policy");
+for (const file of [dryFile, importFile]) {
+  const report = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual(report.errors, []);
+  const warnings = report.data.coverage.byDesign.filter(finding => finding.anchor === "cov-no-restart");
+  assert.equal(warnings.length, 1, "JSON must warn only about the service with no restart policy");
+  assert.match(warnings[0].label, /defaulted/);
+}
+const services = path.join(dir, "services");
+const manifests = new Map(fs.readdirSync(services, { recursive: true })
+  .filter(file => path.basename(file) === "service.json")
+  .map(file => JSON.parse(fs.readFileSync(path.join(services, file), "utf8")))
+  .map(manifest => [manifest.appName, manifest]));
+for (const [name, restart] of Object.entries({ api: "no", worker: "on-failure:3", sidecar: "always", persistent: "unless-stopped", retrying: "on-failure" })) {
+  assert.equal(manifests.get(name)?.restart, restart, `${name} lost its restart policy`);
+}
+assert.ok(manifests.has("defaulted"));
+JS
+}
+
 e2e_main "$@"

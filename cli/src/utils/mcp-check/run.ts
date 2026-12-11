@@ -203,7 +203,7 @@ export async function runChecks(
   const jsonOnly = await probe.rpc("tools/list", undefined, { accept: "application/json" });
   add(
     "a JSON-only Accept header is served (not 406)",
-    jsonOnly.status !== 406 && jsonOnly.status !== 0,
+    jsonOnly.status >= 200 && jsonOnly.status < 300,
     statusText(jsonOnly),
   );
 

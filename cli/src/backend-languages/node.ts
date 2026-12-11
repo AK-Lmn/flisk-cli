@@ -49,12 +49,12 @@ function run(command, args, env = process.env) {
 if (process.argv[2] === "test") {
   const env = { ...process.env, NODE_ENV: "test" };
   if (isBun) run("bun", ["test"], env);
-  else run(process.execPath, ["--test"], env);
+  else run("node", ["--test"], env);
 } else {
   // Build and lint are syntax checks for this dependency-free JavaScript service.
   for (const file of ["src/index.js", "tests/health.test.js"]) {
     if (isBun) new Bun.Transpiler({ loader: "js" }).transformSync(readFileSync(file, "utf8"));
-    else run(process.execPath, ["--check", file]);
+    else run("node", ["--check", file]);
     if (process.exitCode) break;
   }
 }

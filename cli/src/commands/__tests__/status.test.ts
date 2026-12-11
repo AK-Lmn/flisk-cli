@@ -1357,6 +1357,27 @@ describe("flisk status in a local-process project", () => {
     }
   });
 
+  it("fails --strict and names the stopped service when one service is up and one is stopped (#601)", async () => {
+    const runDir = writeRunState({
+      api: { pid: process.pid, port: 3001, ready: true },
+      // web is not in the run on record: it reads stopped while the run is up.
+    });
+    const errors: string[] = [];
+    const err = vi.spyOn(console, "error").mockImplementation((...parts: unknown[]) => {
+      errors.push(parts.map(String).join(" "));
+    });
+    try {
+      process.exitCode = undefined;
+      await runStatus(["--strict"]);
+      expect(process.exitCode).toBe(1);
+      expect(errors).toEqual(["flisk status --strict: 1 service not ready: web"]);
+    } finally {
+      process.exitCode = undefined;
+      err.mockRestore();
+      rmSync(runDir, { recursive: true, force: true });
+    }
+  });
+
   const writeRunState = (services: Record<string, unknown>): string => {
     const runDir = join(nativeRoot, ".flisk", "native");
     mkdirSync(runDir, { recursive: true });

@@ -307,11 +307,19 @@ export function portRangeFindings(
 
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
-const UNTRANSLATED_CONTAINER_KEYS = ["read_only", "security_opt", "shm_size", "tmpfs"] as const;
+const UNTRANSLATED_CONTAINER_KEYS = [
+  "extra_hosts",
+  "init",
+  "read_only",
+  "security_opt",
+  "shm_size",
+  "stop_grace_period",
+  "tmpfs",
+] as const;
 
 /**
- * Reports Compose container-hardening keys (`shm_size`, `read_only`, `tmpfs`, `security_opt`)
- * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629).
+ * Reports Compose container/runtime keys (`extra_hosts`, `init`, `shm_size`, `stop_grace_period`, `read_only`, `tmpfs`, `security_opt`)
+ * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629, #637).
  */
 export function untranslatedContainerKeyFindings(
   dir: string,

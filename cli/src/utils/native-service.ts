@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import type { DiscoveredResource } from "../types/index.js";
+import { FliskError } from "./errors.js";
 import { isPlainObject } from "./is-plain-object.js";
 import { isNativeContainerService } from "./native-container.js";
 
@@ -232,4 +233,27 @@ export function commandProgram(command: string): string | null {
     return /^[A-Za-z0-9_./@+-]+$/.test(word) ? word : null;
   }
   return null;
+}
+
+/**
+ * The refusal for the shared Postgres in a local-process project. It has no ready-made image, so it cannot join a
+ * local run, and `flisk up` refuses to mix it with the services that declare `command`. `flisk tool add postgresql` and
+ * `flisk resource --type database --framework postgres` both refuse with it, before anything is written or printed as a
+ * next step that would fail. `toolId` and `name` build the command to run again once the project runs in Docker.
+ */
+export function sharedPostgresRefusal(
+  title: string,
+  toolId: string,
+  name: string,
+  projectName: string | undefined,
+): FliskError {
+  const project = projectName ? ` "${projectName}"` : "";
+  return new FliskError(
+    `${title} cannot be added to this local-process project: the shared Postgres has no ready-made image, so \`flisk up\` would refuse to mix it with the services that run locally. Nothing was written.`,
+    [
+      "Use a database with a ready-made image instead: flisk tool add mysql --yes (or flisk tool add mongodb --yes).",
+      `To switch project${project} to Docker, remove \`command\` from each service.json, or create it again with: flisk create ${projectName ?? "my-app"} --runtime docker --yes`,
+      `Then run: flisk tool add ${toolId} ${name}`,
+    ],
+  );
 }

@@ -180,6 +180,14 @@ describe("tool catalog", () => {
     }
   });
 
+  it("offers the file-only export targets instead of a cloud provider, including sevalla (#780)", () => {
+    const aws = findTool("aws");
+    if (aws?.status !== "rejected") throw new Error("aws should be rejected");
+    const instead = aws.instead;
+    expect(instead.some((line) => line.startsWith("flisk export render "))).toBe(true);
+    expect(instead.some((line) => line.startsWith("flisk export sevalla "))).toBe(true);
+  });
+
   it("builds the flisk resource arguments with a default name, forwarding --stack only when given", () => {
     const react = findTool("react");
     if (react?.status !== "resource") throw new Error("react should add a resource");

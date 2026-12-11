@@ -59,6 +59,7 @@ describe("flisk import and flisk export help (#183)", () => {
     expect(help).toContain("render.yaml");
     expect(help).toContain("wrangler.toml");
     expect(help).toContain("docker-compose.yml");
+    expect(help).toMatch(/Sevalla\s+Terraform/);
   });
 
   it("shows an example for each export format", () => {
@@ -74,6 +75,7 @@ describe("flisk import and flisk export help (#183)", () => {
     expect(help).toContain("flisk export render");
     expect(help).toContain("flisk export wrangler --resource api --dry-run");
     expect(help).toContain("flisk export compose --out ./out");
+    expect(help).toContain("flisk export sevalla --dry-run");
   });
 
   it.each([[["import"]], [["export"]]])("%j lists -h, --help", (path) => {

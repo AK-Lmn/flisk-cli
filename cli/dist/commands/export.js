@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 /**
- * `flisk export render|wrangler|compose`: runs the pinned @flisk-sh/flisk-export, which writes render.yaml, wrangler.toml
- * or a standalone docker-compose.yml from service.json and stops there. It never deploys, never creates DNS records and never calls a cloud API (the
+ * `flisk export render|wrangler|compose|sevalla`: runs the pinned @flisk-sh/flisk-export, which writes render.yaml,
+ * wrangler.toml, a standalone docker-compose.yml or Terraform files for the sevalla/sevalla provider from service.json
+ * and stops there. It never deploys, never creates DNS records and never calls a cloud API (the
  * export scope agreed in AGENTS.md, "Local-only by default").
  */
 import { spawn } from "node:child_process";
@@ -243,12 +244,12 @@ export function buildForwardedExportArgs(args, options = {}) {
         forwarded.push("--dry-run");
     return forwarded;
 }
-const EXPORT_TARGETS = new Set(["render", "wrangler", "compose"]);
+const EXPORT_TARGETS = new Set(["render", "wrangler", "compose", "sevalla"]);
 /** Exporter options that take a value, so the value is not read as the project directory. */
-const EXPORT_VALUE_OPTIONS = new Set(["--resource", "--route", "--out"]);
+const EXPORT_VALUE_OPTIONS = new Set(["--resource", "--route", "--location", "--out"]);
 /**
  * The directory an export target reads service.json from: its `[dir]` argument, or the current directory.
- * Returns null for anything that is not render, wrangler or compose, and for --help, which need no project.
+ * Returns null for anything that is not render, wrangler, compose or sevalla, and for --help, which need no project.
  */
 export function exportProjectDir(args, cwd = process.cwd()) {
     const [target, ...rest] = args;
@@ -303,13 +304,13 @@ function exportFailure(stderr, status) {
     return new JsonCommandError(usage ? "USAGE" : "EXPORT_FAILED", message, suggestions, usage ? 2 : status);
 }
 export const exportCommand = new Command("export")
-    .description("Write render.yaml, wrangler.toml or a standalone docker-compose.yml from service.json; never deploys or calls a cloud API (runs flisk-export)")
-    .argument("[args...]", "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check]")
+    .description("Write render.yaml, wrangler.toml, a standalone docker-compose.yml or Sevalla Terraform files from service.json; never deploys or calls a cloud API (runs flisk-export)")
+    .argument("[args...]", "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check] | sevalla [dir] [--resource <name>] [--location <id>] [--out <dir>] [--force]")
     .option("--dry-run", "Print the file and write nothing", false)
     .option("--json", "Print one JSON envelope with the exporter output")
     .option("-V, --version", "Print the flisk version")
     .allowUnknownOption()
-    .addHelpText("after", "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out")
+    .addHelpText("after", "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out\n  flisk export sevalla --dry-run")
     .action(async (args, options) => {
     if (options.version) {
         console.log(pkg.version);

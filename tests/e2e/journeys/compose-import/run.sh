@@ -17,7 +17,7 @@ e2e_init compose-import composeapp
 # shellcheck disable=SC2034
 RESOURCES=(api db)
 T0_FILE="$SUITE_ROOT/t0"
-api_answers() { [ "$(traefik_request api / 2>/dev/null)" = "hello from api" ]; }
+api_answers() { [[ "$(traefik_request api / 2>/dev/null)" = "hello from api" ]]; }
 
 CI1() { # write the Compose app and import it: ports and names kept, the password in .env, no pre-rename names
   log "CI1 flisk import a plain Compose app"
@@ -51,12 +51,12 @@ YAML
   # The clock the homepage quotes starts here: from `flisk import` to the first answer through Traefik (CI3).
   date +%s > "$T0_FILE"
   flisk import . --yes | tee "$OUT/import.out"
-  [ -f .flisk/project.json ] || die "flisk import did not write .flisk/project.json"
-  [ ! -e .tdk ] || die "flisk import wrote .tdk/"
+  [[ -f .flisk/project.json ]] || die "flisk import did not write .flisk/project.json"
+  [[ ! -e .tdk ]] || die "flisk import wrote .tdk/"
   ! grep -qiE 'tdk (up|core)|\.tdk/' "$OUT/import.out" || die "flisk import printed the old tdk name"
   local api="services/composeapp/api/service.json" db="services/composeapp/db/service.json"
-  [ "$(jq -r .port "$api")" = 3000 ] || die "api port is $(jq -r .port "$api"), not the Compose port 3000"
-  [ -f "$db" ] || die "db was renamed (no $db)"
+  [[ "$(jq -r .port "$api")" = 3000 ]] || die "api port is $(jq -r .port "$api"), not the Compose port 3000"
+  [[ -f "$db" ]] || die "db was renamed (no $db)"
   jq -e '.secrets.required == ["POSTGRES_PASSWORD"]' "$db" >/dev/null || die "db does not require POSTGRES_PASSWORD"
   grep -qx 'POSTGRES_PASSWORD=example' .env || die "POSTGRES_PASSWORD was not copied to .env"
   grep -qx '.env' .gitignore || die ".env is not gitignored"
@@ -78,7 +78,7 @@ CI3() { # the time from flisk import to the first answer, as a job summary line 
   seconds=$((t1 - t0))
   printf '{"metric":"compose_import_to_running","seconds":%d,"flisk_version":"%s","runner":"%s","start_cache":"cold"}\n' \
     "$seconds" "${FLISK_VERSION:-local}" "${RUNNER_OS:-$(uname -s)}" | tee "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/compose-import-time.json"
-  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     {
       echo "### Compose import to a running app"
       echo ""
@@ -90,7 +90,7 @@ CI3() { # the time from flisk import to the first answer, as a job summary line 
 
 CI4() { # the app reaches Postgres by its Compose name
   log "CI4 api reaches db:5432"
-  [ "$(traefik_request_ok api /db)" = "db:5432 reachable" ] || die "api cannot reach db:5432"
+  [[ "$(traefik_request_ok api /db)" = "db:5432 reachable" ]] || die "api cannot reach db:5432"
 }
 
 CI5() { # the URL flisk prints opens exactly as printed (#3209): no trailing slash added by hand
@@ -98,11 +98,11 @@ CI5() { # the URL flisk prints opens exactly as printed (#3209): no trailing sla
   cd "$DIR"
   local printed host port
   printed="$(flisk networks --raw | grep -E '/api/api/?$' | head -n1)"
-  [ -n "$printed" ] || die "flisk networks printed no URL for the api"
+  [[ -n "$printed" ]] || die "flisk networks printed no URL for the api"
   case "$printed" in */) ;; *) die "printed URL has no trailing slash: $printed" ;; esac
   host="$(echo "$printed" | sed -E 's#^https?://([^:/]+).*#\1#')"
   port="$(echo "$printed" | sed -nE 's#^https?://[^:/]+:([0-9]+).*#\1#p')"; port="${port:-80}"
-  [ "$(curl -sS --max-time 20 --resolve "$host:$port:127.0.0.1" "$printed")" = "hello from api" ] \
+  [[ "$(curl -sS --max-time 20 --resolve "$host:$port:127.0.0.1" "$printed")" = "hello from api" ]] \
     || die "the printed URL $printed does not open as printed"
 }
 
@@ -115,7 +115,7 @@ url_answers() {
   port="$(echo "$url" | sed -nE 's#^https?://[^:/]+:([0-9]+).*#\1#p')"; port="${port:-80}"
   out="$(curl -sS --max-time 10 --resolve "$host:$port:127.0.0.1" -w '\n%{http_code}' "$url" 2>/dev/null)" || return 1
   status="${out##*$'\n'}"; body="${out%$'\n'*}"
-  [ "$status" != 000 ] || return 1
+  [[ "$status" != 000 ]] || return 1
   body="$(printf '%s' "$body" | tr -d '\n')"
   case "$status:$body" in
     "404:404 page not found" | "502:Bad Gateway" | "503:Service Unavailable" | "503:no available server" | "504:Gateway Timeout") return 1 ;;
@@ -130,7 +130,7 @@ CI6() { # "ready" means ready (#3211): flisk up printed "Flisk is up", and every
   local urls url count=0
   # The URLs after "Services:" (→ <url>) and "Health checks:" (<name>: <url>) in the ready summary, not the Tilt UI.
   urls="$(sed -n '/^Services:/,/^Stop:/p' up.log | grep -oE 'https?://[^ ]+' | sort -u)"
-  [ -n "$urls" ] || die "flisk up printed no service URL"
+  [[ -n "$urls" ]] || die "flisk up printed no service URL"
   while IFS= read -r url; do
     url_answers "$url" || die "printed URL does not answer: $url"
     count=$((count + 1))
@@ -165,7 +165,7 @@ services:
 YAML
   FLISK_IMPORT_DOCKER=0 flisk import . --dry-run > "$OUT/restart-plan.txt"
   FLISK_IMPORT_DOCKER=0 flisk import . --dry-run --json > "$OUT/restart-plan.json"
-  [ ! -d .flisk ] || die "dry-run wrote project files"
+  [[ ! -d .flisk ]] || die "dry-run wrote project files"
   FLISK_IMPORT_DOCKER=0 flisk import . --yes --json > "$OUT/restart-import.json"
   node - "$OUT/restart-plan.txt" "$OUT/restart-plan.json" "$OUT/restart-import.json" "$fixture" <<'JS'
 const assert = require("node:assert/strict");

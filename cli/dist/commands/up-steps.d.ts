@@ -105,7 +105,7 @@ export interface NativeUpSelection {
  * Tilt runs that Tiltfile through the generated wrapper, whatever its services declare. Refuses (through `fail`) an unknown
  * stack or service, an invalid service.json, and a run that would mix native and container services.
  */
-export declare function selectNativeRun(stackName: string | undefined, only: string[] | undefined, fail: (code: string, message: string, suggestions?: string[], exitCode?: number) => never, cwd?: string): NativeUpSelection | null;
+export declare function selectNativeRun(stackName: string | undefined, only: string[] | undefined, fail: UpRun["fail"], cwd?: string): NativeUpSelection | null;
 /** Flags and environment of this run, for the fast no-op decision. */
 export declare function fastNoopFlags(options: Record<string, unknown>, stackName: string | undefined, configuredTiltPort: number | undefined): FastNoopFlags;
 /**
@@ -171,7 +171,7 @@ export interface UpRun {
     /** Warn-level disk lines held back until selection validates the stack, so a usage error prints first (#97). */
     pendingDiskWarning?: string[];
     /** The one refusal path: emit the error's machine form, print it and exit. */
-    fail(code: string, message: string, suggestions?: string[], exitCode?: number): never;
+    fail(code: string, message: string, suggestions?: string[], exitCode?: number, failureData?: Record<string, unknown>): never;
     /** `fail` for a FliskError: emit its machine form, then display it and exit with its own code. */
     failError(error: FliskError): never;
     /** The disk guard as configured for this run; a dry run skips it. */

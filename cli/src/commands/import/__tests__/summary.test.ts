@@ -812,4 +812,29 @@ describe("import coverage summary reports service secrets and configs (#590)", (
     ).toBe(true);
     expect(formatCoverageBlock(coverage)).toContain("cov-service-secrets-configs");
   });
+
+  it("reports dropped extra_hosts, init, and stop_grace_period keys (#637)", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx",
+      '    extra_hosts: ["host.docker.internal:host-gateway"]',
+      "    init: true",
+      "    stop_grace_period: 30s",
+      "",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are the plan.",
+      "Plan for . (stack app):",
+      "  api   compose   services/app/api/service.json",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped.map((finding) => finding.label)).toContain(
+      'service "api" keys not translated: extra_hosts, init, stop_grace_period',
+    );
+  });
 });

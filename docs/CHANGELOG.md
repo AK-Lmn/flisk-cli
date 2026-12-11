@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk project` rejects `--config-file` on existing projects unless `--force` is set. Starter template clones reject `--check`, `--config-file`, and `--force` before writing files (#803).
+
 - `flisk resources` and `flisk status` now exit 1 when discovery skips an invalid service manifest while retaining their partial reports. `flisk up --json` also lists the skipped files (#552).
 
 - `flisk logs` shows each local service's current run by default. Use `--run previous` or a run ID for earlier output (#551).

@@ -166,6 +166,16 @@ export const projectCommand = addYesOption(new Command("project"))
     const action = async () => {
         const requestedName = projectNameOption(options.name);
         const requestedOptionPath = projectPathOption(options.path);
+        if (template) {
+            const incompatible = [
+                options.check && "`--check`",
+                options.configFile !== undefined && "`--config-file`",
+                options.force && "`--force`",
+            ].filter(Boolean);
+            if (incompatible.length > 0) {
+                throw new FliskError(`Starter templates do not accept ${incompatible.join(", ")}.`, ["Run flisk project without a template to use these options"], 2);
+            }
+        }
         // Project setup only writes files: it must not need a running Docker daemon
         // or an installed Tilt. The runtime is checked on `flisk up`.
         await assertMachineReadyOrExit({ scope: "scaffold" });
@@ -356,6 +366,9 @@ export const projectCommand = addYesOption(new Command("project"))
             showDetail(`Project root: ${projectRoot}\n`, 0);
         }
         const projectJsonExists = existsSync(projectJsonPath);
+        if (projectJsonExists && options.configFile !== undefined && !options.force) {
+            throw new FliskError("`--config-file` requires `--force` when .flisk/project.json exists.", ["Pass --force to replace the existing configuration and save a backup"], 2);
+        }
         const projectJsonBefore = projectJsonExists ? readFileSync(projectJsonPath, "utf-8") : null;
         if (projectJsonExists && !options.force) {
             if (!quiet)

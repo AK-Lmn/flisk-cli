@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- CLI version floors and pins now compare the running version consistently. A prerelease is below its matching stable floor, and a leading `v` is accepted for both checks (#821).
+
 - `flisk resources` and `flisk status` now exit 1 when discovery skips an invalid service manifest while retaining their partial reports. `flisk up --json` also lists the skipped files (#552).
 - `flisk logs` now names `TILT_PORT` when the invalid Tilt port came from that variable, as `flisk restart` does. It used to blame `--port` even when the flag was not passed (#816).
 

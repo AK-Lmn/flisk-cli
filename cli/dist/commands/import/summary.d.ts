@@ -86,20 +86,6 @@ export declare function composeBuildCacheFromServices(composeText: string): stri
 /** Dropped findings for `build.cache_from` keys that `flisk-import` omits without a note. */
 export declare function buildCacheFromFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
 /**
- * The explicit `restart:` values of each service in a Compose file, read from the file itself.
- * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`
- * or `"no"` would otherwise go unreported.
- */
-export declare function composeRestartPolicies(composeText: string): {
-    service: string;
-    value: string;
-}[];
-/**
- * The explicit `restart:` values a Compose file sets (the absent case keeps its existing `restart
- * not set` note from the plan), each as a by-design finding with the cov-no-restart anchor.
- */
-export declare function restartPolicyFindings(dir: string, files: string[], readFile?: (path: string) => string | null): CoverageFinding[];
-/**
  * The `env_file` entries a Compose text declares, per service: a scalar, a block list of scalars
  * or `{path, required}` maps, or a flow list. `required` is false only where Compose says so.
  */

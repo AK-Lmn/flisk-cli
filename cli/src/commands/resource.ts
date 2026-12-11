@@ -78,6 +78,7 @@ import {
   isPathDiscovered,
   readDiscoveryPaths,
 } from "../utils/discovery-paths.js";
+import { isInsideProject } from "../utils/env-selection.js";
 import {
   errorFactories,
   FliskError,
@@ -464,8 +465,7 @@ function readExistingManifest(
   resourcePath: string,
 ): { path: string; config: ExistingServiceConfig } | undefined {
   const fullPath = resolve(projectRoot, resourcePath);
-  const rel = relative(projectRoot, fullPath);
-  if (rel.startsWith("..") || isAbsolute(rel) || !isPathSafe(resourcePath)) return undefined;
+  if (!isInsideProject(projectRoot, fullPath) || !isPathSafe(resourcePath)) return undefined;
   const manifestPath = resolve(fullPath, SERVICE_JSON);
   if (!existsSync(manifestPath)) return undefined;
   return {
@@ -1979,9 +1979,8 @@ export const resourceCommand = addProjectOption(
       const fullPath = resolve(projectRoot, finalResourcePath);
 
       // Prevent path traversal attacks
-      const relativePathResult = relative(projectRoot, fullPath);
       // Thrown, not exited: runCommand prints and exits the same way, and --json reports it.
-      if (relativePathResult.startsWith("..") || isAbsolute(relativePathResult)) {
+      if (!isInsideProject(projectRoot, fullPath)) {
         throw errorFactories.invalidPath(fullPath);
       }
 

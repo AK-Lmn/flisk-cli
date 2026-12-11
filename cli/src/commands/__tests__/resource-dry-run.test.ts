@@ -44,6 +44,21 @@ function runResourceCommand(root: string, args: string[], dryRun = true) {
 }
 
 describe("resource scaffolding preview", () => {
+  it("accepts an in-project folder that starts with two dots", () => {
+    const root = createTempProject();
+    runResourceCommand(root, ["--path", "..foo/sample"], false);
+    expect(snapshot(root)).toHaveProperty(["..foo/sample/service.json"]);
+  });
+
+  it.each(["../sample", "a/../../sample"])("rejects a path outside the project: %s", (path) => {
+    const root = createTempProject();
+    const result = runFlisk(["resource", "sample", "--path", path, "--yes", "--json"], {
+      cwd: root,
+    });
+    expect(result.status).toBe(1);
+    expect(parseEnvelope(result.stdout).errors[0]?.code).toBe("INVALID_PATH");
+  });
+
   it.each([
     ["backend", []],
     ["Express backend", ["--framework", "express"]],

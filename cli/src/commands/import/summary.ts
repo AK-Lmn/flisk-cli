@@ -259,7 +259,6 @@ export function importCoverageSummary(
   if (finding) coverage.approximated.unshift(finding);
   coverage.dropped.push(...portRangeFindings(options.dir, files, options.readFile));
   coverage.dropped.push(...envFileFindings(options.dir, files, options.readFile));
-  coverage.byDesign.push(...restartPolicyFindings(options.dir, files, options.readFile));
   coverage.approximated.push(...dependsOnConditionFindings(options.dir, files, options.readFile));
   const buildTargetAndArgs = buildTargetAndArgsFindings(options.dir, files, options.readFile);
   const envFindings = envInterpolationFindings(options.dir, files, options.readFile);
@@ -308,12 +307,19 @@ export function portRangeFindings(
 
 const SERVICES_KEY = /^services\s*:/;
 const SERVICE_KEY = /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*:/;
-const RESTART_FIELD = /^\s*restart\s*:\s*(.*)$/;
-const UNTRANSLATED_CONTAINER_KEYS = ["read_only", "security_opt", "shm_size", "tmpfs"] as const;
+const UNTRANSLATED_CONTAINER_KEYS = [
+  "extra_hosts",
+  "init",
+  "read_only",
+  "security_opt",
+  "shm_size",
+  "stop_grace_period",
+  "tmpfs",
+] as const;
 
 /**
- * Reports Compose container-hardening keys (`shm_size`, `read_only`, `tmpfs`, `security_opt`)
- * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629).
+ * Reports Compose container/runtime keys (`extra_hosts`, `init`, `shm_size`, `stop_grace_period`, `read_only`, `tmpfs`, `security_opt`)
+ * when `flisk-import` neither translated nor listed them in `keys not translated:` (#629, #637).
  */
 export function untranslatedContainerKeyFindings(
   dir: string,
@@ -871,76 +877,6 @@ export function buildCacheFromFindings(
       if (seen.has(label)) continue;
       seen.add(label);
       findings.push({ label, anchor: "cov-build-cache-from" });
-    }
-  }
-  return findings;
-}
-
-/**
- * The explicit `restart:` values of each service in a Compose file, read from the file itself.
- * The importer's plan only notes services whose restart is absent, so an explicit `on-failure`
- * or `"no"` would otherwise go unreported.
- */
-export function composeRestartPolicies(composeText: string): { service: string; value: string }[] {
-  const policies: { service: string; value: string }[] = [];
-  let inServices = false;
-  let serviceIndent = -1;
-  let fieldIndent = -1;
-  let service = "";
-  for (const rawLine of composeText.split("\n")) {
-    const line = stripYamlComment(rawLine).trimEnd();
-    if (!line.trim()) continue;
-    const indent = line.length - line.trimStart().length;
-    if (indent === 0) {
-      inServices = SERVICES_KEY.test(line);
-      serviceIndent = -1;
-      fieldIndent = -1;
-      service = "";
-      continue;
-    }
-    if (!inServices) continue;
-    if (serviceIndent === -1) serviceIndent = indent;
-    if (indent === serviceIndent) {
-      const key = SERVICE_KEY.exec(line);
-      service = key ? (key[1] ?? key[2] ?? key[3] ?? "") : "";
-      fieldIndent = -1;
-      continue;
-    }
-    if (!service) continue;
-    if (fieldIndent === -1) fieldIndent = indent;
-    if (indent !== fieldIndent) continue;
-    const field = RESTART_FIELD.exec(line);
-    if (!field) continue;
-    const raw = field[1].trim();
-    const quoted = /^(["'])(.*)\1$/.exec(raw);
-    const value = quoted ? quoted[2] : raw;
-    if (value) policies.push({ service, value });
-  }
-  return policies;
-}
-
-/**
- * The explicit `restart:` values a Compose file sets (the absent case keeps its existing `restart
- * not set` note from the plan), each as a by-design finding with the cov-no-restart anchor.
- */
-export function restartPolicyFindings(
-  dir: string,
-  files: string[],
-  readFile: (path: string) => string | null = (path) =>
-    existsSync(path) ? readFileSync(path, "utf-8") : null,
-): CoverageFinding[] {
-  const findings: CoverageFinding[] = [];
-  const seen = new Set<string>();
-  for (const file of files) {
-    const text = readFile(join(dir, file));
-    if (!text) continue;
-    for (const { service, value } of composeRestartPolicies(text)) {
-      const label =
-        `restart "${value}" for ${service} is not carried over; ` +
-        "Flisk restarts services unless-stopped";
-      if (seen.has(label)) continue;
-      seen.add(label);
-      findings.push({ label, anchor: "cov-no-restart" });
     }
   }
   return findings;

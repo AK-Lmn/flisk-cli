@@ -18,6 +18,7 @@ import {
 } from "../generator/template-engine.js";
 import type {
   DiscoveredResource,
+  DiscoveryProblem,
   HostPortPlan,
   LocalOverride,
   MachineError,
@@ -148,6 +149,7 @@ import {
   discoverResourcesWithProblems,
   discoverStacks,
   getResourcesForStack,
+  skippedServiceFiles,
   stackExists,
   warnAboutSkippedFiles,
 } from "../utils/services.js";
@@ -579,6 +581,23 @@ export interface NativeUpSelection {
   overrides: LocalOverride[];
 }
 
+function failInvalidDiscoveredServices(
+  fail: UpRun["fail"],
+  projectRoot: string,
+  problems: DiscoveryProblem[],
+): never {
+  warnAboutSkippedFiles(problems);
+  return fail(
+    "INVALID_SERVICE_CONFIG",
+    problems
+      .map((problem) => `Invalid service.json at ${problem.path}: ${problem.reason}`)
+      .join("\n"),
+    ["Fix that service.json", "Check every service.json with: flisk config verify"],
+    1,
+    skippedServiceFiles(problems, projectRoot),
+  );
+}
+
 /**
  * Decides whether `flisk up` runs the selection as local processes (#2229). Returns null for today's Docker + Tilt path, which
  * a project without any `command` service always takes. Outside a project, a directory whose services all declare `command`
@@ -589,7 +608,7 @@ export interface NativeUpSelection {
 export function selectNativeRun(
   stackName: string | undefined,
   only: string[] | undefined,
-  fail: (code: string, message: string, suggestions?: string[], exitCode?: number) => never,
+  fail: UpRun["fail"],
   cwd: string = process.cwd(),
 ): NativeUpSelection | null {
   const foundRoot = findProjectRoot(cwd);
@@ -609,12 +628,7 @@ export function selectNativeRun(
   if (!committed.some(isNativeService)) return null;
   if (!foundRoot && !isNativeProject(committed)) return null;
   if (discovered.problems.length > 0) {
-    fail(
-      "INVALID_SERVICE_CONFIG",
-      discovered.problems
-        .map((problem) => `Invalid service.json at ${problem.path}: ${problem.reason}`)
-        .join("\n"),
-    );
+    failInvalidDiscoveredServices(fail, projectRoot, discovered.problems);
   }
 
   let requested = committed;
@@ -1131,7 +1145,13 @@ export interface UpRun {
   /** Warn-level disk lines held back until selection validates the stack, so a usage error prints first (#97). */
   pendingDiskWarning?: string[];
   /** The one refusal path: emit the error's machine form, print it and exit. */
-  fail(code: string, message: string, suggestions?: string[], exitCode?: number): never;
+  fail(
+    code: string,
+    message: string,
+    suggestions?: string[],
+    exitCode?: number,
+    failureData?: Record<string, unknown>,
+  ): never;
   /** `fail` for a FliskError: emit its machine form, then display it and exit with its own code. */
   failError(error: FliskError): never;
   /** The disk guard as configured for this run; a dry run skips it. */
@@ -1244,8 +1264,8 @@ export function createUpRun(stackName: string | undefined, options: UpOptions): 
     projectWarnings: [],
     diskWarning: undefined,
     didFinish: false,
-    fail(code, message, suggestions = [], exitCode = 1) {
-      run.emit?.({ ok: false }, [upError(code, message, suggestions)]);
+    fail(code, message, suggestions = [], exitCode = 1, failureData) {
+      run.emit?.({ ok: false, ...failureData }, [upError(code, message, suggestions)]);
       return showErrorAndExit(message, exitCode, suggestions);
     },
     failError(error) {
@@ -1788,11 +1808,16 @@ function containerProjectRoot(run: UpRun): void {
  * meanwhile, and a cloned-in service.json gets the gate it missed.
  */
 function containerDiscovery(run: UpRun): void {
-  const discoveredResources = discoverResourcesStrict(
+  const discovered =
     run.foundRoot && run.foundRoot === run.schemaRoot && !run.hasClonedRepos
       ? run.initialDiscovery
-      : undefined,
-  );
+      : run.foundRoot
+        ? discoverResourcesWithProblems(run.foundRoot)
+        : undefined;
+  if (run.foundRoot && discovered?.problems.length) {
+    failInvalidDiscoveredServices(run.fail, run.foundRoot, discovered.problems);
+  }
+  const discoveredResources = discoverResourcesStrict(discovered);
   run.resources = discoveredResources;
   // Services in a repository that was just cloned were not in the discovery the gate above checked.
   if (run.foundRoot && run.hasClonedRepos) {

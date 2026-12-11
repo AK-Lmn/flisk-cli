@@ -510,55 +510,47 @@ describe("flisk import --json reports the summary", () => {
   });
 });
 
-describe("import coverage summary reports explicit restart policies", () => {
-  it("names each explicit restart value by service and keeps the absent-restart note", () => {
-    const compose = [
-      "services:",
-      "  a:",
-      "    image: nginx",
-      '    restart: "on-failure"',
-      "  b:",
-      "    image: nginx",
-      '    restart: "no"',
-      "  c:",
-      "    image: nginx",
-      "    restart: always # kept",
-      "  d:",
-      "    image: nginx",
-      "",
-    ].join("\n");
+describe("import coverage summary matches preserved restart policies (#613)", () => {
+  it.each(["no", "always", "unless-stopped", "on-failure", "on-failure:3"])(
+    "does not report a preserved %s policy as dropped, while keeping missing-policy diagnostics",
+    (policy) => {
+      const compose = `services:
+  api:
+    image: nginx
+    restart: ${JSON.stringify(policy)}
+  defaulted:
+    image: nginx
+`;
+      const missingPolicy =
+        "restart not set for defaulted: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot";
+      const plan = [
+        "Read only: docker-compose.yml. Lines below are the plan.",
+        "Skipped / not fully imported:",
+        `  docker-compose.yml [compose]: ${missingPolicy}`,
+        "",
+      ].join("\n");
+      const coverage = importCoverageSummary(plan, { dir: ".", readFile: () => compose });
+      expect(coverage.byDesign).toEqual([{ label: missingPolicy, anchor: "cov-no-restart" }]);
+      expect(coverage.dropped).toEqual([]);
+      expect(formatCoverageBlock(coverage)).not.toContain("api");
+    },
+  );
+
+  it("keeps a real unsupported-policy note reported by the importer", () => {
     const plan = [
       "Read only: docker-compose.yml. Lines below are the plan.",
-      "Plan for . (stack app):",
-      "  d   compose   services/app/d/service.json",
-      "Skipped / not fully imported:",
-      "  docker-compose.yml [compose]: restart not set for d: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot",
+      "  api  (service)",
+      '    note: restart "no" is not carried over',
       "",
     ].join("\n");
     const coverage = importCoverageSummary(plan, {
       dir: ".",
-      readFile: () => compose,
+      readFile: () => 'services:\n  api:\n    image: nginx\n    restart: "no"\n',
     });
-    expect(coverage.byDesign).toEqual([
-      {
-        label:
-          "restart not set for d: Flisk restarts it (unless-stopped), where Compose would not restart it after a crash or a reboot",
-        anchor: "cov-no-restart",
-      },
-      {
-        label:
-          'restart "on-failure" for a is not carried over; Flisk restarts services unless-stopped',
-        anchor: "cov-no-restart",
-      },
-      {
-        label: 'restart "no" for b is not carried over; Flisk restarts services unless-stopped',
-        anchor: "cov-no-restart",
-      },
-      {
-        label: 'restart "always" for c is not carried over; Flisk restarts services unless-stopped',
-        anchor: "cov-no-restart",
-      },
+    expect(coverage.dropped).toEqual([
+      { label: 'api: restart "no" is not carried over', anchor: "compose-features" },
     ]);
+    expect(coverage.byDesign).toEqual([]);
   });
 });
 
@@ -643,10 +635,7 @@ describe("import coverage summary reports depends_on conditions (#606)", () => {
         'depends_on condition "service_completed_successfully" on migrate for api is not carried over; api waits only for migrate to start',
       anchor: "cov-depends-on-condition",
     });
-    expect(coverage.byDesign).toContainEqual({
-      label: 'restart "no" for migrate is not carried over; Flisk restarts services unless-stopped',
-      anchor: "cov-no-restart",
-    });
+    expect(coverage.byDesign).toEqual([]);
   });
 });
 
@@ -829,5 +818,30 @@ describe("import coverage summary reports service secrets and configs (#590)", (
       (p) => files[p] ?? null,
     );
     expect(missing).toEqual(["from-compose.yaml"]);
+    });
+
+  it("reports dropped extra_hosts, init, and stop_grace_period keys (#637)", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    image: nginx",
+      '    extra_hosts: ["host.docker.internal:host-gateway"]',
+      "    init: true",
+      "    stop_grace_period: 30s",
+      "",
+    ].join("\n");
+    const plan = [
+      "Read only: docker-compose.yml. Lines below are the plan.",
+      "Plan for . (stack app):",
+      "  api   compose   services/app/api/service.json",
+      "",
+    ].join("\n");
+    const coverage = importCoverageSummary(plan, {
+      dir: ".",
+      readFile: () => compose,
+    });
+    expect(coverage.dropped.map((finding) => finding.label)).toContain(
+      'service "api" keys not translated: extra_hosts, init, stop_grace_period',
+    );
   });
 });

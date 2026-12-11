@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk import` helper checks in `summary.ts` now prefer `compose.yaml` and `compose.yml` over `docker-compose.yaml` and `docker-compose.yml`, matching Docker Compose v2 precedence (#599).
+
 - `flisk info` / `flisk projects` now rejects a corrupt `.flisk/project.json` with `CONFIG_INVALID` instead of silently ignoring it and reporting `configured: true` (#707).
 - `flisk status --resources` was removed from help, examples and the cheat sheet. The flag never changed the text or JSON report because `status` already reports every discovered resource; passing it now fails as an unknown option (#577).
 - `flisk import` names each service `secrets:` and `configs:` entry it does not translate in its coverage summary, as `api: secret "token" is not translated; use secrets.required in service.json and the project .env instead`, under the dropped row. Text and `--json` report the same set; the importer had printed only the unrelated `restart` note (#590).

@@ -136,7 +136,7 @@ export async function runChecks(probe, url, options = {}) {
     const get = await probe.http(url, { method: "GET", accept: null });
     add("GET is refused (HTTP 405)", get.status === 405, statusText(get));
     const jsonOnly = await probe.rpc("tools/list", undefined, { accept: "application/json" });
-    add("a JSON-only Accept header is served (not 406)", jsonOnly.status !== 406 && jsonOnly.status !== 0, statusText(jsonOnly));
+    add("a JSON-only Accept header is served (not 406)", jsonOnly.status >= 200 && jsonOnly.status < 300, statusText(jsonOnly));
     // 6. the icon a directory listing shows.
     if (iconUrl) {
         const icon = await probe.http(iconUrl, { method: "GET", accept: null });

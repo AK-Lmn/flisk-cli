@@ -417,6 +417,18 @@ describe("distribute kit", () => {
       fs.existsSync(path.join(root, "distribution", "helper", ".claude-plugin", "plugin.json")),
     ).toBe(true);
   });
+
+  it.each([false, true])(
+    "honors absolute (case %s) and relative --out in text",
+    async (absolute) => {
+      const root = project(fullDist);
+      const outDir = absolute ? path.join(root, "kit") : "kit";
+      const out = await runDistribute(root, ["kit", "helper", "--out", outDir]);
+      expect(out.split("\n")).toContain(`  ${path.join(outDir, "listing.md")}`);
+      expect(fs.existsSync(path.join(root, "kit", "listing.md"))).toBe(true);
+    },
+  );
+
   it("--json prints one envelope naming written files, warnings and kit existence", async () => {
     const root = project(fullDist);
     const out = await runDistribute(root, ["kit", "helper", "--json"]);

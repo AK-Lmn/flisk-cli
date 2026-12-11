@@ -6,6 +6,19 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 - `flisk logs` shows each local service's current run by default. Use `--run previous` or a run ID for earlier output (#551).
 
+- Node-language backends scaffolded by `flisk resource` now run `build`, `test`, and `lint` through either Bun or npm. Build and lint check JavaScript syntax without starting the server (#588).
+
+- `flisk distribute kit` prints absolute file paths in text output when given an absolute `--out`, including when it points inside the project (#540).
+
+- `flisk mcp check` now fails "a JSON-only Accept header is served" for any answer that is not 2xx. A 404 or 500 used to pass it, so an endpoint that serves nothing was reported with one passing check (#534).
+## 1.4.84 (2026-12-11)
+- `flisk import` no longer claims that explicit Compose restart policies were dropped when the pinned importer preserves them in `service.json`. Text and JSON coverage still report the different default when Compose sets no restart policy, and retain actual unsupported-feature notes from the importer (related to #613).
+
+- `flisk import` coverage summary now reports dropped `extra_hosts`, `init`, and `stop_grace_period` Compose keys when `flisk-import` omits them (#637).
+
+- `flisk status --strict` now exits 1 and names the stopped services (for example `1 service not ready: api`) when any discovered service is stopped while another is ready, instead of exiting 0; it already exited 1 when nothing was running (#601).
+
+- `flisk resource <name> --type database --framework postgres` in a local-process project now refuses like `flisk tool add postgresql` does (`PostgreSQL cannot be added to this local-process project...`, exit 1, nothing written, dry run included) instead of writing an image-less `service.json` that made `flisk up` fail with a message about Docker (#549).
 - `flisk info` / `flisk projects` now rejects a corrupt `.flisk/project.json` with `CONFIG_INVALID` instead of silently ignoring it and reporting `configured: true` (#707).
 - `flisk status --resources` was removed from help, examples and the cheat sheet. The flag never changed the text or JSON report because `status` already reports every discovered resource; passing it now fails as an unknown option (#577).
 - `flisk import` names each service `secrets:` and `configs:` entry it does not translate in its coverage summary, as `api: secret "token" is not translated; use secrets.required in service.json and the project .env instead`, under the dropped row. Text and `--json` report the same set; the importer had printed only the unrelated `restart` note (#590).

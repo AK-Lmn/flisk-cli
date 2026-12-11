@@ -21,6 +21,8 @@ export interface FakeMcpServerOptions {
   badJsonStatus?: number;
   /** Answer 406 to a client that accepts only application/json. */
   isJsonOnlyRejected?: boolean;
+  /** Answer this status, with no body, to a client that accepts only application/json. */
+  jsonOnlyStatus?: number;
   /** Serve a real PNG at icon-512.png beside the endpoint. Default true. */
   hasIcon?: boolean;
   /** Reset the connection of this many requests before answering normally, to exercise the retries. */
@@ -191,8 +193,11 @@ export async function startFakeMcpServer(
     }
     record.rpcMethod = String(message.method);
     record.params = (message.params ?? {}) as Record<string, unknown>;
-    if (options.isJsonOnlyRejected && !record.accept.includes("text/event-stream")) {
-      res.writeHead(406);
+    if (
+      (options.isJsonOnlyRejected || options.jsonOnlyStatus !== undefined) &&
+      !record.accept.includes("text/event-stream")
+    ) {
+      res.writeHead(options.jsonOnlyStatus ?? 406);
       res.end();
       return;
     }

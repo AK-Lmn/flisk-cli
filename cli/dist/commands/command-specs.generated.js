@@ -498,7 +498,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--run <run>",
-                description: "Only one run of each local-process service: current, previous, or a run id",
+                description: "Run of each local-process service: current (default), previous, or a run id",
             },
             {
                 flags: "--unhealthy",

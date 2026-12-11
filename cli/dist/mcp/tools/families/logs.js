@@ -89,7 +89,7 @@ export const logsArgs = argSpec(["logs"], [
             }
             return value;
         },
-        description: "Only one run of each local-process service: current, previous, or a numeric run id. Not available for Docker services.",
+        description: "Run of each local-process service: current (default), previous, or a numeric run id. Not available for Docker services.",
     }),
 ]);
 /** `flisk logs --json` with the table's filters, emitted in spec row order. */

@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk logs` shows each local service's current run by default. Use `--run previous` or a run ID for earlier output (#551).
+
 - Node-language backends scaffolded by `flisk resource` now run `build`, `test`, and `lint` through either Bun or npm. Build and lint check JavaScript syntax without starting the server (#588).
 
 - `flisk distribute kit` prints absolute file paths in text output when given an absolute `--out`, including when it points inside the project (#540).

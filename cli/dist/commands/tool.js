@@ -18,7 +18,7 @@ import { byCodeUnit } from "../utils/compare.js";
 import { errorFactories, FliskError, runCommand, UnknownToolError } from "../utils/errors.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { createMachineEnvelope } from "../utils/machine-output.js";
-import { isNativeProject } from "../utils/native-service.js";
+import { isNativeProject, sharedPostgresRefusal as sharedPostgresRefusalFor, } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { readProjectNameOrUndefined } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
@@ -135,18 +135,8 @@ function readProject() {
         resources,
     };
 }
-/**
- * The shared Postgres is a Flisk-managed service with no ready-made image: it cannot join a local-process run, and
- * `flisk up` refuses to mix it with the services that declare `command`. Refuse here, before `flisk resource` writes
- * anything or prints next steps that would fail. The other database tools use pinned images and keep their behaviour.
- */
 function sharedPostgresRefusal(tool, name, view) {
-    const project = view.name ? ` "${view.name}"` : "";
-    return new FliskError(`${tool.title} cannot be added to this local-process project: the shared Postgres has no ready-made image, so \`flisk up\` would refuse to mix it with the services that run locally. Nothing was written.`, [
-        "Use a database with a ready-made image instead: flisk tool add mysql --yes (or flisk tool add mongodb --yes).",
-        `To switch project${project} to Docker, remove \`command\` from each service.json, or create it again with: flisk create ${view.name ?? "my-app"} --runtime docker --yes`,
-        `Then run: flisk tool add ${tool.id} ${name}`,
-    ]);
+    return sharedPostgresRefusalFor(tool.title, tool.id, name, view.name);
 }
 /** True for the one database tool whose resource has no image: `--type database --framework postgres`. */
 export function needsDockerForLocalProject(tool) {

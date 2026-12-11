@@ -702,7 +702,7 @@ flisk eject --help
 flisk import --help
 ```
 
-To bring an existing Compose repo in, `flisk import` runs [flisk-import](https://github.com/flisk-sh/flisk-import) on the root `docker-compose.yml` (it needs `npx`). Flags `--dry-run`, `--yes` and `--force` go straight to it.
+To bring an existing Compose repo in, `flisk import` runs [flisk-import](https://github.com/flisk-sh/flisk-import) on the root `docker-compose.yml` (it needs `npx`). Flags `--dry-run`, `--yes` and `--force` go straight to it. The coverage summary reports importer warnings, including the different restart default when Compose omits a policy. Explicit restart policies preserved in `service.json` are not reported as dropped.
 
 ---
 

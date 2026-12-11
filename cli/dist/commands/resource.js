@@ -24,11 +24,11 @@ import { CATCH_ALL_BASE_PATH, frontendRoute, frontendRouteOfConfig, frontendsOnR
 import { createInfraServiceJson, defaultFrameworkOfType, frameworksOfType, INFRA_PRESETS, infraFrameworkFor, isInfraFramework, isInfraResourceType, isPresetResourceType, replacementForRemovedType, } from "../utils/infra-presets.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { isPortListening } from "../utils/native-runtime.js";
-import { isNativeProject } from "../utils/native-service.js";
+import { isNativeProject, sharedPostgresRefusal } from "../utils/native-service.js";
 import { generateNpmLockfile, LOCKFILE_COMMAND } from "../utils/npm-lockfile.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
-import { readProjectJson } from "../utils/project-reader.js";
+import { readProjectJson, readProjectNameOrUndefined } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { promptSelect, promptText } from "../utils/prompt.js";
 import { getDefaultFeaturesForResourceType, RESOURCE_COMMAND_FEATURES, } from "../utils/resource-features.js";
@@ -1980,6 +1980,11 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
             return report("registered");
         }
         if (isDatabase) {
+            // The shared Postgres has no image, so a local-process project cannot run it: refuse as
+            // `flisk tool add postgresql` does, before the preview or any write (#549).
+            if (isNativeProject(allResources)) {
+                throw sharedPostgresRefusal("PostgreSQL", "postgresql", resourceName, readProjectNameOrUndefined(projectRoot) ?? basename(projectRoot));
+            }
             if (!options.dryRun)
                 console.log(chalk.blue("\n📁 Creating database resource..."));
             plan.directory(fullPath);

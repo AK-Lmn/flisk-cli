@@ -99,7 +99,7 @@ export const logsArgs = argSpec(
         return value;
       },
       description:
-        "Only one run of each local-process service: current, previous, or a numeric run id. Not available for Docker services.",
+        "Run of each local-process service: current (default), previous, or a numeric run id. Not available for Docker services.",
     }),
   ],
 );

@@ -51,6 +51,8 @@ export async function runResourcesList(options) {
         }
         readProjectJson(projectRoot, { rejectInvalid: true });
         const discovery = createDiscoveryContext();
+        if (discovery.problems.length > 0)
+            process.exitCode = 1;
         if (typeof options.stack === "string" && !stackExists(options.stack, discovery.resources)) {
             const error = errorFactories.stackNotFound(options.stack, discovery.stackNames);
             if (options.json)

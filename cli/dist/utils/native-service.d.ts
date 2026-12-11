@@ -1,4 +1,5 @@
 import type { DiscoveredResource } from "../types/index.js";
+import { FliskError } from "./errors.js";
 /** What a project's selected services need from the machine to run. */
 export type RuntimeMode = "native" | "container";
 /** True when the manifest declares a non-empty top-level `command`. */
@@ -69,3 +70,10 @@ export declare function isNativeProject(resources: readonly DiscoveredResource[]
 export declare function isLocalRuntime(resources: readonly DiscoveredResource[]): boolean;
 /** The program a shell command runs first (`node` for `PORT=1 node server.js`), or null when it cannot be told. */
 export declare function commandProgram(command: string): string | null;
+/**
+ * The refusal for the shared Postgres in a local-process project. It has no ready-made image, so it cannot join a
+ * local run, and `flisk up` refuses to mix it with the services that declare `command`. `flisk tool add postgresql` and
+ * `flisk resource --type database --framework postgres` both refuse with it, before anything is written or printed as a
+ * next step that would fail. `toolId` and `name` build the command to run again once the project runs in Docker.
+ */
+export declare function sharedPostgresRefusal(title: string, toolId: string, name: string, projectName: string | undefined): FliskError;

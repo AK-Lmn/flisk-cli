@@ -174,6 +174,8 @@ export async function statusAction(options, command) {
         // Reject a damaged project manifest before displaying status based on fallback settings.
         readProjectJson(projectRoot, { rejectInvalid: true });
         const all = createDiscoveryContext();
+        if (all.problems.length > 0)
+            process.exitCode = 1;
         const stack = options.stack;
         const stacks = stack ? all.stacks.filter((entry) => entry.name === stack) : all.stacks;
         if (stack && !stacks.length) {

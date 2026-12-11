@@ -49,7 +49,7 @@ The *Linux amd64 CI* column marks repositories also run on Linux amd64 CI (`nigh
 | `healthcheck.start_period` | `healthCheck.startPeriod` | 1.4.27 | yes | Lychee, EDDI | covered |
 | `healthcheck: disable` | `healthCheck: false` | 1.4.0 (`healthCheck: false`) | yes | pl_mail | covered |
 | `depends_on` with conditions | `dependsOn` objects | main (unreleased) | yes | nosia, EDDI, wger | tested: condition-aware startup orchestration (service_started, service_healthy, service_completed_successfully); not yet run on nosia, EDDI or wger |
-| `restart: on-failure:N` | `restart` | 1.4.27 | yes | nosia | covered |
+| `restart: "no"`, `always`, `unless-stopped`, `on-failure`, `on-failure:N` | `restart` | 1.4.27 | yes | nosia | covered by the pinned importer; explicit policies are not reported as dropped (#613) |
 | <a id="cov-no-restart"></a>no `restart` set | none (Flisk restarts after a crash or reboot) | n/a | yes | pl_mail, EDDI | by design: Compose would not restart |
 | `cap_add`, `cap_drop`, `read_only`, `user`, `security_opt`, `shm_size`, `init` | `container` | 1.4.24 | yes | tubehaus, Lychee | covered |
 | `tmpfs`, `env_file` | `container.tmpfs`, `envFile` | 1.4.27 | yes | Lychee | covered |

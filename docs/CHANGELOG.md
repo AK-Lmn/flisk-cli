@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk import` no longer claims that explicit Compose restart policies were dropped when the pinned importer preserves them in `service.json`. Text and JSON coverage still report the different default when Compose sets no restart policy, and retain actual unsupported-feature notes from the importer (related to #613).
+
 - `flisk import` coverage summary now reports dropped `extra_hosts`, `init`, and `stop_grace_period` Compose keys when `flisk-import` omits them (#637).
 
 - `flisk status --strict` now exits 1 and names the stopped services (for example `1 service not ready: api`) when any discovered service is stopped while another is ready, instead of exiting 0; it already exited 1 when nothing was running (#601).

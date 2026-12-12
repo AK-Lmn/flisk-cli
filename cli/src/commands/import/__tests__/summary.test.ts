@@ -818,7 +818,7 @@ describe("import coverage summary reports service secrets and configs (#590)", (
       (p) => files[p] ?? null,
     );
     expect(missing).toEqual(["from-compose.yaml"]);
-    });
+  });
 
   it("reports dropped extra_hosts, init, and stop_grace_period keys (#637)", () => {
     const compose = [

@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Host-port planning identifies a project's Docker containers by their Compose working directory, so projects with similar names cannot claim each other's ports (#817).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).

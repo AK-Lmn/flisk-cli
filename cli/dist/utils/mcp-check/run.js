@@ -55,7 +55,7 @@ export async function runChecks(probe, url, options = {}) {
         checks.push({ check: redact(check), didPass, detail: clip(redact(detail)) });
     };
     const skip = (check, detail) => {
-        checks.push({ check, didPass: true, isSkipped: true, detail });
+        checks.push({ check: redact(check), didPass: true, isSkipped: true, detail: clip(redact(detail)) });
     };
     const iconUrl = options.icon === false ? null : iconUrlFor(url);
     // 1. initialize: a server name and a tools capability.
@@ -104,7 +104,21 @@ export async function runChecks(probe, url, options = {}) {
             const content = asArray(result.content);
             const text = String(asObject(content[0]).text ?? "");
             const rpcError = call.message?.error;
-            add(`tools/call ${toolNames[index]}`, call.status === 200 && !rpcError && result.isError !== true && content.length > 0, `${statusText(call)}, arguments ${JSON.stringify(args)}, ${rpcError ? `error ${JSON.stringify(rpcError)}` : `isError ${String(result.isError ?? false)}, text ${text}`}`);
+            const passed = call.status === 200 && !rpcError && result.isError !== true && content.length > 0;
+            // A tool with required properties gets generated sample values, and a server may reject them
+            // (an address check, a licence key). That is the sample's fault, not the server's: name the
+            // sample and skip the call, so the report and the exit code still describe real server
+            // defects. A tool with no required arguments keeps failing on any error (#533).
+            const sampleRejected = !passed &&
+                call.status === 200 &&
+                Object.keys(args).length > 0 &&
+                (rpcError ? asObject(rpcError).code === -32602 : result.isError === true);
+            if (sampleRejected) {
+                skip(`tools/call ${toolNames[index]}`, `needs arguments: the generated sample ${JSON.stringify(args)} was rejected (${text || JSON.stringify(rpcError)}). Pass a valid value for ${Object.keys(args).join(", ")}.`);
+            }
+            else {
+                add(`tools/call ${toolNames[index]}`, passed, `${statusText(call)}, arguments ${JSON.stringify(args)}, ${rpcError ? `error ${JSON.stringify(rpcError)}` : `isError ${String(result.isError ?? false)}, text ${text}`}`);
+            }
         }
     }
     // 4. prompts/list and one prompts/get per prompt. With no prompts capability, an empty list or an error is right.

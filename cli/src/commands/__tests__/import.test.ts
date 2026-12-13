@@ -17,6 +17,7 @@ vi.mock("../../utils/discovery-context.js", async (importOriginal) => ({
   clearDiscoveryCache: (...args: unknown[]) => mocks.clearDiscoveryCache(...args),
 }));
 
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -44,6 +45,7 @@ import {
   missingBuildContextFindings,
   nonInteractiveRefusal,
   parseSemver,
+  qualifyImportLine,
   RECOMMENDED_CORE_VERSION,
   runImport,
   runImportCaptured,
@@ -1169,5 +1171,64 @@ describe("flisk import names the folder it writes into (#538)", () => {
       process.chdir(originalCwd);
       process.exitCode = previousExitCode;
     }
+  });
+
+  it("qualifies the paths the importer reports with the folder it wrote into", () => {
+    const target = path.resolve("/tmp/proj", "imp");
+    expect(qualifyImportLine("    write:     services/api/service.json  [create]", target)).toBe(
+      `    write:     ${path.join(target, "services/api/service.json")}  [create]`,
+    );
+    expect(qualifyImportLine("  wrote services/api/service.json", target)).toBe(
+      `  wrote ${path.join(target, "services/api/service.json")}`,
+    );
+    expect(qualifyImportLine("  api   create  services/api/service.json", target)).toBe(
+      `  api   create  ${path.join(target, "services/api/service.json")}`,
+    );
+    expect(qualifyImportLine("Read only: docker-compose.yml.", target)).toBe(
+      "Read only: docker-compose.yml.",
+    );
+    expect(qualifyImportLine("  wrote services/api/service.json", null)).toBe(
+      "  wrote services/api/service.json",
+    );
+  });
+
+  it("writes into the target project, not the open one, and reports paths inside the target", async () => {
+    const root = createTempDir();
+    const open = path.join(root, "open");
+    const sibling = path.join(root, "sibling");
+    fs.mkdirSync(open);
+    fs.mkdirSync(sibling);
+    const written = "services/api/service.json";
+    // A stand-in importer: like the real one it writes under the folder it is given and prints paths relative to it.
+    const spawnFn = ((_command: string, args: string[]) => {
+      const dir = path.resolve(args.find((arg) => arg === sibling || arg === open) ?? ".");
+      fs.mkdirSync(path.join(dir, "services/api"), { recursive: true });
+      fs.writeFileSync(path.join(dir, written), "{}\n");
+      const stdout = new EventEmitter();
+      const child = Object.assign(new EventEmitter(), { stdout });
+      queueMicrotask(() => {
+        stdout.emit("data", Buffer.from(`  wrote ${written}\n`));
+        child.emit("close", 0);
+      });
+      return child;
+    }) as never;
+    const printed: string[] = [];
+    const out = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      printed.push(String(chunk));
+      return true;
+    });
+    const originalCwd = process.cwd();
+    process.chdir(open);
+    try {
+      expect(await runImport([sibling, "--yes"], spawnFn)).toBe(0);
+    } finally {
+      process.chdir(originalCwd);
+      out.mockRestore();
+    }
+    expect(fs.existsSync(path.join(sibling, written))).toBe(true);
+    expect(fs.existsSync(path.join(open, "services"))).toBe(false);
+    const reported = printed.join("");
+    expect(reported).toContain(`wrote ${path.join(fs.realpathSync(sibling), written)}`);
+    expect(reported).not.toMatch(/wrote services\//);
   });
 });

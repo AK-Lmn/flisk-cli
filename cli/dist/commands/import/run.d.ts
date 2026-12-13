@@ -21,6 +21,12 @@ export declare function importTargetNotice(dir: string, options?: {
     openProjectRoot?: string | null;
 }): string | null;
 /**
+ * Qualifies a path the importer prints with the folder it wrote into (#538). The importer reports paths relative to that
+ * folder, so with a target that is not the current folder `services/api/service.json` reads as a file of the open project.
+ * Display only: the parsers read the importer's own output.
+ */
+export declare function qualifyImportLine(line: string, target: string | null): string;
+/**
  * Runs flisk-import with the caller's terminal and resolves to its exit code. stdout is piped and
  * passed through, so the coverage summary can be printed after the importer's own output.
  */

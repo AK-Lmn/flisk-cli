@@ -87,6 +87,31 @@ export function importTargetNotice(
   return `-> Import target: ${target}`;
 }
 
+// A path the importer reports, relative to the folder it writes into: `write:     services/x/service.json  [create]`,
+// `  wrote services/x/service.json` and the `  x   create  services/x/service.json` table row.
+const REPORTED_PATH =
+  /^(\s*(?:write:\s+|wrote\s+|\S+\s+(?:create|update|skip|unchanged|overwrite)\s+))((?:\.flisk|services)\/\S*)/;
+
+/**
+ * Qualifies a path the importer prints with the folder it wrote into (#538). The importer reports paths relative to that
+ * folder, so with a target that is not the current folder `services/api/service.json` reads as a file of the open project.
+ * Display only: the parsers read the importer's own output.
+ */
+export function qualifyImportLine(line: string, target: string | null): string {
+  if (!target) return line;
+  const match = REPORTED_PATH.exec(line);
+  if (!match) return line;
+  return `${match[1]}${path.join(target, match[2])}${line.slice(match[0].length)}`;
+}
+
+/** The absolute folder an import writes into when it is not the current folder, else null. */
+function qualifyingTarget(args: string[]): string | null {
+  const dir = importDirArg(args);
+  if (!dir) return null;
+  const target = path.resolve(dir);
+  return target === path.resolve(process.cwd()) ? null : target;
+}
+
 /**
  * The summary of what an import dropped, approximated or skipped by design (#3108), printed as
  * one block when there is anything to say. The importer prints these as plan notes; the summary
@@ -121,9 +146,17 @@ export function runImport(
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
     });
     let stdout = "";
+    const target = qualifyingTarget(args);
+    let pendingLine = "";
     child.stdout?.on("data", (chunk: Buffer) => {
       stdout += chunk.toString();
-      process.stdout.write(chunk);
+      if (!target) {
+        process.stdout.write(chunk);
+        return;
+      }
+      const lines = (pendingLine + chunk.toString()).split("\n");
+      pendingLine = lines.pop() ?? "";
+      for (const line of lines) process.stdout.write(`${qualifyImportLine(line, target)}\n`);
     });
     child.on("error", (err) => {
       console.error(packageRunnerError("flisk import", err.message));
@@ -131,6 +164,7 @@ export function runImport(
       resolve(127);
     });
     child.on("close", (code) => {
+      if (pendingLine) process.stdout.write(qualifyImportLine(pendingLine, target));
       discardImportEnvFile(envFile);
       if (code === 0) {
         printCoverageBlock(args, stdout);

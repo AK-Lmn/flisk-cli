@@ -54,6 +54,7 @@ export {
   importTargetNotice,
   installImportAgentSkills,
   nonInteractiveRefusal,
+  qualifyImportLine,
   resolveImportOptions,
   runImport,
   runImportCaptured,

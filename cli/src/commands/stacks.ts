@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
 import { Command } from "commander";
+import type { DiscoveryContext } from "../types/index.js";
 import { routeUsageErrorsToJson } from "../utils/command-helpers.js";
 import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { errorFactories, FliskError, runCommand } from "../utils/errors.js";
@@ -35,14 +36,16 @@ export interface StacksEnvelopeOptions {
 export function stacksEnvelope(
   projectRoot: string,
   options: StacksEnvelopeOptions = {},
+  context?: DiscoveryContext,
 ): MachineEnvelope<Record<string, unknown>> {
   readProjectJson(projectRoot, { rejectInvalid: true });
-  const { resources, problems } = discoverResourcesWithProblems(projectRoot);
+  // The command passes the discovery it already made; the MCP tool has none.
+  const { resources, problems } = context ?? discoverResourcesWithProblems(projectRoot);
   const stackName = options.stack;
   if (stackName !== undefined && (stackName === "" || !stackExists(stackName, resources))) {
     throw errorFactories.stackNotFound(stackName, discoverStackNames(projectRoot, resources));
   }
-  const discovered = discoverStacks(resources);
+  const discovered = context?.stacks ?? discoverStacks(resources);
   const visibleStacks =
     stackName !== undefined ? discovered.filter((stack) => stack.name === stackName) : discovered;
   return createMachineEnvelope({
@@ -113,11 +116,11 @@ export const stacksCommand = addProjectOption(
         if (!projectRoot) writeMachineError(errorFactories.notInProject());
         console.log(
           JSON.stringify(
-            stacksEnvelope(projectRoot, {
-              stack: stackName,
-              verbose,
-              services: options.services === true,
-            }),
+            stacksEnvelope(
+              projectRoot,
+              { stack: stackName, verbose, services: options.services === true },
+              discovery,
+            ),
           ),
         );
         return;

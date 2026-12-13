@@ -15,14 +15,15 @@ import { discoverResourcesWithProblems, discoverStackNames, discoverStacks, skip
  * The `flisk stacks --json` envelope. The command and the MCP `stack_list` tool both call it, so the tool answers
  * in-process with exactly the bytes the CLI prints (#887).
  */
-export function stacksEnvelope(projectRoot, options = {}) {
+export function stacksEnvelope(projectRoot, options = {}, context) {
     readProjectJson(projectRoot, { rejectInvalid: true });
-    const { resources, problems } = discoverResourcesWithProblems(projectRoot);
+    // The command passes the discovery it already made; the MCP tool has none.
+    const { resources, problems } = context ?? discoverResourcesWithProblems(projectRoot);
     const stackName = options.stack;
     if (stackName !== undefined && (stackName === "" || !stackExists(stackName, resources))) {
         throw errorFactories.stackNotFound(stackName, discoverStackNames(projectRoot, resources));
     }
-    const discovered = discoverStacks(resources);
+    const discovered = context?.stacks ?? discoverStacks(resources);
     const visibleStacks = stackName !== undefined ? discovered.filter((stack) => stack.name === stackName) : discovered;
     return createMachineEnvelope({
         stacks: visibleStacks.map((stack) => ({
@@ -74,11 +75,7 @@ export const stacksCommand = addProjectOption(routeUsageErrorsToJson(new Command
         if (options.json) {
             if (!projectRoot)
                 writeMachineError(errorFactories.notInProject());
-            console.log(JSON.stringify(stacksEnvelope(projectRoot, {
-                stack: stackName,
-                verbose,
-                services: options.services === true,
-            })));
+            console.log(JSON.stringify(stacksEnvelope(projectRoot, { stack: stackName, verbose, services: options.services === true }, discovery)));
             return;
         }
         if (visibleNames.length === 0) {

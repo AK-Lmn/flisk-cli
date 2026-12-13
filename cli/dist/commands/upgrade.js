@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 import { execFileSync, execSync, } from "node:child_process";
 import { createHash } from "node:crypto";
-import { once } from "node:events";
 import { accessSync, chmodSync, constants, createWriteStream, existsSync, mkdirSync, realpathSync, renameSync, rmSync, } from "node:fs";
 import { basename, dirname, join, resolve, win32 } from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import chalk from "chalk";
 import { Command } from "commander";
@@ -276,29 +277,15 @@ export async function streamDownloadToFile(response, filePath) {
             "Or install with: npm install -g @flisk-sh/flisk",
         ]);
     const hash = createHash("sha256");
-    const out = createWriteStream(filePath);
-    const reader = response.body.getReader();
-    // A destination that cannot be opened or written fails while reader.read() may still be waiting on a slow response, so
-    // the read is raced against that failure; the error listener also keeps the stream's 'error' event from going unhandled.
-    const destinationFailed = new Promise((_, reject) => out.once("error", reject));
-    destinationFailed.catch(() => { });
-    try {
-        for (;;) {
-            const { done, value } = await Promise.race([reader.read(), destinationFailed]);
-            if (done)
-                break;
-            hash.update(value);
-            if (!out.write(value))
-                await Promise.race([once(out, "drain"), destinationFailed]);
-        }
-        out.end();
-        await Promise.race([once(out, "finish"), destinationFailed]);
-    }
-    catch (err) {
-        out.destroy();
-        await reader.cancel().catch(() => { });
-        throw err;
-    }
+    const hasher = new Transform({
+        transform(chunk, _encoding, done) {
+            hash.update(chunk);
+            done(null, chunk);
+        },
+    });
+    // pipeline carries an error of either end at any time, even while the response is slow, and settles only after the
+    // file is closed, so the caller can rename or remove it (also on Windows).
+    await pipeline(Readable.fromWeb(response.body), hasher, createWriteStream(filePath));
     return hash.digest("hex");
 }
 /**

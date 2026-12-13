@@ -326,7 +326,7 @@ export function parseChecksums(text: string): Map<string, string> {
  * is one chunk, not the whole asset, and the file is never read back to
  * hash it (#881).
  */
-async function streamDownloadToFile(response: Response, filePath: string): Promise<string> {
+export async function streamDownloadToFile(response: Response, filePath: string): Promise<string> {
   if (!response.body)
     throw new FliskError("Download failed (empty response body)", [
       "Check your network connection and run flisk upgrade again",
@@ -335,15 +335,19 @@ async function streamDownloadToFile(response: Response, filePath: string): Promi
   const hash = createHash("sha256");
   const out = createWriteStream(filePath);
   const reader = response.body.getReader();
+  // A destination that cannot be opened or written fails while reader.read() may still be waiting on a slow response, so
+  // the read is raced against that failure; the error listener also keeps the stream's 'error' event from going unhandled.
+  const destinationFailed = new Promise<never>((_, reject) => out.once("error", reject));
+  destinationFailed.catch(() => {});
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), destinationFailed]);
       if (done) break;
       hash.update(value);
-      if (!out.write(value)) await once(out, "drain");
+      if (!out.write(value)) await Promise.race([once(out, "drain"), destinationFailed]);
     }
     out.end();
-    await once(out, "finish");
+    await Promise.race([once(out, "finish"), destinationFailed]);
   } catch (err) {
     out.destroy();
     await reader.cancel().catch(() => {});

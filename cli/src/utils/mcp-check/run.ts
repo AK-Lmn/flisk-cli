@@ -14,6 +14,13 @@ import { McpProbe } from "./transport.js";
 import type { McpCheckOptions, McpCheckReport, McpCheckResult, McpTransport } from "./types.js";
 
 const MAX_DETAIL = 400;
+
+/**
+ * An `isError` result counts as a rejected generated sample only when its text blames the input. Any other error text
+ * ("database unavailable") is an execution failure of the server and stays a failure (#533).
+ */
+const SAMPLE_REJECTION =
+  /\b(?:invalid|malformed|unsupported|rejected|refused|not (?:a )?valid|must (?:be|start|match|contain)|not .{0,40}\baccept\w*|expected|required)\b/i;
 /** Per-request limit when `timeoutMs` is not given. A server that hangs fails the check after this long (#888). */
 export const DEFAULT_MCP_CHECK_TIMEOUT_MS = 10_000;
 const SECRET_QUERY_NAME =
@@ -78,7 +85,12 @@ export async function runChecks(
     checks.push({ check: redact(check), didPass, detail: clip(redact(detail)) });
   };
   const skip = (check: string, detail: string): void => {
-    checks.push({ check: redact(check), didPass: true, isSkipped: true, detail: clip(redact(detail)) });
+    checks.push({
+      check: redact(check),
+      didPass: true,
+      isSkipped: true,
+      detail: clip(redact(detail)),
+    });
   };
   const iconUrl = options.icon === false ? null : iconUrlFor(url);
 
@@ -151,7 +163,9 @@ export async function runChecks(
         !passed &&
         call.status === 200 &&
         Object.keys(args).length > 0 &&
-        (rpcError ? asObject(rpcError).code === -32602 : result.isError === true);
+        (rpcError
+          ? asObject(rpcError).code === -32602
+          : result.isError === true && SAMPLE_REJECTION.test(text));
       if (sampleRejected) {
         skip(
           `tools/call ${toolNames[index]}`,

@@ -185,6 +185,23 @@ describe("runChecks", () => {
     expect(report.failures).toBe(0);
   });
 
+  it("keeps an isError execution failure visible when the sample was valid", async () => {
+    const report = await runChecks(
+      fake(
+        siteServer(
+          ok({ isError: true, content: [{ type: "text", text: "database unavailable" }] }),
+        ),
+      ),
+      TARGET,
+      { icon: false, call: true },
+    );
+    const call = byName(report, "tools/call check_site");
+    expect(call?.isSkipped).toBeFalsy();
+    expect(call?.didPass).toBe(false);
+    expect(report.didPass).toBe(false);
+    expect(report.failures).toBe(1);
+  });
+
   it("skips a tool that refuses the sample with invalid params", async () => {
     const report = await runChecks(
       fake(siteServer(rpcError(-32602, "url: must be a reachable address"))),

@@ -187,10 +187,20 @@ export function probeUrl(url, timeoutMs) {
             // Set when this side stops reading after the sample: a body that long is not one of Traefik's short error bodies, so
             // the status alone decides. Any other early end leaves the body unknown.
             let isSampled = false;
-            const answer = () => finish({
-                status: res.statusCode,
-                body: Buffer.concat(chunks).subarray(0, BODY_SAMPLE_BYTES).toString("utf-8"),
-            });
+            const answer = () => {
+                // The headers are kept because a 404 can carry the same body from Traefik and from the service (#822).
+                const headers = {};
+                for (const [name, value] of Object.entries(res.headers)) {
+                    if (value === undefined)
+                        continue;
+                    headers[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : value;
+                }
+                finish({
+                    status: res.statusCode,
+                    body: Buffer.concat(chunks).subarray(0, BODY_SAMPLE_BYTES).toString("utf-8"),
+                    headers,
+                });
+            };
             res.on("data", (chunk) => {
                 if (size < BODY_SAMPLE_BYTES) {
                     chunks.push(chunk);

@@ -35,6 +35,8 @@ export interface UrlProbe {
     status?: number;
     /** The first bytes of the body, to tell Traefik's own 404 from the service's. */
     body?: string;
+    /** Response headers with lowercased names, when the prober recorded them: they settle a 404 body both sides can write (#822). */
+    headers?: Readonly<Record<string, string>>;
     /** Why the request failed when no response came back (an error code such as ECONNREFUSED, or "timeout"). */
     error?: string;
 }

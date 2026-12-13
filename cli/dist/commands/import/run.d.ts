@@ -11,6 +11,16 @@ type SpawnFn = (command: string, args: string[], options: SpawnOptions) => Retur
  */
 export declare function importDirArg(forwardedArgs: string[]): string | null;
 /**
+ * The line that names the folder an import writes into (#538). The importer writes `.flisk/project.json`,
+ * `AGENTS.md` and `services/<dir>/...` into the directory it reads, so a run from inside a project on another
+ * directory used to read as a change to the open project. The line gives the absolute target, and names the open
+ * project when it is a different folder; null when the target is the current folder, which needs no disambiguation.
+ */
+export declare function importTargetNotice(dir: string, options?: {
+    cwd?: string;
+    openProjectRoot?: string | null;
+}): string | null;
+/**
  * Runs flisk-import with the caller's terminal and resolves to its exit code. stdout is piped and
  * passed through, so the coverage summary can be printed after the importer's own output.
  */

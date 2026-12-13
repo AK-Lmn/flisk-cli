@@ -38,6 +38,7 @@ import {
   importFailure,
   importInvocation,
   importReport,
+  importTargetNotice,
   isVersionAtLeast,
   MIN_CORE_VERSION,
   missingBuildContextFindings,
@@ -1122,5 +1123,51 @@ describe("flisk import --json stderr contract", () => {
         anchor: "cov-build-context",
       },
     ]);
+  });
+});
+
+describe("flisk import names the folder it writes into (#538)", () => {
+  it("stays quiet when the target is the current folder", () => {
+    expect(importTargetNotice(".", { cwd: "/tmp/proj" })).toBeNull();
+  });
+
+  it("prints the absolute target for another folder", () => {
+    expect(importTargetNotice("./imp", { cwd: "/tmp/proj" })).toBe(
+      `-> Import target: ${path.resolve("/tmp/proj", "imp")}`,
+    );
+  });
+
+  it("says the open project is not changed when the target is another project", () => {
+    const notice = importTargetNotice("./imp", {
+      cwd: "/tmp/proj",
+      openProjectRoot: "/tmp/proj",
+    });
+    expect(notice).toContain(`-> Import target: ${path.resolve("/tmp/proj", "imp")}`);
+    expect(notice).toContain(`the project at ${path.resolve("/tmp/proj")} is not changed`);
+  });
+
+  it("prints the notice on a terminal import from inside another project", async () => {
+    const { spawnFn } = fakeSpawn({ code: 0 });
+    mocks.spawn.mockImplementation(spawnFn);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const previousExitCode = process.exitCode;
+    const originalCwd = process.cwd();
+    const tmp = createTempDir();
+    fs.mkdirSync(path.join(tmp, ".flisk"));
+    fs.writeFileSync(path.join(tmp, ".flisk", "project.json"), "{}\n");
+    fs.mkdirSync(path.join(tmp, "imp"));
+    process.chdir(tmp);
+    try {
+      await executeImport(["./imp"], { yes: true });
+      expect(process.exitCode ?? 0).toBe(0);
+      const printed = err.mock.calls.flat().join("\n");
+      expect(printed).toContain(`-> Import target: ${path.resolve(tmp, "imp")}`);
+      expect(printed).toContain(`the project at ${tmp} is not changed`);
+    } finally {
+      mocks.spawn.mockReset();
+      err.mockRestore();
+      process.chdir(originalCwd);
+      process.exitCode = previousExitCode;
+    }
   });
 });

@@ -51,6 +51,7 @@ export {
   importDirArg,
   importFailure,
   importReport,
+  importTargetNotice,
   installImportAgentSkills,
   nonInteractiveRefusal,
   resolveImportOptions,

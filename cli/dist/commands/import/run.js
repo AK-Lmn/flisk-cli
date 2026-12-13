@@ -11,7 +11,7 @@ import { discardEmptyEnvFile, secureEnvFileForImport, tightenEnvFileMode, } from
 import { JsonCommandError, runJsonCommand } from "../../utils/json-command.js";
 import { nativeWindowsImportNotice } from "../../utils/native-windows.js";
 import { packageRunnerError } from "../../utils/npx-invocation.js";
-import { getPackageVersion } from "../../utils/paths.js";
+import { findProjectRoot, getPackageVersion } from "../../utils/paths.js";
 import { syncImportedBuildContexts } from "./build-contexts.js";
 import { buildForwardedImportArgs, importInvocation, TILTFILE_IMPORTER } from "./invocation.js";
 import { parseImportPlan } from "./plan.js";
@@ -50,6 +50,23 @@ export function importDirArg(forwardedArgs) {
     if (forwardedArgs[0] === TILTFILE_IMPORTER)
         return null;
     return forwardedArgs.find((arg) => !arg.startsWith("-")) ?? ".";
+}
+/**
+ * The line that names the folder an import writes into (#538). The importer writes `.flisk/project.json`,
+ * `AGENTS.md` and `services/<dir>/...` into the directory it reads, so a run from inside a project on another
+ * directory used to read as a change to the open project. The line gives the absolute target, and names the open
+ * project when it is a different folder; null when the target is the current folder, which needs no disambiguation.
+ */
+export function importTargetNotice(dir, options = {}) {
+    const cwd = path.resolve(options.cwd ?? process.cwd());
+    const target = path.resolve(cwd, dir);
+    if (target === cwd)
+        return null;
+    const openRoot = options.openProjectRoot ? path.resolve(options.openProjectRoot) : null;
+    if (openRoot !== null && openRoot !== target) {
+        return `-> Import target: ${target}; the project at ${openRoot} is not changed`;
+    }
+    return `-> Import target: ${target}`;
 }
 /**
  * The summary of what an import dropped, approximated or skipped by design (#3108), printed as
@@ -488,6 +505,13 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         process.exitCode = 1;
         return;
     }
+    // Name the folder the importer writes into, and the project that stays untouched when it is another one (#538).
+    const noticeDir = importDirArg(forwardedArgs);
+    const targetNotice = noticeDir
+        ? importTargetNotice(noticeDir, { openProjectRoot: findProjectRoot() ?? null })
+        : null;
+    if (targetNotice)
+        console.error(targetNotice);
     process.exitCode = await runImport(forwardedArgs);
     // A partial failure may still have written manifests, so clear whatever the exit code.
     clearDiscoveryCache();

@@ -62,9 +62,21 @@ export async function checkPrintedUrls(targets, options = {}) {
         }
         return found;
     };
+    // Routing evidence: a service whose other URL got a non-Traefik answer has a route, so its Traefik-shaped 404 is its own.
+    const routedServices = new Set();
+    targets.forEach((target, index) => {
+        const result = results.get(index);
+        if (!result)
+            return;
+        if (result.status !== undefined && classifyProbe(result, target.url).didAnswer) {
+            routedServices.add(target.service);
+        }
+    });
     return Promise.all(targets.map(async (target, index) => {
         const result = results.get(index) ?? { error: "not probed" };
-        const classified = classifyProbe(result, target.url);
+        let classified = classifyProbe(result, target.url);
+        if (classified.ambiguous && routedServices.has(target.service))
+            classified = { didAnswer: true };
         const base = {
             service: target.service,
             url: target.url,
@@ -82,6 +94,7 @@ export async function checkPrintedUrls(targets, options = {}) {
             status: result.status,
             envName,
             error: result.error,
+            ambiguous: classified.ambiguous,
         });
         return { ...base, cause, message, nextCommand, ...(envName ? { envName } : {}) };
     }));

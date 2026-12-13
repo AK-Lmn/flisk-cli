@@ -145,7 +145,7 @@ export interface UrlProbe {
 export function classifyProbe(
   probe: UrlProbe,
   url?: string,
-): { didAnswer: boolean; cause?: UrlFailureCause } {
+): { didAnswer: boolean; cause?: UrlFailureCause; ambiguous?: boolean } {
   const { status } = probe;
   if (status === undefined) {
     if (probe.error === "timeout") return { didAnswer: false, cause: "timeout" };
@@ -156,7 +156,11 @@ export function classifyProbe(
   }
   const body = (probe.body ?? "").trim();
   if (status === 404 && body === TRAEFIK_NOT_FOUND && isTraefikNotFound(probe)) {
-    return { didAnswer: false, cause: "route-not-found" };
+    // With recorded headers this 404 is only Traefik-shaped: a stock Go service writes the same bytes and headers, so it can
+    // also be the service's own answer. The caller settles it with routing evidence from the service's other URLs.
+    return probe.headers
+      ? { didAnswer: false, cause: "route-not-found", ambiguous: true }
+      : { didAnswer: false, cause: "route-not-found" };
   }
   if (TRAEFIK_GATEWAY_BODIES[status]?.includes(body)) {
     return { didAnswer: false, cause: "port-not-listening" };
@@ -215,7 +219,13 @@ export function findMissingEnvName(logs: string): string | null {
 /** The message and next command for a URL that did not answer. */
 export function describeUrlFailure(
   target: UrlTarget,
-  failure: { cause: UrlFailureCause; status?: number; envName?: string; error?: string },
+  failure: {
+    cause: UrlFailureCause;
+    status?: number;
+    envName?: string;
+    error?: string;
+    ambiguous?: boolean;
+  },
 ): { message: string; nextCommand: string } {
   const { service } = target;
   const logs = `flisk logs -s ${service}`;
@@ -236,6 +246,12 @@ export function describeUrlFailure(
         nextCommand: logs,
       };
     case "route-not-found":
+      if (failure.ambiguous) {
+        return {
+          message: `This URL answered 404 "page not found" in a shape Traefik and a stock Go service both write, and no other URL of ${service} answered, so a missing route cannot be told from the service's own 404`,
+          nextCommand: "flisk networks",
+        };
+      }
       return {
         message: `Traefik has no route for this URL (its own 404, or a Go-style 404 from ${service} that carries no header of its own), so the request may never reach it`,
         nextCommand: "flisk networks",

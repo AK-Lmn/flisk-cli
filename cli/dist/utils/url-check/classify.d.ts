@@ -49,6 +49,7 @@ export interface UrlProbe {
 export declare function classifyProbe(probe: UrlProbe, url?: string): {
     didAnswer: boolean;
     cause?: UrlFailureCause;
+    ambiguous?: boolean;
 };
 /**
  * The environment variable a service's latest log lines say is not set, or null. Only the last lines are read, so an old
@@ -62,6 +63,7 @@ export declare function describeUrlFailure(target: UrlTarget, failure: {
     status?: number;
     envName?: string;
     error?: string;
+    ambiguous?: boolean;
 }): {
     message: string;
     nextCommand: string;

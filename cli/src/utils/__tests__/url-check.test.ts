@@ -61,7 +61,13 @@ describe("classifyProbe", () => {
         "content-length": "19",
       },
     };
-    expect(classifyProbe(traefik)).toEqual({ didAnswer: false, cause: "route-not-found" });
+    // A stock Go service writes the same bytes and headers, so this shape is a missing route only until another URL of the
+    // service shows it has one: it is reported as ambiguous, not as proof the service is unreachable.
+    expect(classifyProbe(traefik)).toEqual({
+      didAnswer: false,
+      cause: "route-not-found",
+      ambiguous: true,
+    });
 
     // Gin's default 404 writes the same text as text/plain without the charset, so the route reached the service.
     expect(
@@ -479,6 +485,40 @@ describe("checkPrintedUrls", () => {
       diagnosis: { logs: async () => "boom", hasExited: async () => true },
     });
     expect(checks.map((c) => c.cause)).toEqual(["container-exited", "container-exited"]);
+  });
+
+  it("counts a stock Go 404 as the service's answer when another URL of the service answers (#822)", async () => {
+    const stock404 = {
+      status: 404,
+      body: "404 page not found\n",
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "x-content-type-options": "nosniff",
+        "content-length": "19",
+      },
+    };
+    const { probe } = fakeProbe({
+      "http://api.demo.localhost/api/api": stock404,
+      "http://api.demo.localhost/api/api/health": { status: 200, body: "ok" },
+    });
+    const checks = await checkPrintedUrls(targets, { probe, ...instant });
+    expect(checks.map((c) => c.didAnswer)).toEqual([true, true]);
+  });
+
+  it("reports a stock Go 404 as ambiguous, not as an unreachable service, when no other URL answers (#822)", async () => {
+    const stock404 = {
+      status: 404,
+      body: "404 page not found\n",
+      headers: { "content-type": "text/plain; charset=utf-8", "content-length": "19" },
+    };
+    const { probe } = fakeProbe({
+      "http://api.demo.localhost/api/api": stock404,
+      "http://api.demo.localhost/api/api/health": stock404,
+    });
+    const checks = await checkPrintedUrls(targets, { probe, ...instant });
+    expect(checks.map((c) => c.didAnswer)).toEqual([false, false]);
+    expect(checks[0]?.message).toContain("cannot be told from the service's own 404");
+    expect(checks[0]?.message).not.toContain("unreachable");
   });
 
   it("keeps the probe's cause when the service is still running", async () => {

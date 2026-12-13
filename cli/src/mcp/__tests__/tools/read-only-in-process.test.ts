@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 /// <reference types="vite/client" />
 
+import fs from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resourcesCommand } from "../../../commands/resources.js";
 import { stacksCommand } from "../../../commands/stacks.js";
@@ -82,5 +84,25 @@ describe("read-only MCP tools run in-process", () => {
     expect(spawnMock).not.toHaveBeenCalled();
     expect(result.isError).toBe(true);
     expect(result.data).toMatchObject({ data: null, errors: [{ code: "NOT_IN_PROJECT" }] });
+  });
+
+  it("resource_list sees a service added after its first call, as a child process would", async () => {
+    const root = fixture();
+    const names = async () => {
+      const result = await toolNamed("resource_list").handler({ projectPath: root });
+      return (result.data as { data: { resources: { name: string }[] } }).data.resources.map(
+        (resource) => resource.name,
+      );
+    };
+    expect(await names()).not.toContain("later");
+
+    const manifest = path.join(root, "services", "later", "service.json");
+    fs.mkdirSync(path.dirname(manifest), { recursive: true });
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({ appName: "later", appType: "backend", port: 3020 }),
+    );
+
+    expect(await names()).toContain("later");
   });
 });

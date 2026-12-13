@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { cwd } from "node:process";
+import { clearDiscoveryCache } from "../../utils/discovery-context.js";
 import { errorFactories } from "../../utils/errors.js";
 import { createMachineEnvelope, toMachineError, } from "../../utils/machine-output.js";
 import { findProjectRoot } from "../../utils/paths.js";
@@ -15,6 +16,9 @@ export function toolProjectRoot(value) {
     if (!root) {
         throw errorFactories.notInProject();
     }
+    // The server outlives many edits of service.json, and nothing tells it about them: each call reads the files again,
+    // as the child process it replaces did.
+    clearDiscoveryCache(root);
     return root;
 }
 /**

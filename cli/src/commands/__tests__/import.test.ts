@@ -1232,3 +1232,29 @@ describe("flisk import names the folder it writes into (#538)", () => {
     expect(reported).not.toMatch(/wrote services\//);
   });
 });
+
+describe("flisk import with another target folder", () => {
+  it("shows a question that has no newline before the importer is answered", async () => {
+    const stdout = new EventEmitter();
+    const child = Object.assign(new EventEmitter(), { stdout });
+    mocks.spawn.mockImplementation(() => child as never);
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((() => true) as never);
+    try {
+      const done = runImport(["./elsewhere"]);
+      stdout.emit(
+        "data",
+        Buffer.from("  wrote services/a/service.json\nWrite these files? (y/N) "),
+      );
+      const printed = () => write.mock.calls.map((call) => String(call[0])).join("");
+      expect(printed()).toContain("Write these files? (y/N) ");
+      expect(printed()).toContain(
+        path.join(path.resolve("./elsewhere"), "services/a/service.json"),
+      );
+      child.emit("close", 1);
+      await done;
+    } finally {
+      write.mockRestore();
+      mocks.spawn.mockReset();
+    }
+  });
+});

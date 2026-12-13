@@ -3,6 +3,7 @@
 import { type SpawnOptions, spawn } from "node:child_process";
 import fs from "node:fs";
 import path, { basename, dirname } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { Command } from "commander";
 import { installAgentSkills } from "../../utils/agent-skills.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
@@ -147,16 +148,28 @@ export function runImport(
     });
     let stdout = "";
     const target = qualifyingTarget(args);
+    const decoder = new StringDecoder("utf8");
     let pendingLine = "";
+    let isMidLine = false;
     child.stdout?.on("data", (chunk: Buffer) => {
       stdout += chunk.toString();
       if (!target) {
         process.stdout.write(chunk);
         return;
       }
-      const lines = (pendingLine + chunk.toString()).split("\n");
+      const lines = (pendingLine + decoder.write(chunk)).split("\n");
       pendingLine = lines.pop() ?? "";
-      for (const line of lines) process.stdout.write(`${qualifyImportLine(line, target)}\n`);
+      for (const line of lines) {
+        process.stdout.write(`${isMidLine ? line : qualifyImportLine(line, target)}\n`);
+        isMidLine = false;
+      }
+      // The importer's (Y/n) question has no newline and must show at once. Only an indented line can still turn out to
+      // be a reported path, so anything else is written through.
+      if (pendingLine && (isMidLine || !/^\s/.test(pendingLine))) {
+        process.stdout.write(pendingLine);
+        pendingLine = "";
+        isMidLine = true;
+      }
     });
     child.on("error", (err) => {
       console.error(packageRunnerError("flisk import", err.message));

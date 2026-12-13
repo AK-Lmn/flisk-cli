@@ -121,6 +121,16 @@ export async function checkPrintedUrls(
       // A gateway that is down says nothing about the service, so its logs are not consulted.
       const fromService =
         classified.cause === "gateway-not-listening" ? null : await diagnose(target.service);
+      // A 404 that either Traefik or the service can write proves nothing on its own: warn, and fail only when Tilt shows
+      // the service itself is broken (#822).
+      if (classified.ambiguous && !fromService) {
+        const { message, nextCommand } = describeUrlFailure(target, {
+          cause: classified.cause,
+          status: result.status,
+          ambiguous: true,
+        });
+        return { ...base, didAnswer: true, warning: `${message}. Check with: ${nextCommand}` };
+      }
       const cause = fromService?.cause ?? classified.cause;
       const envName = fromService?.envName;
       const { message, nextCommand } = describeUrlFailure(target, {
@@ -128,7 +138,6 @@ export async function checkPrintedUrls(
         status: result.status,
         envName,
         error: result.error,
-        ambiguous: classified.ambiguous,
       });
       return { ...base, cause, message, nextCommand, ...(envName ? { envName } : {}) };
     }),

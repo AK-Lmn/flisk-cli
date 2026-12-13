@@ -505,7 +505,7 @@ describe("checkPrintedUrls", () => {
     expect(checks.map((c) => c.didAnswer)).toEqual([true, true]);
   });
 
-  it("reports a stock Go 404 as ambiguous, not as an unreachable service, when no other URL answers (#822)", async () => {
+  it("only warns about a stock Go 404 when no other URL answers and the service is running (#822)", async () => {
     const stock404 = {
       status: 404,
       body: "404 page not found\n",
@@ -516,9 +516,27 @@ describe("checkPrintedUrls", () => {
       "http://api.demo.localhost/api/api/health": stock404,
     });
     const checks = await checkPrintedUrls(targets, { probe, ...instant });
+    expect(checks.map((c) => c.didAnswer)).toEqual([true, true]);
+    expect(checks[0]?.warning).toContain("cannot be told from the service's own 404");
+    expect(checks[0]?.warning).toContain("flisk networks");
+  });
+
+  it("still fails that 404 when Tilt shows the service has exited (#822)", async () => {
+    const stock404 = {
+      status: 404,
+      body: "404 page not found\n",
+      headers: { "content-type": "text/plain; charset=utf-8", "content-length": "19" },
+    };
+    const { probe } = fakeProbe({
+      "http://api.demo.localhost/api/api": stock404,
+      "http://api.demo.localhost/api/api/health": stock404,
+    });
+    const checks = await checkPrintedUrls(targets, {
+      probe,
+      ...instant,
+      diagnosis: { logs: async () => "boom", hasExited: async () => true },
+    });
     expect(checks.map((c) => c.didAnswer)).toEqual([false, false]);
-    expect(checks[0]?.message).toContain("cannot be told from the service's own 404");
-    expect(checks[0]?.message).not.toContain("unreachable");
   });
 
   it("keeps the probe's cause when the service is still running", async () => {

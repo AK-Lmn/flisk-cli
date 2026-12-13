@@ -6,17 +6,17 @@ import {
   execSync,
 } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import {
   accessSync,
   chmodSync,
   constants,
+  createWriteStream,
   existsSync,
   mkdirSync,
-  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +34,7 @@ import { getPackageVersion } from "../utils/paths.js";
 import { binaryAssetName, executableName, isWindows } from "../utils/platform.js";
 import { promptConfirm } from "../utils/prompt.js";
 import { startSpinner } from "../utils/spinner.js";
-import { extractTarball } from "../utils/tar.js";
+import { extractTarballFile } from "../utils/tar.js";
 import {
   cleanupStaleUpgradeArtifacts,
   isWindowsBusyError,
@@ -321,13 +321,46 @@ export function parseChecksums(text: string): Map<string, string> {
 }
 
 /**
- * Throws unless `filePath` hashes to the checksum listed for `assetName`.
+ * Streams a download response body to `filePath` in one write pass, hashing
+ * each chunk as it arrives, and returns the sha256 hex digest. Peak memory
+ * is one chunk, not the whole asset, and the file is never read back to
+ * hash it (#881).
+ */
+async function streamDownloadToFile(response: Response, filePath: string): Promise<string> {
+  if (!response.body)
+    throw new FliskError("Download failed (empty response body)", [
+      "Check your network connection and run flisk upgrade again",
+      "Or install with: npm install -g @flisk-sh/flisk",
+    ]);
+  const hash = createHash("sha256");
+  const out = createWriteStream(filePath);
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      hash.update(value);
+      if (!out.write(value)) await once(out, "drain");
+    }
+    out.end();
+    await once(out, "finish");
+  } catch (err) {
+    out.destroy();
+    await reader.cancel().catch(() => {});
+    throw err;
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * Throws unless `actual` (the sha256 computed while the asset streamed to
+ * disk, #881) matches the checksum listed for `assetName`.
  * A missing entry is an error when `required`; otherwise it is skipped, so
  * releases published before an asset was added to checksums.txt (older
  * releases list only the binaries, not the engine tarball) still install.
  */
 function verifyChecksum(
-  filePath: string,
+  actual: string,
   assetName: string,
   sums: Map<string, string>,
   required: boolean,
@@ -342,7 +375,6 @@ function verifyChecksum(
     logVerbose(`${CHECKSUMS_ASSET_NAME} has no entry for ${assetName}; skipping verification`);
     return;
   }
-  const actual = createHash("sha256").update(readFileSync(filePath)).digest("hex");
   if (actual !== expected) {
     throw new FliskError(
       `${isWindows() ? "checksum mismatch" : "Checksum mismatch"} for ${assetName} (expected ${expected}, got ${actual})`,
@@ -552,7 +584,7 @@ export async function upgradeViaBinary(
         "Check your network connection and run flisk upgrade again",
         "Or install with: npm install -g @flisk-sh/flisk",
       ]);
-    writeFileSync(tmpPath, Buffer.from(await binaryResponse.arrayBuffer()));
+    const binaryHash = await streamDownloadToFile(binaryResponse, tmpPath);
 
     // The compiled binary has no source checkout to find engine/ or
     // cli/templates/ in, so it looks for a flisk-cli/ folder next to itself
@@ -569,8 +601,7 @@ export async function upgradeViaBinary(
         "Check your network connection and run flisk upgrade again",
         "Or install with: npm install -g @flisk-sh/flisk",
       ]);
-    const engineBuffer = Buffer.from(await engineResponse.arrayBuffer());
-    writeFileSync(engineTmpPath, engineBuffer);
+    const engineHash = await streamDownloadToFile(engineResponse, engineTmpPath);
 
     // Verify both downloads against the release's checksums.txt before
     // touching the installed binary or engine.
@@ -589,15 +620,15 @@ export async function upgradeViaBinary(
     spinner.text = `Verifying signature (${release.tag})...`;
     await verifyChecksumsSignature(checksumBytes, release.checksumsBundleUrl, release.tag);
     const sums = parseChecksums(checksumBytes.toString("utf8"));
-    verifyChecksum(tmpPath, release.assetName, sums, true);
-    verifyChecksum(engineTmpPath, ENGINE_ASSET_NAME, sums, false);
+    verifyChecksum(binaryHash, release.assetName, sums, true);
+    verifyChecksum(engineHash, ENGINE_ASSET_NAME, sums, false);
 
-    // writeFileSync creates the file 0644; without this the swapped-in binary
+    // createWriteStream creates the file 0644; without this the swapped-in binary
     // is not executable and the shell reports "Permission denied".
     if (!windowsMode) chmodSync(tmpPath, 0o755);
 
     mkdirSync(engineStageDir, { recursive: true });
-    extractTarball(engineBuffer, engineStageDir);
+    extractTarballFile(engineTmpPath, engineStageDir);
 
     if (existsSync(fliskPath)) rename(fliskPath, binaryBackup);
     try {

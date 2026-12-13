@@ -5,6 +5,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - The MCP `resource_list` and `stack_list` tools now build their report in the server process instead of starting a nested `flisk` for every call, and return the same envelope and the same error envelope as `flisk resources --json` and `flisk stacks --json` (#887). The two tools share the command's report builder, so the CLI and the MCP output cannot drift apart. The other read-only tools still start a child.
+- `flisk info --stale` reports the same total count and estimated size in text and JSON, including projects whose directories disappeared while their containers were running (#536).
 - `healthCheckPath`, `healthCheck.path`, `traefik.pathPrefix`, `traefik.healthCheck`, and `basePath` now accept safe URL-path characters (`A-Z`, `_`, `.`, `~`) matching `apiPath` and `parser.star` (#820).
 - Port reservation for `flisk resource` reads the `service.json` files on disk again instead of the per-root discovery cache, so two creates can no longer take the same port after the cache was filled (#4023, regression from #878).
 - Vite frontend scaffolds use the engine's generated image and no longer ship a standalone Dockerfile that requires missing Vite configuration or scripts (#826).

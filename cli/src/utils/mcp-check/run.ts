@@ -21,6 +21,21 @@ const MAX_DETAIL = 400;
  */
 const SAMPLE_REJECTION =
   /\b(?:invalid|malformed|unsupported|rejected|refused|not (?:a )?valid|must (?:be|start|match|contain)|not .{0,40}\baccept\w*|expected|required)\b/i;
+/** Words of a server that failed by itself, whatever else the text says: such a call is never skipped. */
+const SERVER_FAILURE =
+  /\b(?:ECONN\w*|ETIMEDOUT|connection|database|timed? ?out|unavailable|internal|upstream)\b/i;
+
+/** True when an `isError` text rejects what was sent: it names an argument or its sample value and says it is wrong. */
+function rejectsSample(text: string, args: Record<string, unknown>): boolean {
+  if (SERVER_FAILURE.test(text) || !SAMPLE_REJECTION.test(text)) return false;
+  return Object.entries(args).some(([name, value]) => {
+    const words = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/_/g, "[_ ]?");
+    return (
+      new RegExp(`\\b(?:${words}|arguments?|parameters?|input)\\b`, "i").test(text) ||
+      (typeof value === "string" && value.length > 3 && text.includes(value))
+    );
+  });
+}
 /** Per-request limit when `timeoutMs` is not given. A server that hangs fails the check after this long (#888). */
 export const DEFAULT_MCP_CHECK_TIMEOUT_MS = 10_000;
 const SECRET_QUERY_NAME =
@@ -165,7 +180,7 @@ export async function runChecks(
         Object.keys(args).length > 0 &&
         (rpcError
           ? asObject(rpcError).code === -32602
-          : result.isError === true && SAMPLE_REJECTION.test(text));
+          : result.isError === true && rejectsSample(text, args));
       if (sampleRejected) {
         skip(
           `tools/call ${toolNames[index]}`,

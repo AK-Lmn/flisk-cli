@@ -222,4 +222,19 @@ describe("runChecks", () => {
     expect(byName(report, "tools/call check_site")?.didPass).toBe(false);
     expect(report.failures).toBe(1);
   });
+
+  it.each([
+    "connect ECONNREFUSED: connection refused",
+    "database error: expected 1 row, got 0",
+    "authentication required by upstream",
+    "invalid database credentials",
+  ])("keeps a server failure visible: %s", async (text) => {
+    const report = await runChecks(
+      fake(siteServer(ok({ isError: true, content: [{ type: "text", text }] }))),
+      TARGET,
+      { icon: false, call: true },
+    );
+    expect(byName(report, "tools/call check_site")?.didPass).toBe(false);
+    expect(byName(report, "tools/call check_site")?.isSkipped).toBeUndefined();
+  });
 });

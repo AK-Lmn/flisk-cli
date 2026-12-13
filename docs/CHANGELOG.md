@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `healthCheckPath`, `healthCheck.path`, `traefik.pathPrefix`, `traefik.healthCheck`, and `basePath` now accept safe URL-path characters (`A-Z`, `_`, `.`, `~`) matching `apiPath` and `parser.star` (#820).
 - Port reservation for `flisk resource` reads the `service.json` files on disk again instead of the per-root discovery cache, so two creates can no longer take the same port after the cache was filled (#4023, regression from #878).
 - Vite frontend scaffolds use the engine's generated image and no longer ship a standalone Dockerfile that requires missing Vite configuration or scripts (#826).
 - `flisk import` helper checks in `summary.ts` now prefer `compose.yaml` and `compose.yml` over `docker-compose.yaml` and `docker-compose.yml`, matching Docker Compose v2 precedence (#599).

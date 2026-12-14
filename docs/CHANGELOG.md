@@ -5,6 +5,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 ## Unreleased
 
 - `flisk mcp check --call` no longer fails a server whose tool rejects the generated sample arguments. A tool that declares required properties gets sample values from its `inputSchema` (`format: uri` → `https://example.com`, and so on); when the server answers `isError` or `-32602` for those values, the call is now reported as `skip` with `needs arguments`, names the sample, and leaves the exit code alone. An `isError` result counts as a rejected sample only when its text blames the input; an execution failure such as `database unavailable` still fails the call. A tool with no required arguments still fails the check on any error (#533).
+- `flisk info --stale` reports the same total count and estimated size in text and JSON, including projects whose directories disappeared while their containers were running (#536).
 - `healthCheckPath`, `healthCheck.path`, `traefik.pathPrefix`, `traefik.healthCheck`, and `basePath` now accept safe URL-path characters (`A-Z`, `_`, `.`, `~`) matching `apiPath` and `parser.star` (#820).
 - Port reservation for `flisk resource` reads the `service.json` files on disk again instead of the per-root discovery cache, so two creates can no longer take the same port after the cache was filled (#4023, regression from #878).
 - Vite frontend scaffolds use the engine's generated image and no longer ship a standalone Dockerfile that requires missing Vite configuration or scripts (#826).

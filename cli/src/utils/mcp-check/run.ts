@@ -26,16 +26,16 @@ const AFTER_SUBJECT = `(?:(?:is|are|was|were)\\s+)?(?:${REFUSED}|not\\s+(?:an?\\
 const BEFORE_SUBJECT = `(?:${REFUSED}|missing|not\\s+accept\\w*)(?:\\s+(?:value|argument|parameter)(?:\\s+for)?)?(?:\\s+(?:the|an?))?`;
 /** Words of a server that failed by itself or wants credentials: such a call is never skipped. */
 const SERVER_FAILURE =
-  /\b(?:ECONN\w*|ETIMEDOUT|connection|database|timed? ?out|unavailable|internal|upstream|authenticat\w*|authori[sz]\w*|forbidden|permission)\b/i;
+  /\b(?:ECONN\w*|ETIMEDOUT|connection|database|timed? ?out|unavailable|internal|upstream|authentic\w*|authori[sz]\w*|forbidden|permission)\b/i;
 
 /** True when an `isError` text rejects what was sent: it says an argument or its sample value is wrong. */
 function rejectsSample(text: string, args: Record<string, unknown>): boolean {
   if (SERVER_FAILURE.test(text)) return false;
-  const escape = (raw: string) => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const literal = (raw: string) => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const subjects = ["arguments?", "parameters?", "input"];
   for (const [name, value] of Object.entries(args)) {
-    subjects.push(escape(name).replace(/_/g, "[_ ]?"));
-    if (typeof value === "string" && value.length > 3) subjects.push(escape(value));
+    subjects.push(literal(name).replace(/_/g, "[_ ]?"));
+    if (typeof value === "string" && value.length > 3) subjects.push(literal(value));
   }
   const subject = `(?<![\\w/.-])["'\`]?(?:${subjects.join("|")})(?![\\w/-])["'\`]?`;
   return new RegExp(

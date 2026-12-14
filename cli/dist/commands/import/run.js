@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path, { basename, dirname } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { installAgentSkills } from "../../utils/agent-skills.js";
 import { clearDiscoveryCache } from "../../utils/discovery-context.js";
 import { FliskError } from "../../utils/errors.js";
@@ -11,7 +12,7 @@ import { discardEmptyEnvFile, secureEnvFileForImport, tightenEnvFileMode, } from
 import { JsonCommandError, runJsonCommand } from "../../utils/json-command.js";
 import { nativeWindowsImportNotice } from "../../utils/native-windows.js";
 import { packageRunnerError } from "../../utils/npx-invocation.js";
-import { getPackageVersion } from "../../utils/paths.js";
+import { findProjectRoot, getPackageVersion } from "../../utils/paths.js";
 import { syncImportedBuildContexts } from "./build-contexts.js";
 import { buildForwardedImportArgs, importInvocation, TILTFILE_IMPORTER } from "./invocation.js";
 import { parseImportPlan } from "./plan.js";
@@ -52,6 +53,47 @@ export function importDirArg(forwardedArgs) {
     return forwardedArgs.find((arg) => !arg.startsWith("-")) ?? ".";
 }
 /**
+ * The line that names the folder an import writes into (#538). The importer writes `.flisk/project.json`,
+ * `AGENTS.md` and `services/<dir>/...` into the directory it reads, so a run from inside a project on another
+ * directory used to read as a change to the open project. The line gives the absolute target, and names the open
+ * project when it is a different folder; null when the target is the current folder, which needs no disambiguation.
+ */
+export function importTargetNotice(dir, options = {}) {
+    const cwd = path.resolve(options.cwd ?? process.cwd());
+    const target = path.resolve(cwd, dir);
+    if (target === cwd)
+        return null;
+    const openRoot = options.openProjectRoot ? path.resolve(options.openProjectRoot) : null;
+    if (openRoot !== null && openRoot !== target) {
+        return `-> Import target: ${target}; the project at ${openRoot} is not changed`;
+    }
+    return `-> Import target: ${target}`;
+}
+// A path the importer reports, relative to the folder it writes into: `write:     services/x/service.json  [create]`,
+// `  wrote services/x/service.json` and the `  x   create  services/x/service.json` table row.
+const REPORTED_PATH = /^(\s*(?:write:\s+|wrote\s+|\S+\s+(?:create|update|skip|unchanged|overwrite)\s+))((?:\.flisk|services)\/\S*)/;
+/**
+ * Qualifies a path the importer prints with the folder it wrote into (#538). The importer reports paths relative to that
+ * folder, so with a target that is not the current folder `services/api/service.json` reads as a file of the open project.
+ * Display only: the parsers read the importer's own output.
+ */
+export function qualifyImportLine(line, target) {
+    if (!target)
+        return line;
+    const match = REPORTED_PATH.exec(line);
+    if (!match)
+        return line;
+    return `${match[1]}${path.join(target, match[2])}${line.slice(match[0].length)}`;
+}
+/** The absolute folder an import writes into when it is not the current folder, else null. */
+function qualifyingTarget(args) {
+    const dir = importDirArg(args);
+    if (!dir)
+        return null;
+    const target = path.resolve(dir);
+    return target === path.resolve(process.cwd()) ? null : target;
+}
+/**
  * The summary of what an import dropped, approximated or skipped by design (#3108), printed as
  * one block when there is anything to say. The importer prints these as plan notes; the summary
  * also reads the Compose file for the `networks` collapse the importer does not name.
@@ -81,9 +123,29 @@ export function runImport(args, spawnFn = spawn, getVersionFn = getPackageVersio
             windowsVerbatimArguments: invocation.windowsVerbatimArguments,
         });
         let stdout = "";
+        const target = qualifyingTarget(args);
+        const decoder = new StringDecoder("utf8");
+        let pendingLine = "";
+        let isMidLine = false;
         child.stdout?.on("data", (chunk) => {
             stdout += chunk.toString();
-            process.stdout.write(chunk);
+            if (!target) {
+                process.stdout.write(chunk);
+                return;
+            }
+            const lines = (pendingLine + decoder.write(chunk)).split("\n");
+            pendingLine = lines.pop() ?? "";
+            for (const line of lines) {
+                process.stdout.write(`${isMidLine ? line : qualifyImportLine(line, target)}\n`);
+                isMidLine = false;
+            }
+            // The importer's (Y/n) question has no newline and must show at once. Only an indented line can still turn out to
+            // be a reported path, so anything else is written through.
+            if (pendingLine && (isMidLine || !/^\s/.test(pendingLine))) {
+                process.stdout.write(pendingLine);
+                pendingLine = "";
+                isMidLine = true;
+            }
         });
         child.on("error", (err) => {
             console.error(packageRunnerError("flisk import", err.message));
@@ -91,6 +153,8 @@ export function runImport(args, spawnFn = spawn, getVersionFn = getPackageVersio
             resolve(127);
         });
         child.on("close", (code) => {
+            if (pendingLine)
+                process.stdout.write(qualifyImportLine(pendingLine, target));
             discardImportEnvFile(envFile);
             if (code === 0) {
                 printCoverageBlock(args, stdout);
@@ -246,17 +310,20 @@ export function installImportAgentSkills(dir, options = {}) {
     if (!fs.existsSync(path.join(projectRoot, ".flisk", "project.json")))
         return [];
     const hadAgentsMd = fs.existsSync(path.join(projectRoot, "AGENTS.md"));
+    // Name the folder in the messages when it is not the current one (#538).
+    const isElsewhere = projectRoot !== path.resolve(process.cwd());
+    const named = (file) => (isElsewhere ? path.join(projectRoot, file) : file);
     try {
         const written = installAgentSkills(projectRoot);
         // Under --json stderr stays empty on success: the files are the only trace.
         if (options.quiet)
             return written;
         if (hadAgentsMd) {
-            console.error("flisk import: AGENTS.md already exists and was left unchanged; add the Flisk section " +
+            console.error(`flisk import: ${named("AGENTS.md")} already exists and was left unchanged; add the Flisk section ` +
                 "(to run this project: `flisk up`; when something fails: `flisk doctor --json`)");
         }
         else if (written.length > 0) {
-            console.error("flisk import: wrote AGENTS.md and the Flisk agent skills (.agents/skills, .claude/skills)");
+            console.error(`flisk import: wrote ${named("AGENTS.md")} and the Flisk agent skills (${named(".agents/skills")}, ${named(".claude/skills")})`);
         }
         return written;
     }
@@ -488,6 +555,13 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         process.exitCode = 1;
         return;
     }
+    // Name the folder the importer writes into, and the project that stays untouched when it is another one (#538).
+    const noticeDir = importDirArg(forwardedArgs);
+    const targetNotice = noticeDir
+        ? importTargetNotice(noticeDir, { openProjectRoot: findProjectRoot() ?? null })
+        : null;
+    if (targetNotice)
+        console.error(targetNotice);
     process.exitCode = await runImport(forwardedArgs);
     // A partial failure may still have written manifests, so clear whatever the exit code.
     clearDiscoveryCache();

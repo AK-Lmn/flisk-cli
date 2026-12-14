@@ -4,21 +4,29 @@ import { asArray, asObject, buildPromptArguments, buildSampleArguments, iconUrlF
 import { McpProbe } from "./transport.js";
 const MAX_DETAIL = 400;
 /**
- * An `isError` result counts as a rejected generated sample only when its text blames the input. Any other error text
- * ("database unavailable") is an execution failure of the server and stays a failure (#533).
+ * An `isError` result counts as a rejected generated sample only when a validation phrase is tied to an argument or its
+ * sample value. Any other error text ("database unavailable") is an execution failure of the server and stays one (#533).
  */
-const SAMPLE_REJECTION = /\b(?:invalid|malformed|unsupported|rejected|refused|not (?:a )?valid|must (?:be|start|match|contain)|not .{0,40}\baccept\w*|expected|required)\b/i;
-/** Words of a server that failed by itself, whatever else the text says: such a call is never skipped. */
-const SERVER_FAILURE = /\b(?:ECONN\w*|ETIMEDOUT|connection|database|timed? ?out|unavailable|internal|upstream)\b/i;
-/** True when an `isError` text rejects what was sent: it names an argument or its sample value and says it is wrong. */
+const REFUSED = "invalid|malformed|unsupported|rejected|refused|required|expected";
+/** Follows the subject: "url is required", "example is not a web address". */
+const AFTER_SUBJECT = `(?:(?:is|are|was|were)\\s+)?(?:${REFUSED}|not\\s+(?:an?\\b|valid|accepted|supported|allowed)|must\\s+(?:be|start|match|contain))`;
+/** Precedes the subject: "invalid url", "missing required argument: url". */
+const BEFORE_SUBJECT = `(?:${REFUSED}|missing|not\\s+accept\\w*)(?:\\s+(?:value|argument|parameter)(?:\\s+for)?)?(?:\\s+(?:the|an?))?`;
+/** Words of a server that failed by itself or wants credentials: such a call is never skipped. */
+const SERVER_FAILURE = /\b(?:ECONN\w*|ETIMEDOUT|connection|database|timed? ?out|unavailable|internal|upstream|authenticat\w*|authori[sz]\w*|forbidden|permission)\b/i;
+/** True when an `isError` text rejects what was sent: it says an argument or its sample value is wrong. */
 function rejectsSample(text, args) {
-    if (SERVER_FAILURE.test(text) || !SAMPLE_REJECTION.test(text))
+    if (SERVER_FAILURE.test(text))
         return false;
-    return Object.entries(args).some(([name, value]) => {
-        const words = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/_/g, "[_ ]?");
-        return (new RegExp(`\\b(?:${words}|arguments?|parameters?|input)\\b`, "i").test(text) ||
-            (typeof value === "string" && value.length > 3 && text.includes(value)));
-    });
+    const escape = (raw) => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const subjects = ["arguments?", "parameters?", "input"];
+    for (const [name, value] of Object.entries(args)) {
+        subjects.push(escape(name).replace(/_/g, "[_ ]?"));
+        if (typeof value === "string" && value.length > 3)
+            subjects.push(escape(value));
+    }
+    const subject = `(?<![\\w/.-])["'\`]?(?:${subjects.join("|")})(?![\\w/-])["'\`]?`;
+    return new RegExp(`${subject}\\s*:?\\s*${AFTER_SUBJECT}|\\b${BEFORE_SUBJECT}\\s*:?\\s*${subject}`, "i").test(text);
 }
 /** Per-request limit when `timeoutMs` is not given. A server that hangs fails the check after this long (#888). */
 export const DEFAULT_MCP_CHECK_TIMEOUT_MS = 10_000;

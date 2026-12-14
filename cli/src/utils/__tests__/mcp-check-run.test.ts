@@ -185,6 +185,25 @@ describe("runChecks", () => {
     expect(report.failures).toBe(0);
   });
 
+  it.each([
+    [
+      "https://example.com is not a web address. Pass a domain or page address such as example.com or https://example.com/docs.",
+      true,
+    ],
+    ["Invalid URL: https://example.com", true],
+    ["missing required argument: url", true],
+    ["Authentication required to fetch URL https://example.com", false],
+    ["expected 1 row while reading https://example.com", false],
+  ])("treats %j as a rejected sample: %s", async (text, rejected) => {
+    const report = await runChecks(
+      fake(siteServer(ok({ isError: true, content: [{ type: "text", text }] }))),
+      TARGET,
+      { icon: false, call: true },
+    );
+    expect(Boolean(byName(report, "tools/call check_site")?.isSkipped)).toBe(rejected);
+    expect(report.didPass).toBe(rejected);
+  });
+
   it("keeps an isError execution failure visible when the sample was valid", async () => {
     const report = await runChecks(
       fake(

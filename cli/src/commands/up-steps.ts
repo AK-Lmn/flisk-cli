@@ -1059,7 +1059,7 @@ export async function checkStackUrls(
   const targets = buildPrintedUrlTargets(resources, ingressPort, deferred);
   if (targets.length === 0) return [];
   let uiResources: Promise<string | null> | undefined;
-  return (deps.check ?? checkPrintedUrls)(targets, {
+  const checks = await (deps.check ?? checkPrintedUrls)(targets, {
     diagnosis: {
       hasExited: async (name) => {
         uiResources ??= tiltGetUiResources(tiltPort);
@@ -1069,6 +1069,11 @@ export async function checkStackUrls(
       logs: (name) => tiltResourceLogs(tiltPort, name),
     },
   });
+  // stderr, so `--json` output stays one envelope.
+  for (const check of checks) {
+    if (check.warning) console.warn(`⚠ ${check.url}: ${check.warning}`);
+  }
+  return checks;
 }
 
 /** The note `flisk up` prints for services a profile kept out. */

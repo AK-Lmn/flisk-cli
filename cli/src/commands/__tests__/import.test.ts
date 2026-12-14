@@ -1173,6 +1173,35 @@ describe("flisk import names the folder it writes into (#538)", () => {
     }
   });
 
+  it.each([
+    ["new", false],
+    ["existing", true],
+  ])("names the target's %s AGENTS.md after the import", async (_name, hasAgentsMd) => {
+    const { spawnFn } = fakeSpawn({ code: 0 });
+    mocks.spawn.mockImplementation(spawnFn);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const previousExitCode = process.exitCode;
+    const originalCwd = process.cwd();
+    const tmp = createTempDir();
+    const target = path.join(tmp, "imp");
+    fs.mkdirSync(path.join(target, ".flisk"), { recursive: true });
+    fs.writeFileSync(path.join(target, ".flisk", "project.json"), "{}\n");
+    if (hasAgentsMd) fs.writeFileSync(path.join(target, "AGENTS.md"), "mine\n");
+    process.chdir(tmp);
+    try {
+      const agentsMd = path.join(path.resolve("imp"), "AGENTS.md");
+      await executeImport(["./imp"], { yes: true });
+      expect(err.mock.calls.flat().join("\n")).toContain(
+        hasAgentsMd ? `${agentsMd} already exists` : `wrote ${agentsMd} and`,
+      );
+    } finally {
+      mocks.spawn.mockReset();
+      err.mockRestore();
+      process.chdir(originalCwd);
+      process.exitCode = previousExitCode;
+    }
+  });
+
   it("qualifies the paths the importer reports with the folder it wrote into", () => {
     const target = path.resolve("/tmp/proj", "imp");
     expect(qualifyImportLine("    write:     services/api/service.json  [create]", target)).toBe(

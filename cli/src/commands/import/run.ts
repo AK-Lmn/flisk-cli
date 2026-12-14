@@ -403,18 +403,21 @@ export function installImportAgentSkills(
   const projectRoot = path.resolve(dir);
   if (!fs.existsSync(path.join(projectRoot, ".flisk", "project.json"))) return [];
   const hadAgentsMd = fs.existsSync(path.join(projectRoot, "AGENTS.md"));
+  // Name the folder in the messages when it is not the current one (#538).
+  const isElsewhere = projectRoot !== path.resolve(process.cwd());
+  const named = (file: string) => (isElsewhere ? path.join(projectRoot, file) : file);
   try {
     const written = installAgentSkills(projectRoot);
     // Under --json stderr stays empty on success: the files are the only trace.
     if (options.quiet) return written;
     if (hadAgentsMd) {
       console.error(
-        "flisk import: AGENTS.md already exists and was left unchanged; add the Flisk section " +
+        `flisk import: ${named("AGENTS.md")} already exists and was left unchanged; add the Flisk section ` +
           "(to run this project: `flisk up`; when something fails: `flisk doctor --json`)",
       );
     } else if (written.length > 0) {
       console.error(
-        "flisk import: wrote AGENTS.md and the Flisk agent skills (.agents/skills, .claude/skills)",
+        `flisk import: wrote ${named("AGENTS.md")} and the Flisk agent skills (${named(".agents/skills")}, ${named(".claude/skills")})`,
       );
     }
     return written;

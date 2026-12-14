@@ -23,7 +23,7 @@ import {
   rangedPlan,
   writeRangedServiceManifests,
 } from "../../../test-support/index.js";
-import { executeImport, runImport } from "../run.js";
+import { executeImport, qualifyImportLine, runImport } from "../run.js";
 import {
   customNetworkNames,
   formatCoverageBlock,
@@ -388,11 +388,18 @@ describe("runImport prints the summary", () => {
     }
   };
 
+  const qualifiedOutput = (output: string, dir: string) =>
+    output
+      .split("\n")
+      .map((line) => qualifyImportLine(line, path.resolve(dir)))
+      .join("\n");
+
   it("passes the importer's output through and appends the summary block", async () => {
     await withComposeDir("docker-compose.yaml", LYCHEE_COMPOSE, async (dir) => {
       const { code, teed, logged } = await runThroughImport(dir, LYCHEE_PLAN);
       expect(code).toBe(0);
-      expect(teed).toBe(LYCHEE_PLAN);
+      // The importer prints paths relative to the folder it wrote into; they come out qualified with it (#538).
+      expect(teed).toBe(qualifiedOutput(LYCHEE_PLAN, dir));
       expect(logged).toContain("Some Compose features did not translate exactly:");
       expect(logged).toContain("docs/project/ADOPTER-COVERAGE.md#cov-container-name");
       expect(logged).toContain("docs/project/ADOPTER-COVERAGE.md#cov-networks");
@@ -405,7 +412,7 @@ describe("runImport prints the summary", () => {
       const clean = "Plan\n  wrote services/x/api/service.json\nWrote 1 service.json file(s).\n";
       const { code, teed, logged } = await runThroughImport(dir, clean);
       expect(code).toBe(0);
-      expect(teed).toBe(clean);
+      expect(teed).toBe(qualifiedOutput(clean, dir));
       expect(logged).toBe("");
     });
   });

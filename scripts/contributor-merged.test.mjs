@@ -18,7 +18,7 @@ function workflowScript() {
 const labels = (...names) => ({ nodes: names.map((name) => ({ name })) });
 
 // Runs the workflow script for one merged PR and returns the comments it posts, keyed by number.
-async function run({ issueLabels = [], priorIssueLabels = null, claimTemplate = null, cardExists = false, thankedBefore = false }) {
+async function run({ issueLabels = [], priorIssueLabels = null, claimTemplate = null, cardExists = false, thankedBefore = false, registry = [], orgMerged = 0 }) {
   const AsyncFunction = (async () => {}).constructor;
   const posted = {};
   const pr = {
@@ -49,7 +49,8 @@ async function run({ issueLabels = [], priorIssueLabels = null, claimTemplate = 
               },
             },
           },
-    paginate: async () => [],
+    paginate: async (_route, params) =>
+      params?.labels === "community" ? registry.filter((i) => params.state === "all" || i.state === params.state) : [],
     rest: {
       issues: {
         listForRepo: () => {},
@@ -61,7 +62,7 @@ async function run({ issueLabels = [], priorIssueLabels = null, claimTemplate = 
       search: {
         issuesAndPullRequests: async ({ q }) => ({
           data: q.includes("is:merged")
-            ? { total_count: 1 + prior.length, items: [{ number: 50 }] }
+            ? { total_count: orgMerged || 1 + prior.length, items: [{ number: 50, repository_url: "https://api.github.com/repos/flisk-sh/flisk" }] }
             : { total_count: 1, items: [{ number: 99, html_url: "https://example.test/99", labels: [] }] },
         }),
       },
@@ -99,7 +100,7 @@ describe("contributor merged comments", () => {
     const posted = await run({ issueLabels: ["rank: 7 kyu"] });
     const issue = posted[50];
     assert.equal(posted[7], undefined);
-    assert.match(issue, /This is your first merged PR here/);
+    assert.match(issue, /This is your first merged PR in Flisk/);
     assert.match(issue, /🥋 You cleared a \*\*7 kyu\*\* issue\. That sets your starting rank: \*\*7 kyu\*\*/);
     assert.match(issue, /### 🏅 Your Hall of Fame badge/);
     assert.match(issue, /### 🎁 Your Founding Contributor badge in 3 steps/);
@@ -119,7 +120,7 @@ describe("contributor merged comments", () => {
 
   it("keeps the PR note as it was", async () => {
     const pr = (await run({ issueLabels: ["rank: 7 kyu"] }))[50];
-    assert.match(pr, /^<!-- flisk:contributor-merged -->\n## 🎉 Merged! Thank you @NewComer\n\nThis is your first merged PR here/);
+    assert.match(pr, /^<!-- flisk:contributor-merged -->\n## 🎉 Merged! Thank you @NewComer\n\nThis is your first merged PR in Flisk/);
     assert.match(pr, /This fixes #7\./);
     assert.match(pr, /🥋 You cleared a \*\*7 kyu\*\* issue/);
   });
@@ -161,5 +162,20 @@ describe("contributor merged comments", () => {
   it("stays quiet for a person who was already thanked", async () => {
     const posted = await run({ issueLabels: ["rank: 7 kyu"], thankedBefore: true });
     assert.equal(posted[50], undefined);
+  });
+
+  it("counts claimed seats from a closed registry issue", async () => {
+    const registry = [{
+      state: "closed",
+      body: '<!-- flisk:founding-registry -->\n<!-- flisk:founding-data [{"n":1},{"n":2}] -->',
+    }];
+    const body = (await run({ issueLabels: ["rank: 7 kyu"], registry }))[50];
+    assert.match(body, /First 100 only\. 98 left\./);
+  });
+
+  it("writes again only when a person reaches a big rank", async () => {
+    const at250 = (await run({ thankedBefore: true, orgMerged: 250 }))[50];
+    assert.match(at250, /Flisk Mythic/);
+    assert.equal((await run({ thankedBefore: true, orgMerged: 251 }))[50], undefined);
   });
 });

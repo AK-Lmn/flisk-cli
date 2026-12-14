@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk upgrade` now streams the binary and engine downloads to disk in one write pass, computing each sha256 as the bytes arrive instead of buffering the whole asset in memory and reading it back to hash it, and extracts the engine tarball from the file already on disk instead of writing it out again. A destination that cannot be opened or written while the response is still slow now fails the download with that error instead of an unhandled stream error or a hang (#881).
 - `flisk info --stale` reports the same total count and estimated size in text and JSON, including projects whose directories disappeared while their containers were running (#536).
 - `healthCheckPath`, `healthCheck.path`, `traefik.pathPrefix`, `traefik.healthCheck`, and `basePath` now accept safe URL-path characters (`A-Z`, `_`, `.`, `~`) matching `apiPath` and `parser.star` (#820).
 - Port reservation for `flisk resource` reads the `service.json` files on disk again instead of the per-root discovery cache, so two creates can no longer take the same port after the cache was filled (#4023, regression from #878).

@@ -63,7 +63,7 @@ function searchListForTab(
   if (activeTab === "overview" || (activeTab === "resources" && !selectedStackData)) {
     return { total: stackCount };
   }
-  if ((activeTab === "files" && !selectedServiceData) || activeTab === "config") {
+  if ((activeTab === "files" || activeTab === "config") && !selectedServiceData) {
     return { total: serviceCount };
   }
   return null;
@@ -625,6 +625,10 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
     }
 
     if (key.escape) {
+      if (searchQuery && searchList) {
+        setSearchQuery("");
+        return;
+      }
       if (selectedFile) {
         setSelectedFile(null);
         return;
@@ -635,6 +639,10 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
       }
       if (selectedStack) {
         setSelectedStack(null);
+        return;
+      }
+      if (searchQuery) {
+        setSearchQuery("");
         return;
       }
       statusMessage.show("Press q to quit", 2000);
@@ -658,7 +666,8 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
     if (input === "/") {
       setIsSearching(true);
       setSearchQuery("");
-      setMessage("Search: ");
+      statusMessage.dispose();
+      setMessage("");
       return;
     }
 
@@ -817,7 +826,7 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
       {header}
 
       {isSearching && (
-        <Box paddingX={1} height={1}>
+        <Box paddingX={1} height={1} flexShrink={0}>
           <Text color={theme.warning}>Search: {searchQuery}_</Text>
           {searchStatus && (
             <Text
@@ -830,7 +839,7 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
       )}
 
       {searchStatus?.emptyMessage && (
-        <Box paddingX={1} height={1}>
+        <Box paddingX={1} height={1} flexShrink={0}>
           <Text color={theme.muted}>{searchStatus.emptyMessage}</Text>
         </Box>
       )}

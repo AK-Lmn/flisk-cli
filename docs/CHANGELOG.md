@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk open` waits past a missing Traefik route and accepts redirects or authentication responses from the frontend (#814).
 - Refreshing an existing local-process project with `flisk project` skips container configuration and prints local startup guidance. `flisk project --check` accepts local projects without generated Tilt files (#543).
 - `flisk import` (both terminal and `--json`) now generates `.flisk/.flisk-out/` master configuration files and workspace runtime assets once a Compose import writes `.flisk/project.json`, so `flisk project --check`, `flisk config verify`, and `flisk doctor` pass immediately without running `flisk project` separately (#537).
 - `flisk` now strips the `Untagged:` prefix from `docker image rm` output without a backtracking regex, which clears the GEL `sonar-patterns` finding (typescript:S5852) that failed the GEL run on `main`.

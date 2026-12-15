@@ -48,6 +48,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk distribute kit` prints absolute file paths in text output when given an absolute `--out`, including when it points inside the project (#540).
 
 - `flisk mcp check` now fails "a JSON-only Accept header is served" for any answer that is not 2xx. A 404 or 500 used to pass it, so an endpoint that serves nothing was reported with one passing check (#534).
+
+- `flisk networks` reports a local-process or container service as running whenever its URL answers with any HTTP status, so an API with no route at `/` (404) is no longer shown as stopped. Only a refused or failed connection counts as stopped. This includes a reverse proxy that answers 502 while its backend is down, which is now reported as running (#808).
 ## 1.4.84 (2026-12-11)
 - `flisk import` no longer claims that explicit Compose restart policies were dropped when the pinned importer preserves them in `service.json`. Text and JSON coverage still report the different default when Compose sets no restart policy, and retain actual unsupported-feature notes from the importer (related to #613).
 

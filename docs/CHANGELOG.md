@@ -24,6 +24,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `flisk mcp check` no longer waits about 93 s on a server that accepts the connection and never answers. Each request is limited to 10 s (it was 30 s), a request that reaches the limit is not retried, and the requests after it are not sent, so a hung server fails the check after one timeout. The new `--timeout <seconds>` flag (1 to 600) sets the limit (#888).
 - `discoverServiceManifestPaths` now shares the per-root discovery cache with `discoverResourcesWithProblems` and `clearDiscoveryResultCache`, so commands like `flisk config regenerate` and `flisk up --dry-run` walk the project tree once instead of multiple times (#878).
 - Host-port planning identifies a project's Docker containers by their Compose working directory, so projects with similar names cannot claim each other's ports (#817).
+- `flisk up` now falls back to its 15-minute readiness timeout when `FLISK_UP_READY_TIMEOUT_MS` is not a positive number of milliseconds. A value such as `15m` used to make the wait never end, and an empty value or `0` timed out on the first poll (#810).
 
 ## 1.4.85 (2026-12-12)
 

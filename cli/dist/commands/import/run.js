@@ -15,6 +15,7 @@ import { packageRunnerError } from "../../utils/npx-invocation.js";
 import { findProjectRoot, getPackageVersion } from "../../utils/paths.js";
 import { syncImportedBuildContexts } from "./build-contexts.js";
 import { buildForwardedImportArgs, importInvocation, TILTFILE_IMPORTER } from "./invocation.js";
+import { generateImportedMasterConfigs } from "./master-configs.js";
 import { parseImportPlan } from "./plan.js";
 import { syncImportedPortRanges } from "./port-ranges.js";
 import { skippedImportSources, skippedSourcesNotice, } from "./skipped-sources.js";
@@ -515,6 +516,10 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
                 // The importer writes the .env it builds from Compose environment values as 0644
                 // (#120): tighten it to 0600 like the rest of Flisk writes it.
                 tightenEnvFileMode(report.dir);
+                await generateImportedMasterConfigs(report.dir, {
+                    dryRun: report.dryRun,
+                    quiet: true,
+                });
             }
             if ("dir" in report) {
                 installImportAgentSkills(report.dir, {
@@ -571,11 +576,13 @@ export async function executeImport(args, options = {}, commandName = "flisk imp
         console.error(skippedSourcesNotice(skipped));
     if (process.exitCode === 0 && forwardedArgs[0] !== TILTFILE_IMPORTER) {
         const dir = forwardedArgs.find((arg) => !arg.startsWith("-")) ?? ".";
+        const isDryRun = forwardedArgs.includes("--dry-run");
+        await generateImportedMasterConfigs(dir, { dryRun: isDryRun });
         installImportAgentSkills(dir, {
             agentSkills: options.agentSkills,
-            dryRun: forwardedArgs.includes("--dry-run"),
+            dryRun: isDryRun,
         });
-        ensureImportGitignore(dir, { dryRun: forwardedArgs.includes("--dry-run") });
+        ensureImportGitignore(dir, { dryRun: isDryRun });
     }
 }
 /**

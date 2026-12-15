@@ -239,4 +239,58 @@ describe("removeProjectArtifacts", () => {
       { kind: "volumes", name: "v1", reason: "Error: volume is in use - [abc]" },
     ]);
   });
+
+  it("sends one docker call per kind of object, not one per object", () => {
+    const { docker, calls } = fakeDocker({});
+    const result = removeProjectArtifacts(
+      {
+        containers: ["c1", "c2", "c3"],
+        volumes: ["v1", "v2"],
+        networks: ["n1"],
+        images: ["shop-l1:latest", "shop-l2:latest"],
+      },
+      docker,
+    );
+
+    expect(calls).toEqual([
+      ["rm", "-f", "c1", "c2", "c3"],
+      ["volume", "rm", "v1", "v2"],
+      ["network", "rm", "n1"],
+      ["image", "rm", "shop-l1:latest", "shop-l2:latest"],
+    ]);
+    expect(result.removed).toEqual({
+      containers: ["c1", "c2", "c3"],
+      volumes: ["v1", "v2"],
+      networks: ["n1"],
+      images: ["shop-l1:latest", "shop-l2:latest"],
+    });
+    expect(result.kept).toEqual([]);
+  });
+
+  it("reads the `Untagged:` lines of a failed batch `image rm` as removed images, whatever the spacing", () => {
+    const calls: string[][] = [];
+    const docker: DockerRun = (args) => {
+      calls.push(args);
+      if (args[0] === "image" && args.length > 3) {
+        throw Object.assign(new Error("docker failed"), {
+          stdout: "Untagged:   a:1\nUntagged:b:1\nUntagged: other:1\n",
+          stderr: "Error: image c:1 is in use",
+        });
+      }
+      throw Object.assign(new Error("docker failed"), { stderr: "Error: image c:1 is in use" });
+    };
+    const result = removeProjectArtifacts(
+      { containers: [], volumes: [], networks: [], images: ["a:1", "b:1", "c:1"] },
+      docker,
+    );
+
+    expect(result.removed.images).toEqual(["a:1", "b:1"]);
+    expect(result.kept).toEqual([
+      { kind: "images", name: "c:1", reason: "Error: image c:1 is in use" },
+    ]);
+    expect(calls).toEqual([
+      ["image", "rm", "a:1", "b:1", "c:1"],
+      ["image", "rm", "c:1"],
+    ]);
+  });
 });

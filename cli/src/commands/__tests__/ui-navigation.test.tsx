@@ -857,3 +857,84 @@ it("handles URL open/copy actions, mouse selection, Shift+Tab, and createHelpHin
     vi.restoreAllMocks();
   }
 });
+
+it("switches tabs on digit shortcuts 1-5 without accidentally selecting the Nth stack or service", async () => {
+  const services = [
+    {
+      name: "shop-api",
+      path: "/tmp/test/shop/shop-api",
+      configPath: "/tmp/test/shop/shop-api/service.json",
+      stack: "shop",
+      type: "backend" as const,
+      config: { name: "shop-api", appType: "backend" as const, port: 4000, enabled: true },
+    },
+    {
+      name: "billing-api",
+      path: "/tmp/test/billing/billing-api",
+      configPath: "/tmp/test/billing/billing-api/service.json",
+      stack: "billing",
+      type: "backend" as const,
+      config: { name: "billing-api", appType: "backend" as const, port: 4001, enabled: true },
+    },
+    {
+      name: "admin-api",
+      path: "/tmp/test/admin/admin-api",
+      configPath: "/tmp/test/admin/admin-api/service.json",
+      stack: "admin",
+      type: "backend" as const,
+      config: { name: "admin-api", appType: "backend" as const, port: 4002, enabled: true },
+    },
+  ];
+  const stacks = [
+    { name: "shop", path: "/tmp/test/shop", resources: [services[0]], resourceCount: 1 },
+    { name: "billing", path: "/tmp/test/billing", resources: [services[1]], resourceCount: 1 },
+    { name: "admin", path: "/tmp/test/admin", resources: [services[2]], resourceCount: 1 },
+  ];
+
+  const servicesModule = await import("../../utils/services.js");
+  vi.spyOn(servicesModule, "discoverStacks").mockReturnValue(stacks as never);
+  discoverResourcesMock.mockReset().mockReturnValue(services);
+
+  const io = streams();
+  io.stdout.columns = 120;
+  io.stdout.rows = 30;
+  const app = render(<TUIApp animated={false} />, {
+    stdin: io.stdin,
+    stdout: io.stdout,
+    stderr: io.stderr,
+    interactive: true,
+    exitOnCtrlC: false,
+    patchConsole: false,
+  });
+  const send = async (key: string) => {
+    io.stdin.write(key);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await app.waitUntilRenderFlush();
+  };
+  const cleanOutput = () => io.output().replace(ANSI_SGR, "");
+
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await app.waitUntilRenderFlush();
+
+    await send("2");
+    expect(cleanOutput()).toContain("Select a stack to view resources");
+    expect(cleanOutput()).not.toContain("Selected stack: billing");
+
+    await send("3");
+    expect(cleanOutput()).toContain("Event Timeline");
+    expect(cleanOutput()).not.toContain("Selected stack: admin");
+
+    await send("4");
+    expect(cleanOutput()).toContain("Select a service to view files");
+
+    await send("1");
+    expect(cleanOutput()).not.toContain("Selected service: shop-api");
+  } finally {
+    app.unmount();
+    io.stdin.destroy();
+    io.stdout.destroy();
+    io.stderr.destroy();
+    vi.restoreAllMocks();
+  }
+});

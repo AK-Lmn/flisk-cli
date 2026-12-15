@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk run` returns the conventional exit code for a signal and includes the signal in JSON. JSON mode explains timeouts and excessive output separately from command startup failures (#811).
 - `flisk status` reports the inferred service's readiness from its native run state. `--strict` fails while the service is starting, unhealthy, or stopped (#815).
 - `flisk doctor`'s public-env secret check now inspects at most the first 512 characters of a value with its placeholder and text heuristics, and the `<...>`, `[...]` and `{...}` placeholder patterns are bounded, so a pasted 80 KB value on a `VITE_*` or `NEXT_PUBLIC_*` variable is scanned in linear time instead of blocking the check for seconds (#895).
 - `flisk open` waits past a missing Traefik route and accepts redirects or authentication responses from the frontend (#814).

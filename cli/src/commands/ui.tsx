@@ -434,6 +434,9 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
     }
   }, [highlightedIndex, items.length]);
 
+  const hasSelectedStack = Boolean(selectedStackData);
+  const hasSelectedService = Boolean(selectedServiceData);
+
   const handleSelect = useCallback(
     (item: SelectItem) => {
       if (activeTab === "overview") {
@@ -441,7 +444,7 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
         setSelectedService(null);
         statusMessage.show(`Selected stack: ${item.value}`, 2000);
       } else if (activeTab === "resources") {
-        if (selectedStack && !selectedService) {
+        if (hasSelectedStack) {
           setSelectedService(item.value);
           statusMessage.show(`Selected service: ${item.value}`, 2000);
         } else {
@@ -449,11 +452,12 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
           setSelectedService(null);
         }
       } else if (activeTab === "files") {
-        if (selectedService) {
+        if (hasSelectedService) {
           setSelectedFile(item.value);
           statusMessage.show(`Selected file: ${item.label}`, 2000);
         } else {
           setSelectedService(item.value);
+          setSelectedFile(null);
           statusMessage.show(`Selected service: ${item.value}`, 2000);
         }
       } else if (activeTab === "config") {
@@ -461,7 +465,7 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
         statusMessage.show(`Viewing config for: ${item.value}`, 2000);
       }
     },
-    [activeTab, selectedStack, selectedService, statusMessage],
+    [activeTab, hasSelectedStack, hasSelectedService, statusMessage],
   );
 
   const resolveCurrentResource = useCallback((): DiscoveredResource | null => {
@@ -857,8 +861,8 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
           <Text color={theme.muted} dimColor={theme.dimMuted} bold={theme.boldMuted}>
             {createHelpHint(
               activeTab,
-              selectedStack,
-              selectedService,
+              selectedStackData?.stack.name ?? null,
+              selectedServiceData?.service.name ?? null,
               showEnabledOnly,
               theme.ascii,
             )}
@@ -894,7 +898,7 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
                   service={selectedServiceData?.service || null}
                   stackMetadata={selectedStackData?.metadata || null}
                   agent={resolveAgentDetail(agentRoute, selectedServiceData, agentOverview)}
-                  visible={!!selectedStack || !!selectedService}
+                  visible={hasSelectedStack || hasSelectedService}
                 />
               </Box>
             )}

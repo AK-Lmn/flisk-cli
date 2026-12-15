@@ -23,8 +23,13 @@ import {
   rangedPlan,
   writeRangedServiceManifests,
 } from "../../../test-support/index.js";
-import { executeImport, runImport } from "../run.js";
-import { customNetworkNames, formatCoverageBlock, importCoverageSummary } from "../summary.js";
+import { executeImport, qualifyImportLine, runImport } from "../run.js";
+import {
+  customNetworkNames,
+  formatCoverageBlock,
+  importCoverageSummary,
+  missingComposeIncludeTargets,
+} from "../summary.js";
 
 const COVERAGE_LINK =
   "https://github.com/flisk-sh/flisk-cli/blob/main/docs/project/ADOPTER-COVERAGE.md";
@@ -383,11 +388,18 @@ describe("runImport prints the summary", () => {
     }
   };
 
+  const qualifiedOutput = (output: string, dir: string) =>
+    output
+      .split("\n")
+      .map((line) => qualifyImportLine(line, path.resolve(dir)))
+      .join("\n");
+
   it("passes the importer's output through and appends the summary block", async () => {
     await withComposeDir("docker-compose.yaml", LYCHEE_COMPOSE, async (dir) => {
       const { code, teed, logged } = await runThroughImport(dir, LYCHEE_PLAN);
       expect(code).toBe(0);
-      expect(teed).toBe(LYCHEE_PLAN);
+      // The importer prints paths relative to the folder it wrote into; they come out qualified with it (#538).
+      expect(teed).toBe(qualifiedOutput(LYCHEE_PLAN, dir));
       expect(logged).toContain("Some Compose features did not translate exactly:");
       expect(logged).toContain("docs/project/ADOPTER-COVERAGE.md#cov-container-name");
       expect(logged).toContain("docs/project/ADOPTER-COVERAGE.md#cov-networks");
@@ -400,7 +412,7 @@ describe("runImport prints the summary", () => {
       const clean = "Plan\n  wrote services/x/api/service.json\nWrote 1 service.json file(s).\n";
       const { code, teed, logged } = await runThroughImport(dir, clean);
       expect(code).toBe(0);
-      expect(teed).toBe(clean);
+      expect(teed).toBe(qualifiedOutput(clean, dir));
       expect(logged).toBe("");
     });
   });
@@ -800,6 +812,19 @@ describe("import coverage summary reports service secrets and configs (#590)", (
       coverage.dropped.every((finding) => finding.anchor === "cov-service-secrets-configs"),
     ).toBe(true);
     expect(formatCoverageBlock(coverage)).toContain("cov-service-secrets-configs");
+  });
+
+  it("prefers compose.yaml over docker-compose.yml when checking include targets (#599)", () => {
+    const files: Record<string, string> = {
+      [path.join("/proj", "compose.yaml")]: "include:\n  - from-compose.yaml\n",
+      [path.join("/proj", "docker-compose.yml")]: "include:\n  - from-docker-compose.yml\n",
+    };
+    const missing = missingComposeIncludeTargets(
+      "/proj",
+      (p) => p in files,
+      (p) => files[p] ?? null,
+    );
+    expect(missing).toEqual(["from-compose.yaml"]);
   });
 
   it("reports dropped extra_hosts, init, and stop_grace_period keys (#637)", () => {

@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk status` reports the inferred service's readiness from its native run state. `--strict` fails while the service is starting, unhealthy, or stopped (#815).
 - `flisk doctor`'s public-env secret check now inspects at most the first 512 characters of a value with its placeholder and text heuristics, and the `<...>`, `[...]` and `{...}` placeholder patterns are bounded, so a pasted 80 KB value on a `VITE_*` or `NEXT_PUBLIC_*` variable is scanned in linear time instead of blocking the check for seconds (#895).
 - `flisk open` waits past a missing Traefik route and accepts redirects or authentication responses from the frontend (#814).
 - Refreshing an existing local-process project with `flisk project` skips container configuration and prints local startup guidance. `flisk project --check` accepts local projects without generated Tilt files (#543).

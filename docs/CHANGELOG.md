@@ -4,7 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
-- `flisk up` no longer retries a container whose `docker run` fails the same way every time. When the host port is already taken, a bind mount source is missing, or the image cannot be pulled (exit code 125), the service gives up on the first attempt instead of restarting 8 times over about 40 seconds. For a taken port, the failure names the port and the container that holds it, and for a Flisk container also its project, with one thing to do (`run flisk down in that project, or set a free port in service.json`) instead of `kept exiting` (#530).
+- Local-process projects now honour the documented readiness timeouts: `FLISK_UP_READY_TIMEOUT_MS=120000` changes the "not ready after Ns" limit, and `flisk up --wait --wait-timeout 300` forwards the value to the detached run so a slow local service gets the full 300s instead of failing at the hard-coded 60s. With neither setting given the local default stays 60s; container projects keep their 15-minute default (#809).
+
 - `flisk stack --resources` now checks that every selected `service.json` can be written before it changes any, so a read-only manifest fails the command with a clear error instead of leaving earlier resources updated behind an `INTERNAL` error (#801).
 - `flisk stack` now rejects `--list` combined with a stack name or `--resources` instead of silently dropping them and printing a listing (#802).
 - An extra positional argument in text mode, for example `flisk version extra` or `flisk doctor extra`, now prints the styled error with a suggestions block pointing at the command's `--help`, like an unknown command or option, instead of the bare `error: too many arguments...` line. Exit code 2 and the `--json` USAGE envelope are unchanged (#468).

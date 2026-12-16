@@ -348,6 +348,19 @@ describe("import coverage summary (#3108)", () => {
     expect(coverage).toEqual({ dropped: [], approximated: [], byDesign: [] });
   });
 
+  it("reads the skip and scan-note headers with trailing whitespace or CRLF line ends", () => {
+    const plan = [
+      "Scan notes:  ",
+      '  docker-compose.yml [compose]: service "a" container_name "a" is dropped: scan note',
+      "Skipped / not fully imported: \t",
+      '  docker-compose.yml [compose]: service "b" container_name "b" is dropped: skip line',
+      "Scan notes:",
+      '  docker-compose.yml [compose]: service "c" container_name "c" is dropped: scan note',
+    ].join("\r\n");
+    const labels = importCoverageSummary(plan, {}).dropped.map((finding) => finding.label);
+    expect(labels).toEqual(['service "b" container_name "b" is dropped: skip line']);
+  });
+
   it("reads custom networks from list and map forms, ignoring the default network", () => {
     const compose = [
       "services:",
@@ -862,6 +875,17 @@ describe("import coverage summary reports unresolved placeholders outside enviro
       ],
       approximated: [],
     });
+  });
+
+  it("reads an explicit `? key` in an inline mapping as the key itself", () => {
+    const labels = (compose: string) =>
+      envInterpolationFindings(".", ["docker-compose.yml"], () => compose).dropped.map(
+        (finding) => finding.label,
+      );
+    const plain = labels("services:\n  web: {image: nginx:$TAG}");
+    expect(plain).toHaveLength(1);
+    expect(labels("services:\n  web: {? image: nginx:$TAG}")).toEqual(plain);
+    expect(labels("services:\n  web: {?   image: nginx:$TAG}")).toEqual(plain);
   });
 
   it("scans inline service mappings like block form, keeping the same exclusions", () => {

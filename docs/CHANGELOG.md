@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk create --backend fastapi` and `flisk resource --type backend --framework fastapi` now scaffold the Python backend, the same one `--language python` and `flisk tool add fastapi` build, instead of rejecting the name. `flisk resource --type backend --frameworks` lists `fastapi` with the Python language, and combining it with another `--language` is refused (#548).
 - The premium license cache no longer puts the license key in a directory name: the cache folder under `~/.flisk/cache/` is now named from a hash of the key, the cache directories are created `0700` and cache files `0600`, and a denied key leaves no cache folder behind. An existing cache folder from an older version is migrated automatically without re-downloading, and any old `premium-*` cache folders left under `~/.flisk/cache/` can be deleted (#979).
 - `flisk doctor` on Windows reads the service table (`Win32_Service`) once per check instead of once per listening connection when naming the owners of externally held ports (#864).
 - `flisk resource <name> --feature prisma` now refuses when `<name>-migrator` already exists, instead of turning that resource into a migrator and leaving its old files behind (#799).

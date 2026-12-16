@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk doctor` on Windows reads the service table (`Win32_Service`) once per check instead of once per listening connection when naming the owners of externally held ports (#864).
 - `flisk resource <name> --feature prisma` now refuses when `<name>-migrator` already exists, instead of turning that resource into a migrator and leaving its old files behind (#799).
 - `flisk up` no longer retries a container whose `docker run` fails the same way every time. When the host port is already taken, a bind mount source is missing, or the image cannot be pulled (exit code 125), the service gives up on the first attempt instead of restarting 8 times over about 40 seconds. For a taken port, the failure names the port and the container that holds it, and for a Flisk container also its project, with one thing to do (`run flisk down in that project, or set a free port in service.json`) instead of `kept exiting` (#530).
 - `flisk wait --timeout N` now ends at its deadline even when a status snapshot never answers, for example when Tilt or a health probe stops responding after a resource is added to a running Docker stack. The timeout error names the services that were not confirmed and says the snapshot timed out, and `--json` returns the `WAIT_TIMEOUT` envelope in the same bound. Log collection after that snapshot timeout gets a one second grace, so a stalled log lookup cannot hold the envelope for the full log fetch timeout (#983).

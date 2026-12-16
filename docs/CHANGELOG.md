@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk up` no longer retries a container whose `docker run` fails the same way every time. When the host port is already taken, a bind mount source is missing, or the image cannot be pulled (exit code 125), the service gives up on the first attempt instead of restarting 8 times over about 40 seconds. For a taken port, the failure names the port and the container that holds it, and for a Flisk container also its project, with one thing to do (`run flisk down in that project, or set a free port in service.json`) instead of `kept exiting` (#530).
 - `flisk stack --resources` now checks that every selected `service.json` can be written before it changes any, so a read-only manifest fails the command with a clear error instead of leaving earlier resources updated behind an `INTERNAL` error (#801).
 - `flisk stack` now rejects `--list` combined with a stack name or `--resources` instead of silently dropping them and printing a listing (#802).
 - An extra positional argument in text mode, for example `flisk version extra` or `flisk doctor extra`, now prints the styled error with a suggestions block pointing at the command's `--help`, like an unknown command or option, instead of the bare `error: too many arguments...` line. Exit code 2 and the `--json` USAGE envelope are unchanged (#468).
